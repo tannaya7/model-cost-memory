@@ -20,6 +20,7 @@ import { pivot, rollingPassRate, total } from "../../ui/charts/data";
 import { colorMap } from "../../ui/charts/series";
 import { count, pct, timeAgo, usd } from "../../ui/format";
 import { useBillingMode } from "../../features/projects/hooks/useBillingMode";
+import { HealthFlagPills } from "../../features/health/HealthFlagPills";
 import { IconCheck, IconFlask, IconShield } from "../../ui/icons";
 import { Button, ButtonLink, EmptyState, ErrorState, ModelName, Panel, PanelHeader, Pill, Segmented, Skeleton } from "../../ui/primitives";
 
@@ -273,7 +274,7 @@ export function RunsTab({ job, rec }: { job: string; rec: Recommendation | null 
         ) : items.length === 0 ? (
           <EmptyState title="No AI calls match" />
         ) : (
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
             <thead>
               <tr className="text-[11px] uppercase tracking-wider text-muted">
                 <th className="px-3 py-2 font-semibold">When</th>
@@ -281,6 +282,7 @@ export function RunsTab({ job, rec }: { job: string; rec: Recommendation | null 
                 <th className="px-3 py-2 font-semibold">Result</th>
                 <th className="px-3 py-2 text-right font-semibold">Tokens</th>
                 <th className="px-3 py-2 text-right font-semibold" title={billing === "per_use" ? undefined : "At list prices, not your bill"}>{billing === "per_use" ? "Cost" : "List price"}</th>
+                <th className="px-3 py-2 text-right font-semibold" title="Time to answer">Time to answer</th>
                 <th className="px-3 py-2 font-semibold">Prompt</th>
               </tr>
             </thead>
@@ -299,9 +301,11 @@ export function RunsTab({ job, rec }: { job: string; rec: Recommendation | null 
                     <Pill tone={r.outcome === "PASS" ? "good" : r.outcome === "FAIL" ? "bad" : "neutral"}>
                       {r.outcome === "PASS" ? "Passed" : r.outcome === "FAIL" ? "Failed" : "Unchecked"}
                     </Pill>
+                    <HealthFlagPills run={r} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right text-dim">{(r.tokens_in + r.tokens_out).toLocaleString("en")}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right text-dim">{usd(r.cost_usd)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-dim">{r.latency_ms === null ? "–" : `${r.latency_ms.toLocaleString("en")} ms`}</td>
                   <td className="max-w-[320px] truncate px-3 py-2.5 font-sans text-xs text-muted">{r.prompt_preview ?? "removed under retention"}</td>
                 </tr>
               ))}

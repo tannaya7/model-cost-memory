@@ -3,14 +3,19 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mcm-recorder"
-version = "0.0.1"
-description = "Sends a copy of each AI call to a Model & Cost Memory dashboard. Never raises, never waits for the network."
+name = "tokenheron"
+version = "0.0.1b1"
+description = "Sends a copy of each AI call to a TokenHeron dashboard. Never raises, never waits for the network."
 readme = "README.md"
 requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["llm", "ai", "cost", "tokens", "observability", "openai", "anthropic", "gemini"]
 dependencies = ["httpx"]
 classifiers = [
-    "Private :: Do Not Upload",  # until the owner chooses the public name and licence: PyPI refuses this
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries",
 ]
 
 [tool.setuptools.packages.find]

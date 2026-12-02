@@ -212,12 +212,12 @@ async def test_webhook_delivery_is_signed_and_retried_with_backoff(session, worl
     assert await deliver_pending(session, now=later, transport=httpx.MockTransport(up)) == (1, 0)
     [request] = received
     expected = "sha256=" + hmac.new(b"whsec_test", request.content, hashlib.sha256).hexdigest()
-    assert request.headers["X-MCM-Signature"] == expected == sign("whsec_test", request.content)
+    assert request.headers["X-TokenHeron-Signature"] == expected == sign("whsec_test", request.content)
     # replay protection: the timestamp is signed in with the body; the old header is still sent
-    stamp = request.headers["X-MCM-Timestamp"]
-    assert request.headers["X-MCM-Signature-V2"] == sign_v2("whsec_test", stamp, request.content)
-    assert request.headers["X-MCM-Signature-V2"] != sign_v2("whsec_test", str(int(stamp) + 1), request.content)
-    assert request.headers["X-MCM-Signature-V2"] != request.headers["X-MCM-Signature"]
+    stamp = request.headers["X-TokenHeron-Timestamp"]
+    assert request.headers["X-TokenHeron-Signature-V2"] == sign_v2("whsec_test", stamp, request.content)
+    assert request.headers["X-TokenHeron-Signature-V2"] != sign_v2("whsec_test", str(int(stamp) + 1), request.content)
+    assert request.headers["X-TokenHeron-Signature-V2"] != request.headers["X-TokenHeron-Signature"]
     assert abs(int(stamp) - datetime.now(UTC).timestamp()) < 60
     assert "whsec_test" not in caplog.text
     payload = json.loads(request.content)
@@ -296,9 +296,9 @@ async def test_after_the_sunset_date_only_the_replay_protected_signature_is_sent
 
     assert await deliver_pending(session, now=now, transport=httpx.MockTransport(up)) == (1, 0)
     [request] = received
-    assert "X-MCM-Signature" not in request.headers
-    stamp = request.headers["X-MCM-Timestamp"]
-    assert request.headers["X-MCM-Signature-V2"] == sign_v2("whsec_test", stamp, request.content)
+    assert "X-TokenHeron-Signature" not in request.headers
+    stamp = request.headers["X-TokenHeron-Timestamp"]
+    assert request.headers["X-TokenHeron-Signature-V2"] == sign_v2("whsec_test", stamp, request.content)
 
 
 def test_the_legacy_signature_date_is_a_real_future_date_and_switches_on_the_day():

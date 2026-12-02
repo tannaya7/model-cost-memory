@@ -14,11 +14,11 @@ function respond(status: number, body: string, contentType = "application/json")
 describe("apiFetch", () => {
   it("sends the saved project key and the active project", async () => {
     const fetch = respond(200, "[]");
-    setApiKey("mcm_live_abc");
+    setApiKey("th_live_abc");
     setActiveProject("acme-1234");
     await apiFetch("/v1/jobs");
     const headers = new Headers((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers);
-    expect(headers.get("X-API-Key")).toBe("mcm_live_abc");
+    expect(headers.get("X-API-Key")).toBe("th_live_abc");
     expect(headers.get("X-Project-Id")).toBe("acme-1234");
   });
 

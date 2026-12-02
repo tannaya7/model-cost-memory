@@ -4,7 +4,8 @@ import type { components } from "../../../shared/api/generated";
 
 export type Planner = components["schemas"]["PlannerOut"];
 export type ModelPlan = components["schemas"]["ModelPlan"];
-export type PlannerScenario = components["schemas"]["ScenarioOut"];
+// TODO: replace with generated type after contract regeneration (the generator now gives this name a long prefix because the company portal has a ScenarioOut too).
+export type PlannerScenario = components["schemas"]["agent_memory__insights__planner__ScenarioOut"];
 
 export interface PlannerInput {
   job: string;

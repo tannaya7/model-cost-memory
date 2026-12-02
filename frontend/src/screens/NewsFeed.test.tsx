@@ -61,10 +61,13 @@ describe("NewsPage", () => {
     renderWithProviders(<NewsPage />);
     await screen.findByRole("link", { name: "acme-mini gets a new version" });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Affects my models" }));
-    await vi.waitFor(() => expect(calls).toContain("GET /v1/news?mine=true"));
+    expect(calls).toContain("GET /v1/news?mine=true"); // it starts with the stories about your own models
+    expect(screen.getByRole("button", { name: "Affects my models" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "Some Blog" }));
     await vi.waitFor(() => expect(calls).toContain("GET /v1/news?source=Some+Blog&mine=true"));
+    await user.click(screen.getByRole("button", { name: "All stories" })); // the other button shows everything
+    await vi.waitFor(() => expect(calls).toContain("GET /v1/news?source=Some+Blog"));
+    expect(screen.getByRole("button", { name: "All stories" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("fetches the latest on request and says what came in", async () => {

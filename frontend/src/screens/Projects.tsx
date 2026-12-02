@@ -1,10 +1,12 @@
 /** All of a person's projects, each with its numbers, and the way to make another. A person with no
  * project yet goes straight to making one. */
+import { WaitingForPro } from "../features/plan/WaitingForPro";
 import { useQueries } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { useLogout, useMe } from "../features/auth/hooks/useAuth";
+import { useMe } from "../features/auth/hooks/useAuth";
+import { SignOutConfirm } from "../ui/SignOutConfirm";
 import { useProjects } from "../features/projects/hooks/useProjects";
 import { useCreateCompany, useWorkspaces } from "../features/workspaces/hooks/useWorkspaces";
 import { deleteAccount } from "../features/workspaces/api/workspacesApi";
@@ -20,31 +22,15 @@ import { ThemeToggle } from "../ui/ThemeToggle";
 
 function TopBar() {
   const { data: user } = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
   return (
     <header className="border-b border-rule bg-bg/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 md:px-6">
-        <Link to="/projects" className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">Model &amp; Cost Memory</span></Link>
+        <Link to="/projects" className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">TokenHeron</span></Link>
         <div className="flex items-center gap-3">
           {user && <span className="hidden text-sm text-dim sm:inline">{user.email}</span>}
           {user && <Link to="/signin?switch=1&next=%2Fprojects" className="text-sm text-dim hover:text-ink">Switch account</Link>}
           <ThemeToggle />
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Signs you out on every device"
-            onClick={async () => {
-              try {
-                await logout.mutateAsync();
-              } catch {
-                /* signed out either way */
-              }
-              navigate("/");
-            }}
-          >
-            Sign out
-          </Button>
+          <SignOutConfirm />
         </div>
       </div>
     </header>
@@ -180,6 +166,7 @@ export default function Projects() {
     <div className="min-h-screen">
       <TopBar />
       <main className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-10 md:px-6">
+        <WaitingForPro />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere] md:text-4xl">

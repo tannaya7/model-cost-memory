@@ -36,7 +36,7 @@ const signedOut = new Response(JSON.stringify({ detail: "Sign in first" }), { st
 const user = { user_id: "u1", email: "ana@example.com", name: "Ana Lima", picture_url: null };
 const project = {
   project_id: "invoices-1a2b", slug: "invoice-assistant", name: "Invoice assistant", webhook_url: null, webhook_secret: null,
-  retest_monthly_cap_usd: 10, retest_allowed: true, key_prefix: "mcm_live_ab12", created_at: "2026-11-01T10:00:00Z",
+  retest_monthly_cap_usd: 10, retest_allowed: true, key_prefix: "th_live_ab12", created_at: "2026-11-01T10:00:00Z",
   content_retention_days: 90,
 };
 
@@ -67,7 +67,7 @@ describe("landing page", () => {
   });
 
   it("is not redirected away by a project key left in the browser", async () => {
-    localStorage.setItem("mcm_api_key", "mcm_live_old_key_from_last_month");
+    localStorage.setItem("mcm_api_key", "th_live_old_key_from_last_month");
     stubApi({ "/v1/me": signedOut, "/auth/config": { google: true, dev_login: false, demo_project_id: null } });
     at("/", <Route path="/" element={<Landing />} />);
     expect(await screen.findByRole("heading", { level: 1, name: /Stop paying for a bigger model/ })).toBeInTheDocument();
@@ -108,14 +108,14 @@ describe("a new project", () => {
   it("shows the key once, asks that it is saved, then sets up the recorder and opens the dashboard", async () => {
     const calls = stubApi({
       "/v1/me": user,
-      "/v1/projects": { project, api_key: "mcm_live_ab12cd34ef56gh78ij90" },
+      "/v1/projects": { project, api_key: "th_live_ab12cd34ef56gh78ij90" },
     });
     at("/projects/new", <Route path="/projects/new" element={<NewProject />} />);
     const u = userEvent.setup();
     await u.type(await screen.findByLabelText("Project name"), "Invoice assistant");
     await u.click(screen.getByRole("button", { name: /Create project/ }));
 
-    expect(await screen.findByLabelText("Project key")).toHaveTextContent("mcm_live_ab12cd34ef56gh78ij90");
+    expect(await screen.findByLabelText("Project key")).toHaveTextContent("th_live_ab12cd34ef56gh78ij90");
     expect(calls).toContain("POST /v1/projects");
     const next = screen.getByRole("button", { name: /Next: connect your app/ });
     expect(next).toBeDisabled(); // not until the key is saved

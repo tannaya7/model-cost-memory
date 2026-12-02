@@ -26,6 +26,9 @@ function open(role: string) {
     "/v1/workspaces": [{ kind: "personal", org_id: null, name: "Personal", role: "owner", project_count: 0, member_count: 1 }, space(role)],
     [`/v1/organisations/${ORG}/members`]: members,
     [`/v1/organisations/${ORG}/invites`]: [],
+    [`/v1/organisations/${ORG}/teams`]: [{ team_id: "t-eng", name: "Engineering", plan_name: null, member_count: 1, session: null, week: null }],
+    [`/v1/organisations/${ORG}/members/u-bo/departure`]: { space: "anonymous_totals", new_keys: [{ project_id: "p1", name: "Shared", key: "mcm_new_key_value" }] },
+    [`/v1/organisations/${ORG}/me/team`]: { team_id: null, team_name: null, share_usage: false, projects: [] },
     [`/v1/organisations/${ORG}/events`]: [{ event_id: "e1", action: "role_changed", actor: "Ana", target: "Bo", detail: {}, at: "2026-11-18T00:00:00Z" }],
     "/v1/permissions": {
       roles: ["viewer", "member", "admin", "owner"],
@@ -54,6 +57,31 @@ describe("company page", () => {
     expect(screen.queryByLabelText("Role for ana@example.com")).toBeNull();
     expect(screen.getByRole("heading", { name: "Invite someone" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete company" })).toBeInTheDocument();
+  });
+
+  it("tells an admin to make a project in the company, a few terminal commands, no code", async () => {
+    open("admin");
+    expect(await screen.findByRole("heading", { name: "Acme" })).toBeInTheDocument();
+    const panel = screen.getByTestId("company-connect");
+    expect(within(panel).getByRole("heading", { name: "Connect your own usage" })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Make a project in this company" })).toHaveAttribute("href", `/projects/new?workspace=${ORG}`);
+    expect(panel.textContent).toContain("There is no code to write");
+    expect(panel.textContent).toContain("You pay per token");
+    expect(panel.textContent).toContain("You pay a monthly plan");
+    expect(panel.textContent).toMatch(/cannot read your prompts or answers/);
+    expect(panel.textContent).toMatch(/under five people stays hidden/);
+  });
+
+  it.each(["member", "viewer"])("tells a %s the true path: a personal project, then count my usage, never a company project", async (role) => {
+    open(role);
+    expect(await screen.findByRole("heading", { name: "Acme" })).toBeInTheDocument();
+    const panel = screen.getByTestId("company-connect");
+    expect(within(panel).queryByRole("link", { name: "Make a project in this company" })).toBeNull();
+    expect(within(panel).getByRole("link", { name: "Make a personal project" })).toHaveAttribute("href", "/projects/new");
+    expect(panel.textContent).toContain("Only admins can make projects in a company");
+    expect(panel.textContent).toContain("Count my usage toward my team");
+    expect(panel.textContent).toContain("There is no code to write");
+    expect(panel.textContent).toMatch(/under five people stays hidden/);
   });
 
   it("gives an admin no power over another admin and no delete button", async () => {
@@ -88,16 +116,28 @@ describe("company page", () => {
     expect(screen.getByText(new RegExp(`/join/${"t".repeat(43)}`))).toBeInTheDocument();
   });
 
-  it("after removing someone, offers to replace the company's project keys", async () => {
+  it("asks what happens to the counted totals, then shows the replaced keys once", async () => {
     const calls = open("owner");
     await screen.findByRole("heading", { name: "Acme" });
     await userEvent.click(screen.getByRole("button", { name: "Remove bo@example.com" }));
-    // asked in the page, not by the browser: what will happen, then a clearly named choice
+    // asked in the page, not by the browser: three plain choices, each with what it means
     const ask = screen.getByRole("group", { name: "Remove bo@example.com" });
-    expect(ask).toHaveTextContent("will lose access to Acme's projects at once");
+    expect(ask).toHaveTextContent("They lose access to this company at once");
+    expect(within(ask).getAllByRole("radio")).toHaveLength(3);
+    expect(ask).toHaveTextContent("Text is never handed over");
+    await userEvent.click(within(ask).getByRole("radio", { name: /Delete what they counted/ }));
     await userEvent.click(within(ask).getByRole("button", { name: "Remove" }));
-    expect(await screen.findByText(/project key they saw still works/i)).toBeInTheDocument();
-    expect(calls.some((c) => c.startsWith("DELETE") && c.includes("/members/u-bo"))).toBe(true);
+    expect(await screen.findByText(/mcm_new_key_value/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.startsWith("POST") && c.includes("/members/u-bo/departure"))).toHaveLength(1);
+  });
+
+  it("lets an admin put a person in a team and choose a team when inviting", async () => {
+    const calls = open("owner");
+    await screen.findByRole("heading", { name: "Acme" });
+    await userEvent.selectOptions(await screen.findByLabelText("Team for bo@example.com"), "t-eng");
+    await waitFor(() => expect(calls.some((c) => c.startsWith("PUT") && c.includes("/members/u-bo/team"))).toBe(true));
+    expect(screen.getAllByRole("option", { name: "Engineering" }).length).toBeGreaterThan(1);
+    expect(screen.getByRole("link", { name: "Teams and plan sizes" })).toHaveAttribute("href", `/company/${ORG}/teams`);
   });
 
   it("shows the audit trail and the permission table to admins, and never the trail to a member", async () => {
@@ -117,6 +157,16 @@ describe("company page", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/company/${ORG}`]}><Routes><Route path="/company/:orgId" element={<Company />} /></Routes></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("This company is not among yours")).toBeInTheDocument();
+  });
+});
+
+describe("company page for a member", () => {
+  it("shows one friendly line and no admin forms", async () => {
+    open("member");
+    expect(await screen.findByRole("heading", { name: "Acme" })).toBeInTheDocument();
+    expect(screen.getByText("Only company admins can change this.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Invite someone" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

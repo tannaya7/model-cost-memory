@@ -14,7 +14,7 @@ export function subscribeToFlow(
   onStatusChange?: (status: FlowConnectionStatus) => void,
 ): () => void {
   const isMock =
-    import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === "true";
+    import.meta.env.VITE_USE_MOCK === "true";
 
   if (isMock) {
     onStatusChange?.("live");

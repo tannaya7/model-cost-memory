@@ -22,11 +22,12 @@ describe("the card", () => {
     view();
     expect(screen.getByRole("heading", { name: "Waiting for your first call" })).toBeInTheDocument();
     expect(screen.getByText(/Nothing here is example data/)).toBeInTheDocument();
-    expect(screen.getByText(/1\. Create an AI task\./)).toBeInTheDocument();
-    expect(screen.getByText(/2\. Put this around the AI call your code already makes\./)).toBeInTheDocument();
-    expect(screen.getByText(/3\. Run your app once, then look again\./)).toBeInTheDocument();
+    expect(screen.getByText(/1\. Connect your app with a few terminal commands\./)).toBeInTheDocument();
+    expect(screen.getByText(/You write no code/)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Run your app once\./)).toBeInTheDocument();
+    expect(screen.getByText(/3\. Look again\./)).toBeInTheDocument();
     expect(screen.getByLabelText("Example code for your first call")).toHaveTextContent(FIRST_CALL_SNIPPET.split("\n")[0]);
-    expect(screen.getByRole("link", { name: "Create an AI task" }).getAttribute("href")).toContain("/jobs");
+    expect(screen.getByRole("link", { name: "See your new groups" }).getAttribute("href")).toContain("/jobs");
     expect(screen.getByRole("link", { name: "API keys in Settings" }).getAttribute("href")).toContain("/settings#keys");
   });
 

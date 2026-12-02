@@ -19,6 +19,7 @@ import { useDeleteToolInputs } from "../features/projects/hooks/useToolInputs";
 import { ApiError } from "../shared/api/apiFetch";
 import { Help } from "../ui/Help";
 import { BillingChoice } from "../features/projects/components/BillingChoice";
+import { PlanFeeField } from "../features/projects/components/PlanFeeField";
 import type { BillingMode } from "../features/projects/hooks/useBillingMode";
 import { billingTitle, payModeChange } from "../features/projects/payModeChange";
 import { usd } from "../ui/format";
@@ -29,6 +30,10 @@ import { useToast } from "../ui/Toast";
 import { useDraftSection } from "../ui/useDraftSection";
 import { isNotices, useNotices } from "../features/notices/api/noticesApi";
 import { BudgetEditor } from "./overview/BudgetEditor";
+import { PlanSwitch } from "../features/plan/PlanSwitch";
+import { UpgradePanel } from "../features/plan/UpgradePanel";
+import { FlatPlanCard } from "../features/jobs/components/FlatPlanCard";
+import { PlanFitCard } from "../features/limits/PlanFitCard";
 import { Button, cx, EmptyState, Panel, PanelHeader, Pill, Skeleton } from "../ui/primitives";
 
 const SECTIONS = [
@@ -40,6 +45,9 @@ const SECTIONS = [
   { id: "retests", label: "Model trials" },
   { id: "keys", label: "API keys" },
   { id: "billing", label: "How you pay" },
+  { id: "tools", label: "Connected tools" },
+  { id: "upgrade", label: "Get Pro" },
+  { id: "plan", label: "Plan" },
   { id: "budget", label: "Spending limit" },
   { id: "tool-inputs", label: "Tool inputs" },
   { id: "limits", label: "Usage limits" },
@@ -54,6 +62,17 @@ const field =
 function useProjectSave(project: { project_id: string }) {
   const patch = usePatchProject();
   return useCallback((input: Parameters<typeof patch.mutateAsync>[0]["input"]) => patch.mutateAsync({ id: project.project_id, input }), [patch.mutateAsync, project.project_id]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** The saved address comes back masked ("host/…last4"); older servers sent the whole address. Either way, only the host is shown. */
+function webhookHost(saved: string | null | undefined): string {
+  if (!saved) return "your webhook";
+  try {
+    if (/^https?:\/\//.test(saved)) return new URL(saved).host || "your webhook";
+  } catch {
+    /* fall through */
+  }
+  return saved.split("/")[0] || "your webhook";
 }
 
 export function ProjectSection({ project }: { project: Project }) {
@@ -78,31 +97,64 @@ export function ProjectSection({ project }: { project: Project }) {
 
 export function AlertsSection({ project }: { project: Project }) {
   const send = useProjectSave(project);
-  const d = useDraftSection<string>({
+  const hasAddress = Boolean(project.webhook_url);
+  // The saved address is never shown in full, only its host and last four characters. To change it, you paste a new one.
+  const [editing, setEditing] = useState(false);
+  const d = useDraftSection<string, Project>({
     saved: project.webhook_url ?? "",
     equal: (a, b) => a.trim() === b,
-    validate: (u) => (u.trim() && !u.trim().startsWith("https://") ? "Use an address that starts with https://." : null),
-    save: (u) => send({ webhook_url: u.trim() || null }),
+    validate: (u) =>
+      !u.trim() && editing
+        ? "Paste the new address, or choose Remove to stop sending alerts there."
+        : u.trim() && !u.trim().startsWith("https://")
+          ? "Use an address that starts with https://."
+          : null,
+    save: async (u) => {
+      const saved = await send({ webhook_url: u.trim() || null });
+      setEditing(false);
+      return saved as Project;
+    },
     success: (u) => (u.trim() ? "Alert address saved" : "Alert address removed. Alerts now show only in the app."),
   });
-  const removing = d.dirty && d.value.trim() === "" && Boolean(project.webhook_url);
+  const removing = d.dirty && d.value.trim() === "" && hasAddress && !editing;
+  const showInput = !hasAddress || editing;
+  const secretOnce = d.result?.webhook_secret_once ?? null;
   return (
     <Panel id="alerts" className="scroll-mt-24 p-5 md:p-6">
       <PanelHeader title="Where alerts go" hint="Paste a Slack, Discord, Google Chat or Mattermost webhook. Leave empty to see alerts here only." />
-      <label htmlFor="webhook" className="mt-4 block text-xs font-semibold text-dim">Webhook URL</label>
-      <input id="webhook" type="url" className={cx(field, "mt-1.5")} value={d.value} onChange={(e) => d.change(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-invalid={d.error ? true : undefined} />
+      {showInput ? (
+        <>
+          <label htmlFor="webhook" className="mt-4 block text-xs font-semibold text-dim">Webhook URL</label>
+          <input id="webhook" type="url" className={cx(field, "mt-1.5")} value={d.value} onChange={(e) => d.change(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-invalid={d.error ? true : undefined} />
+        </>
+      ) : (
+        <div className="mt-4">
+          <p className="text-xs font-semibold text-dim">Saved address</p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-ink">
+            <span className="font-mono">{project.webhook_url}</span>
+            <Button variant="ghost" size="sm" onClick={() => { setEditing(true); d.change(""); }}>Replace</Button>
+            <Button variant="ghost" size="sm" onClick={() => d.change("")}>Remove</Button>
+          </p>
+          <p className="mt-1 text-xs text-muted">For your safety the full address is hidden once saved. It is kept encrypted, and only its start and last four characters are shown here.</p>
+        </div>
+      )}
+      {secretOnce && (
+        <p role="status" className="mt-3 rounded-[10px] border border-rule bg-surface-2 p-3 text-xs text-dim">
+          Your new signing secret is <span className="font-mono text-ink">{secretOnce}</span>. Copy it now: it cannot be shown again. You only need it if your own program checks that alerts came from us.
+        </p>
+      )}
       {project.webhook_secret && (
         <details className="mt-2 text-xs text-muted">
           <summary className="cursor-pointer font-semibold text-accent">For developers: check a message came from us</summary>
           <div className="mt-2 space-y-1">
           <p>
-            If you send alerts to your own program, you can check a message really came from us. Each one carries a time in <span className="font-mono">X-MCM-Timestamp</span> and a signature in <span className="font-mono">X-MCM-Signature-V2</span>.
+            If you send alerts to your own program, you can check a message really came from us. Each one carries a time in <span className="font-mono">X-TokenHeron-Timestamp</span> and a signature in <span className="font-mono">X-TokenHeron-Signature-V2</span>.
           </p>
           <p>
-            Work the signature out with your secret <span className="font-mono text-dim">{project.webhook_secret.slice(0, 6)}…</span> (HMAC-SHA256 over the timestamp, a dot, then the message body), and ignore messages older than 5 minutes.
+            Work the signature out with your secret <span className="font-mono text-dim">{project.webhook_secret}</span> (HMAC-SHA256 over the timestamp, a dot, then the message body), and ignore messages older than 5 minutes.
           </p>
           <p>
-            Until 1 March 2027 we also still send the older <span className="font-mono">X-MCM-Signature</span>, which signs the body only and cannot tell a replayed message from a new one. After that date it is not sent, so move your check to the one above.
+            Until 1 March 2027 we also still send the older <span className="font-mono">X-TokenHeron-Signature</span>, which signs the body only and cannot tell a replayed message from a new one. After that date it is not sent, so move your check to the one above.
           </p>
           </div>
         </details>
@@ -112,7 +164,7 @@ export function AlertsSection({ project }: { project: Project }) {
         applying={d.applying}
         error={d.error}
         onApply={d.apply}
-        onDiscard={d.discard}
+        onDiscard={() => { setEditing(false); d.discard(); }}
         review={removing ? "With no address, alerts only appear in the app. Nothing is sent to Slack or anywhere else." : undefined}
         applyLabel={removing ? "Remove address" : "Save address"}
         applyingLabel="Saving…"
@@ -124,7 +176,7 @@ export function AlertsSection({ project }: { project: Project }) {
 
 export function PrivacySection({ project }: { project: Project }) {
   const send = useProjectSave(project);
-  const okDays = (t: string) => Number.isInteger(Number(t)) && Number(t) >= 1 && Number(t) <= 3650;
+  const okDays = (t: string) => Number.isInteger(Number(t)) && Number(t) >= 1 && Number(t) <= 90;
   const d = useDraftSection<string>({
     saved: String(project.content_retention_days),
     equal: (a, b) => !okDays(a) || Number(a) === Number(b),
@@ -137,17 +189,17 @@ export function PrivacySection({ project }: { project: Project }) {
   const lowering = d.dirty && valid && Number(days) < savedDays;
   return (
     <Panel id="privacy" className="scroll-mt-24 p-5 md:p-6">
-      <PanelHeader title={<span className="inline-flex items-center gap-1.5">How long prompts and answers are kept <Help label="About keeping prompts and answers">Tokens are the small pieces of text AI models read and write. After this many days the text of each AI call (prompt, answer, tool calls, answer key) is deleted each night. Whether it was correct, what it cost and how many tokens it used are kept, so our recommendations do not change.</Help></span>} hint="The text of each AI call is deleted after this many days." />
+      <PanelHeader title={<span className="inline-flex items-center gap-1.5">How long prompts and answers are kept <Help label="About keeping prompts and answers">Tokens are the small pieces of text AI models read and write. After this many days the text of each AI call (prompt, answer, tool calls, answer key) is deleted each night. Whether it was correct, what it cost and how many tokens it used are kept, so our recommendations do not change.</Help></span>} hint="The text of each AI call is deleted after this many days. The default is 30 days and the most we keep is 90. What it cost, how many tokens it used and whether it was right are always kept." />
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input id="retention" type="number" min={1} max={3650} className={field.replace("w-full", "w-28")} value={days} onChange={(e) => d.change(e.target.value)} aria-label="Days to keep AI call content" />
+        <input id="retention" type="number" min={1} max={90} className={field.replace("w-full", "w-28")} value={days} onChange={(e) => d.change(e.target.value)} aria-label="Days to keep AI call content" />
         <span className="text-sm text-dim">days</span>
-        {[30, 90, 365].map((n) => (
+        {[30, 60, 90].map((n) => (
           <button key={n} type="button" onClick={() => d.change(String(n))} className={cx("rounded-full border px-3 py-1 text-xs font-semibold", Number(days) === n ? "border-accent text-accent" : "border-rule text-muted hover:text-dim")}>
             {n}
           </button>
         ))}
       </div>
-      {!valid && <p role="alert" className="mt-2 text-xs text-bad">Between 1 and 3650 days.</p>}
+      {!valid && <p role="alert" className="mt-2 text-xs text-bad">Between 1 and 90 days.</p>}
       <ApplyBar
         dirty={d.dirty}
         applying={d.applying}
@@ -300,6 +352,42 @@ export function KeysSection({ project, mode }: { project: Project | null; mode: 
   );
 }
 
+/** A company project's recording key can read stored text only when this is on. Off by default; recorded in the audit trail. */
+export function KeyTextSection({ project }: { project: Project }) {
+  const send = useProjectSave(project);
+  const d = useDraftSection<boolean>({
+    saved: project.text_readable_by_key === true,
+    save: (next) => send({ text_readable_by_key: next }),
+    success: (next) => (next ? "This project's recording key can now read stored text" : "This project's recording key can no longer read stored text"),
+  });
+  const turningOn = d.dirty && d.value && !d.saved;
+  return (
+    <Panel id="key-text" className="scroll-mt-24 p-5 md:p-6">
+      <PanelHeader title="Reading stored text" hint="Your app can always send prompts and answers. This decides whether the recording key can also read them back." />
+      <label className="mt-4 flex items-start gap-3 rounded-[12px] border border-rule bg-surface-2/50 p-3">
+        <input type="checkbox" checked={d.value} onChange={(e) => d.change(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-accent)]" />
+        <span>
+          <span className="block text-sm font-semibold text-ink">Let this project&apos;s recording key read stored text</span>
+          <span className="text-xs text-dim">Needed only if your app reads answers back. Off by default, so nobody who replaces the key can read what people wrote.</span>
+        </span>
+      </label>
+      {project.key_text_grandfathered === true && (
+        <p className="mt-2 text-xs text-muted">This project was made before this setting existed, so its current key can still read text. A new key will not, unless you keep this on.</p>
+      )}
+      <ApplyBar
+        dirty={d.dirty}
+        applying={d.applying}
+        error={d.error}
+        onApply={d.apply}
+        onDiscard={d.discard}
+        applyLabel={turningOn ? "Let the key read text" : "Apply"}
+        discardLabel={turningOn ? "Keep it off" : "Discard"}
+        review={turningOn ? <>Anyone who holds this project&apos;s key, including whoever replaces it, will be able to read the stored prompts and answers. The change is written to the company&apos;s audit trail. You can turn it off again at any time.</> : undefined}
+      />
+    </Panel>
+  );
+}
+
 /** How the project pays for AI. A choice is only a draft until Apply: it rewrites the wording on every screen. */
 export function BillingSection({ project }: { project: Project }) {
   const send = useProjectSave(project);
@@ -329,6 +417,7 @@ export function BillingSection({ project }: { project: Project }) {
         discardLabel={`Keep ${billingTitle(savedMode)}`}
         review={<><span className="font-semibold text-ink">What will change.</span> {payModeChange(savedMode, d.value, project.monthly_budget_usd ?? null)}</>}
       />
+      {savedMode !== "per_use" && <PlanFeeField projectId={project.project_id} saved={project.plan_fee_usd_month ?? null} />}
     </Panel>
   );
 }
@@ -391,12 +480,7 @@ export function BudgetAlertsSection({ project }: { project: Project }) {
   });
   const { levels, projected, tz, webhook } = d.value;
   const turningWebhookOn = d.dirty && webhook && !d.saved.webhook;
-  let host = "your webhook";
-  try {
-    host = new URL(project.webhook_url ?? "").host || host;
-  } catch {
-    /* keep the plain wording */
-  }
+  const host = webhookHost(project.webhook_url);
   const zones = timezoneChoices(tz);
   const toggle = (n: number) => d.change({ ...d.value, levels: levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b) });
   return (
@@ -484,12 +568,7 @@ export function ModelNoticesSection({ project }: { project: Project }) {
     save: (next) => send({ notice_alert_webhook: next }),
     success: (next) => (next ? "Model notices will also go to your webhook" : "Model notices stay in the app"),
   });
-  let host = "your webhook";
-  try {
-    host = new URL(project.webhook_url ?? "").host || host;
-  } catch {
-    /* keep the plain wording */
-  }
+  const host = webhookHost(project.webhook_url);
   const turningOn = d.dirty && d.value && !d.saved;
   const neverRead = data ? data.sources.every((x) => x.status === "NEVER") : false;
   return (
@@ -830,7 +909,7 @@ export default function Settings() {
       <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className="hidden lg:block">
           <ul className="sticky top-24 flex flex-col gap-0.5">
-            {SECTIONS.filter((s) => ownsProject || ["retests", "keys", "limits"].includes(s.id)).map((s) => (
+            {SECTIONS.filter((s) => (ownsProject || ["retests", "keys", "limits"].includes(s.id)) && (s.id !== "upgrade" || (project?.plan === "free" && !project?.can_switch_plan)) && (s.id !== "plan" || Boolean(project?.can_switch_plan)) && (s.id !== "tools" || project?.billing_mode === "subscription" || project?.billing_mode === "both")).map((s) => (
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}
@@ -855,6 +934,14 @@ export default function Settings() {
               <AutoTrialsIfAllowed project={project} />
               <PrivacySection project={project} />
               <BillingSection project={project} />
+              {(project.billing_mode === "subscription" || project.billing_mode === "both") && (
+                <Panel id="tools" className="scroll-mt-24 p-5 md:p-6" data-testid="connected-tools">
+                  <PanelHeader title="Connected tools" hint="Claude Code or Gemini CLI, linked to this project. Connect, check that it works, or disconnect." />
+                  <div className="mt-4"><FlatPlanCard level={3} /></div>
+                </Panel>
+              )}
+              {project.plan === "free" && !project.can_switch_plan && <UpgradePanel projectId={project.project_id} />}
+              <PlanSwitch project={project} />
               {project.billing_mode === "subscription" ? <SubscriptionLimitPointer /> : <><BudgetSection project={project} /><BudgetAlertsSection project={project} /></>}
               <ToolInputsSection project={project} />
             </>
@@ -871,7 +958,9 @@ export default function Settings() {
           )}
           <RetestsSection key={project?.project_id ?? "none"} project={project} />
           <KeysSection project={project} mode={scope.mode} />
+          {project && scope.mode === "owned" && project.organisation_id && <KeyTextSection project={project} />}
           <LimitsSection />
+          {project && (project.billing_mode === "subscription" || project.billing_mode === "both") && <PlanFitCard />}
           <StatusSection />
           {project && (
             <div id="danger" className="scroll-mt-24">

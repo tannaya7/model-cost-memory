@@ -32,7 +32,7 @@ export function EvidenceBasis({ rec }: { rec: Recommendation }) {
         {e.check && (
           <li>
             <span className="font-semibold text-dim">How answers were checked:</span> {e.check.label}.{" "}
-            {e.check.kind === "deterministic" ? "A fixed rule decided." : "Reported by your app."} {e.check.text}
+            {e.check.kind === "deterministic" ? "A fixed rule decided." : (e.check.kind as string) === "rule_check" ? "Rules you set decided (format-checked only)." : "Reported by your app."} {e.check.text}
           </li>
         )}
         {e.window_from && e.window_to && (

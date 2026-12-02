@@ -36,7 +36,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 export default function NewsFeed() {
   const [source, setSource] = useState<string | undefined>();
-  const [mine, setMine] = useState(false);
+  const [mine, setMine] = useState(true); // starts with the stories about the models you run, never the whole firehose
   const query = useNews({ source, mine });
   const refresh = useRefreshNews();
   const news = query.data;

@@ -45,7 +45,8 @@ export type ProjectCreateResult = components["schemas"]["ProjectCreated"];
 export type ProjectPatchInput = components["schemas"]["ProjectPatch"];
 export type ProjectKeyResult = components["schemas"]["ProjectKey"];
 export type JobInsights = components["schemas"]["JobInsightsOut"];
-export type Breakdown = components["schemas"]["BreakdownOut"];
+// TODO: replace with generated type after contract regeneration (the generator now gives this name a long prefix because the company portal has a BreakdownOut too).
+export type Breakdown = components["schemas"]["agent_memory__schemas__BreakdownOut"];
 
 export type UsageLimit = components["schemas"]["UsageLimitOut"];
 export type UsageLimitInput = components["schemas"]["UsageLimitIn"];

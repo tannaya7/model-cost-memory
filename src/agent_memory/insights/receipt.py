@@ -128,6 +128,8 @@ def success_definition(check_kind: str, config: dict[str, Any] | None) -> str:
         return "The answer passes the test command you set"
     if check_kind == "SCHEMA":
         return "The answer matches the JSON shape you set"
+    if check_kind == "RULES":
+        return "The answer passes the rules you set (format and basic quality, not correctness)"
     return "You marked the answer correct"  # LATE_LABEL
 
 

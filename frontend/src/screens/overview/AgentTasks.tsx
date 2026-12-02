@@ -10,6 +10,7 @@ import {
   isAgentTask, isAgentTasks, TASK_DAYS, useAgentTask, useAgentTasks, type AgentTask, type AgentTaskSummary, type Cohort, type RepeatedCall, type TaskNode,
 } from "../../features/insights/api/agentTasksApi";
 import { count, usd } from "../../ui/format";
+import { FlatPlanNote } from "../../ui/FlatPlanNote";
 import { Button, cx, ErrorState, Pill, Segmented, Skeleton } from "../../ui/primitives";
 import { agentName } from "./agentView";
 import { CardLevel, Shell, type ShellProps } from "./widgets";
@@ -221,6 +222,7 @@ export function AgentTasksBody({ days, repeats, window }: { days: number; repeat
   const showMoney = d.mode !== "subscription";
   return (
     <div className="flex flex-col gap-4" data-testid="agent-tasks">
+      {!showMoney && <FlatPlanNote />}
       {d.tasks.length === 0 ? (
         <p className="text-sm text-dim" data-testid="no-tasks">{d.notes[0] ?? "No task with a task id was recorded in this period."}</p>
       ) : (

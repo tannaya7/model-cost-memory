@@ -26,7 +26,7 @@ from decimal import Decimal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
-from sqlalchemy import func, select, text, tuple_
+from sqlalchemy import func, select, text, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
@@ -36,8 +36,10 @@ from .db import dispose_engine, get_session
 from .insights.coverage import CoverageOut, coverage
 from .insights.planner import PlannerOut, plan
 from .insights.features import FeatureBreakdownOut, feature_breakdown
+from .checks.rules_index import etag_of, parse_groups, rules_for_project
+from .rules_eval import evaluate, validate_rules
 from .exports import (
-    COST_BASIS, FEATURE_COLUMNS, FEATURE_TEXT, PLANNER_COLUMNS, PLANNER_TEXT, PROJECT_COLUMNS, PROJECT_TEXT, csv_file, feature_rows, planner_rows,
+    COST_BASIS, FEATURE_COLUMNS, FEATURE_TEXT, MAX_RUN_EXPORT_ROWS, PLANNER_COLUMNS, PLANNER_TEXT, PROJECT_COLUMNS, PROJECT_TEXT, RUN_COLUMNS, RUN_TEXT, csv_file, feature_rows, planner_rows,
     write_csv,
 )
 from .insights.agents import agent_insights
@@ -60,8 +62,8 @@ from .insights.receipt import cost_receipt
 from .insights.service import daily as insights_daily
 from .insights.service import job_insights, spend_by_job
 from .logging_config import configure_logging, set_context
-from .limits import forecast as limit_forecast
-from .models import Alert, CatalogEntry, Job, PriceVersion, Project, ProviderKey, Retest, Run, UsageLimit, User
+from .limits import fit as limits_fit, forecast as limit_forecast
+from .models import Alert, CallGroup, CatalogEntry, Job, PriceVersion, Project, ProviderKey, Retest, Run, UsageLimit, User
 from .recommend.cache import cached_recommend
 from .recommend.engine import JobRecommendation, ModelEvidence
 from .catalog.official import CATALOG_SOURCE, reference_for
@@ -72,10 +74,13 @@ from .recommend.stats import assess, difference, z_for
 from .insights.task_profile import MIN_CALLS, task_profile
 from .recommend.summary import summarize
 from .recommend.task_summary import delete_project_summaries, delete_summary, provider_name, task_summary_state
+from .entitlements import FEATURES, has, require_feature
 from .retest import keys as provider_keys
 from .retest.confirm import build_preview, conclusion, read_token, single_use_hash
 from .retest.runner import RetestRefused, enqueue, spent_this_month, start_on_first_key
+from .otlp_health import job_health
 from .schemas import (
+    JobHealthOut,
     TaskProfileOut,
     TaskSummaryConsentIn,
     TaskSummaryOut,
@@ -102,6 +107,9 @@ from .schemas import (
     JobCreate,
     JobInsightsOut,
     JobOut,
+    CheckPreviewIn,
+    CheckPreviewOut,
+    CheckRulesOut,
     JobPatch,
     LabelCreate,
     LimitSuggestionOut,
@@ -151,6 +159,11 @@ from .schemas import (
     RunAccepted,
     RunCreate,
     RunDetail,
+    CallGroupList,
+    CallGroupOut,
+    GroupMergeBody,
+    GroupNameBody,
+    GroupNamed,
     CostReceiptOut,
     NoticeElsewhereOut,
     NoticeOut,
@@ -158,14 +171,22 @@ from .schemas import (
     NoticeSourceOut,
     ProjectionOut,
     RunOut,
+    LatencyOut,
+    LatencyRow,
     RunPage,
+    PlanFeeOut,
     SpendOut,
     UsageLimitIn,
     UsageLimitOut,
+    LimitFitOut,
+    LimitWindowUse,
     UsedPercentIn,
 )
 from .auth import orgs as orgs_routes
+from . import email_routes
+from . import otlp as otlp_routes
 from .auth import privacy as privacy_routes
+from .auth import teams as teams_routes
 from .auth import routes as auth_routes
 from .auth.access import can_see_content, current_project, optional_user, signed_in_project
 from .auth.permissions import role_can
@@ -196,7 +217,7 @@ async def lifespan(_: FastAPI):
     await dispose_engine()
 
 
-app = FastAPI(title="Model & Cost Memory API", version=__version__, lifespan=lifespan)
+app = FastAPI(title="TokenHeron API", version=__version__, lifespan=lifespan)
 
 
 def _session_secret() -> str:
@@ -217,6 +238,13 @@ app.add_middleware(RateLimitMiddleware)  # added last, so it runs first: refused
 app.include_router(auth_routes.router)
 app.include_router(orgs_routes.router)
 app.include_router(privacy_routes.router)
+app.include_router(teams_routes.router)
+# The company portal (docs/company_portal/06_master_plan.md): the company layout is built; the other routers are stubs that answer 501 until their lane fills them.
+from .auth import portal_advisor, portal_analytics, portal_demo, portal_join, portal_managers, tree_routes  # noqa: E402
+for _portal_router in (tree_routes.router, portal_analytics.router, portal_advisor.router, portal_managers.router, portal_join.router, portal_demo.router):
+    app.include_router(_portal_router)
+app.include_router(otlp_routes.router)
+app.include_router(email_routes.router)
 
 
 @app.get("/healthz", response_model=Health, tags=["system"])
@@ -285,7 +313,8 @@ def _run_fields(r: Run, job_name: str, weight: float | None = None) -> dict:
         run_id=r.run_id, job_id=r.job_id, job=job_name, model=r.model, model_version=r.model_version,
         prompt_version=r.prompt_version, effort=r.effort, agent=r.agent, feature=r.feature, trace_id=r.trace_id, span_id=r.span_id,
         parent_span_id=r.parent_span_id,
-        tools_tokens=r.tools_tokens, tool_call_count=r.tool_call_count, tokens_in=r.tokens_in, tokens_out=r.tokens_out,
+        tools_tokens=r.tools_tokens, tool_call_count=r.tool_call_count, health_flags=list(r.health_flags or []),
+        tokens_in=r.tokens_in, tokens_out=r.tokens_out,
         cache_read_tokens=r.cache_read_tokens, cache_write_tokens=r.cache_write_tokens,
         usage_shape=r.usage_shape, reasoning_tokens=r.reasoning_tokens, tool_use_input_tokens=r.tool_use_input_tokens,
         price_status=r.price_status,
@@ -311,8 +340,9 @@ def _list_preview(text_: str | None) -> str | None:
     return collapsed
 
 
-def _run_out(r: Run, job_name: str, weight: float | None = None) -> RunOut:
+def _run_out(r: Run, job_name: str, weight: float | None = None, call_site: str | None = None) -> RunOut:
     fields = _run_fields(r, job_name, weight)
+    fields["call_site"] = call_site
     removed = r.content_removed_at is not None
     fields["prompt_preview"] = None if removed else _list_preview(r.prompt)
     fields["output_preview"] = None if removed else _list_preview(r.output)
@@ -326,10 +356,18 @@ async def patch_job_endpoint(
     project: Project = Depends(current_project),
     session: AsyncSession = Depends(get_session),
 ) -> JobOut:
-    """Change a job's description. The name and the check settings never change (the name is what your
-    code sends, and the check decides pass or fail)."""
+    """Change a job's description, or the rules of a task judged by rules (each edit raises its rules version, so a verdict reached
+    with older rules is never trusted). The name never changes, and neither does an answer-key or schema check."""
     found = await _job(session, project, job)
-    await ingest.update_job_description(session, found, body.description)
+    if "description" in body.model_fields_set:
+        await ingest.update_job_description(session, found, body.description)
+    if body.check_kind is not None:
+        if found.check_kind not in ("RULES", "LATE_LABEL"):
+            raise HTTPException(409, "This task's check cannot be changed: it is decided by an answer key or a schema")
+        if (found.check_kind, found.check_config) != (body.check_kind, body.check_config):
+            found.check_kind, found.check_config = body.check_kind, body.check_config
+            found.check_version = (found.check_version or 1) + 1
+            await session.flush()
     await session.commit()
     counts = (
         await session.execute(
@@ -342,6 +380,59 @@ async def patch_job_endpoint(
         check_config=found.check_config, retest_consent=found.retest_consent,
         run_count=sum(by_state.values()), runs_by_state=by_state,
     )
+
+
+@app.post("/v1/jobs/{job}/check-preview", response_model=CheckPreviewOut, tags=["jobs"])
+async def preview_check_endpoint(
+    job: str,
+    body: CheckPreviewIn,
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> CheckPreviewOut:
+    """Try a task's rules (or unsaved ones sent in check_config) on a sample answer. The sample is judged and dropped."""
+    found = await _job(session, project, job)
+    if body.check_config is not None:
+        try:
+            config = validate_rules(body.check_config)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    elif found.check_kind == "RULES":
+        config = found.check_config
+    else:
+        raise HTTPException(409, "This task is not judged by rules yet. Send check_config to try rules before saving them")
+    verdict = evaluate(config["rules"], body.sample_output, truncated=body.truncated)
+    if verdict is None:
+        raise HTTPException(422, "These rules cannot be applied")
+    return CheckPreviewOut(passed=verdict[0], reasons=verdict[1])
+
+
+@app.get("/v1/check-rules", response_model=CheckRulesOut, tags=["jobs"])
+async def check_rules_endpoint(
+    request: Request,
+    groups: str | None = Query(default=None, max_length=4000, description="Comma list of the group_key hashes the package has seen (at most 50)"),
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+):
+    """The rules of this project's rule-checked tasks, for the package to run itself. ETag and If-None-Match give a cheap 304."""
+    body = await rules_for_project(session, project, parse_groups(groups))
+    tag = etag_of(body)
+    headers = {"ETag": tag, "Cache-Control": "private, no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    return JSONResponse({"version": tag.strip('"'), **body}, headers=headers)
+
+
+@app.get("/v1/jobs/{job}/health", response_model=JobHealthOut, tags=["jobs"])
+async def get_job_health(
+    job: str,
+    days: int = Query(default=30, ge=1, le=365, description="How many days back"),
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> JobHealthOut:
+    """Calls with a health signal from the tool's own telemetry (a failed tool step, an API error, a refusal). 'Something looks off',
+    never a pass/fail and never used as evidence. Calls held in an unnamed group are not counted."""
+    found = await _job(session, project, job)
+    return JobHealthOut(**await job_health(session, project.project_id, found.job_id, days))
 
 
 @app.get("/v1/jobs/{job}/profile", response_model=TaskProfileOut, tags=["jobs"])
@@ -403,6 +494,14 @@ async def _job_name(session: AsyncSession, job_id, project_id: str) -> str:
     ).scalar_one()
 
 
+async def _call_sites(session: AsyncSession, runs: list[Run]) -> dict:
+    """call_site per group id, for runs that arrived through an unnamed group of calls."""
+    ids = {r.group_id for r in runs if r.group_id is not None}
+    if not ids:
+        return {}
+    return dict((await session.execute(select(CallGroup.group_id, CallGroup.call_site).where(CallGroup.group_id.in_(ids)))).all())
+
+
 def _encode_cursor(created_at: datetime, run_id) -> str:
     return base64.urlsafe_b64encode(f"{created_at.isoformat()}|{run_id}".encode()).decode()
 
@@ -421,20 +520,36 @@ async def list_runs(
     model: str | None = None,
     outcome: str | None = Query(default=None, pattern="^(PASS|FAIL|UNKNOWN)$"),
     recommendation: uuid.UUID | None = Query(default=None, description="Only the runs this verdict rests on"),
+    sort: Literal["newest", "tokens", "cost"] = Query(default="newest", description="'tokens' (input + output) or 'cost' lists the heaviest calls first, "
+                                                      "production calls only; the cursor is then a plain offset"),
+    days: int | None = Query(default=None, ge=1, le=365, description="Only calls from the last this many days"),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = None,
     request: Request = None,  # type: ignore[assignment]
     project: Project = Depends(current_project),
     session: AsyncSession = Depends(get_session),
 ) -> RunPage:
-    """Recorded runs, newest first, one page at a time (pass `next_cursor` as `cursor`)."""
+    """Recorded runs, newest first by default, one page at a time (pass `next_cursor` as `cursor`). Calls still held in an unnamed group are not listed."""
     query = (
         select(Run, Job.name)
         .join(Job, Job.job_id == Run.job_id)
         .where(Run.project_id == project.project_id)
-        .order_by(Run.created_at.desc(), Run.run_id.desc())
         .limit(limit + 1)
     )
+    offset = 0
+    if sort == "newest":
+        query = query.order_by(Run.created_at.desc(), Run.run_id.desc())
+    else:
+        heavy = (Run.tokens_in + Run.tokens_out).desc() if sort == "tokens" else Run.cost_usd.desc().nulls_last()
+        query = query.where(Run.run_kind == "PRODUCTION").order_by(heavy, Run.created_at.desc(), Run.run_id.desc())
+        if cursor:
+            if not cursor.isdigit():
+                raise HTTPException(422, "Invalid cursor")
+            offset = int(cursor)
+            query = query.offset(offset)
+        cursor = None
+    if days:
+        query = query.where(Run.created_at >= datetime.now(UTC) - timedelta(days=days))
     if recommendation:
         query = query.where(Run.run_id.in_(await lineage.runs_behind(session, recommendation)))
     if job:
@@ -449,10 +564,16 @@ async def list_runs(
     rows = (await session.execute(query)).all()
     page, more = rows[:limit], len(rows) > limit
     weights = await _weights(session, [r for r, _ in page])
-    items = [_run_out(r, job_name, weights.get(r.run_id)) for r, job_name in page]
+    sites = await _call_sites(session, [r for r, _ in page])
+    items = [_run_out(r, job_name, weights.get(r.run_id), sites.get(r.group_id)) for r, job_name in page]
     if not can_see_content(request):  # a viewer sees the numbers, not the text
         items = [i.model_copy(update={"prompt_preview": None, "output_preview": None}) for i in items]
-    next_cursor = _encode_cursor(page[-1][0].created_at, page[-1][0].run_id) if more else None
+    if not more:
+        next_cursor = None
+    elif sort == "newest":
+        next_cursor = _encode_cursor(page[-1][0].created_at, page[-1][0].run_id)
+    else:
+        next_cursor = str(offset + limit)
     return RunPage(items=items, next_cursor=next_cursor)
 
 
@@ -506,6 +627,159 @@ async def record_run_endpoint(
     return RunAccepted(run_id=body.run_id, status="accepted" if stored else "duplicate")
 
 
+def _job_out(job: Job, by_state: dict[str, int]) -> JobOut:
+    return JobOut(
+        job_id=job.job_id, name=job.name, description=job.description, check_kind=job.check_kind,
+        check_config=job.check_config, retest_consent=job.retest_consent,
+        run_count=sum(by_state.values()), runs_by_state=by_state)
+
+
+async def _group(session: AsyncSession, project: Project, group_id: uuid.UUID, *, lock: bool = False) -> CallGroup:
+    """The project's group with this id (404 for anyone else's, so an id never reveals another project's group)."""
+    query = select(CallGroup).where(CallGroup.group_id == group_id, CallGroup.project_id == project.project_id)
+    found = (await session.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
+    if found is None:
+        raise HTTPException(404, "Unknown group")
+    return found
+
+
+async def _group_out(session: AsyncSession, group: CallGroup, request: Request, names: dict | None = None) -> CallGroupOut:
+    """The group as the dashboard sees it. The fingerprint (group_key, key_id) is never part of it; the sample only for callers who may see text."""
+    job_id = group.job_id
+    hops = 0
+    cursor = group
+    while job_id is None and cursor.status == "merged" and cursor.merged_into is not None and hops < 10:
+        cursor = await session.get(CallGroup, cursor.merged_into)
+        job_id, hops = cursor.job_id, hops + 1
+    name = None
+    if job_id is not None:
+        name = (names or {}).get(job_id) or (await session.execute(select(Job.name).where(Job.job_id == job_id))).scalar_one_or_none()
+    return CallGroupOut(
+        group_id=group.group_id, call_site=group.call_site, model=group.model, run_count=group.run_count,
+        first_seen=group.first_seen, last_seen=group.last_seen, status=group.status, job=name,
+        sample_preview=group.sample if can_see_content(request) else None)
+
+
+@app.get("/v1/groups", response_model=CallGroupList, tags=["groups"])
+async def list_groups(
+    status: Literal["candidate", "named", "ignored", "merged", "all"] = Query(default="candidate"),
+    request: Request = None,  # type: ignore[assignment]
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> CallGroupList:
+    """Groups of calls that came in without a task name, newest activity first. A group stays out of every task's numbers until it is named."""
+    query = select(CallGroup).where(CallGroup.project_id == project.project_id)
+    if status != "all":
+        query = query.where(CallGroup.status == status)
+    rows = (await session.execute(query.order_by(CallGroup.last_seen.desc(), CallGroup.group_id).limit(500))).scalars().all()
+    names = dict((await session.execute(select(Job.job_id, Job.name).where(Job.project_id == project.project_id))).all())
+    return CallGroupList(items=[await _group_out(session, g, request, names) for g in rows])
+
+
+@app.post("/v1/groups/{group_id}/name", response_model=GroupNamed, tags=["groups"])
+async def name_group(
+    group_id: uuid.UUID,
+    body: GroupNameBody,
+    request: Request = None,  # type: ignore[assignment]
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> GroupNamed:
+    """Give a group a task: a new one (`name`, optional `description`, made the same way as POST /v1/jobs) or an existing one
+    (`existing_job`). Its stored calls move to the task in one step, and later calls from the same group go there on their own."""
+    group = await _group(session, project, group_id, lock=True)
+    if group.status not in ("candidate", "ignored"):
+        raise HTTPException(409, "This group already has a task" if group.status == "named" else "This group was merged into another one")
+    if body.existing_job is not None:
+        job = await _job(session, project, body.existing_job)
+    else:
+        count = (await session.execute(select(func.count()).select_from(Job).where(Job.project_id == project.project_id))).scalar_one()
+        if count >= MAX_JOBS_PER_PROJECT:
+            raise HTTPException(409, f"This project already has {MAX_JOBS_PER_PROJECT} jobs, which is the most one project can have.")
+        try:
+            # Every new task starts with the basic automatic check (the answer is not empty), judged inside the app: the counter toward the
+            # evidence floor moves from the first call, with nothing for the person to write. They can change it on the task page.
+            job = await ingest.create_job(session, project, JobCreate(name=body.name, description=body.description,
+                                                                      check_kind="RULES", check_config={"rules": [{"type": "non_empty"}]}))
+        except ingest.DuplicateJob as exc:
+            raise HTTPException(409, f"A job named '{body.name}' already exists") from exc
+    group.status, group.job_id = "named", job.job_id
+    moved = (await session.execute(
+        update(Run).where(Run.group_id == group.group_id, Run.job_id.is_(None)).values(job_id=job.job_id)
+        .execution_options(synchronize_session=False).returning(Run.run_id))).scalars().all()
+    counts = (await session.execute(select(Run.state, func.count()).where(Run.job_id == job.job_id).group_by(Run.state))).all()
+    await session.commit()
+    return GroupNamed(job=_job_out(job, dict(counts)), routed_runs=len(moved), group=await _group_out(session, group, request))
+
+
+@app.post("/v1/groups/{group_id}/merge", response_model=CallGroupOut, tags=["groups"])
+async def merge_group(
+    group_id: uuid.UUID,
+    body: GroupMergeBody,
+    request: Request = None,  # type: ignore[assignment]
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> CallGroupOut:
+    """Fold a group into another one of the same project: its stored calls and its future calls join the other group. Returns the other group."""
+    if body.into == group_id:
+        raise HTTPException(422, "A group cannot be merged into itself")
+    await _group(session, project, body.into)  # 404 for another project's id, before anything is locked
+    for gid in sorted([group_id, body.into], key=str):  # lock in one fixed order, so two merges cannot deadlock
+        await _group(session, project, gid, lock=True)
+    source, target = await _group(session, project, group_id), await _group(session, project, body.into)
+    if source.status != "candidate":
+        raise HTTPException(409, "Only a group that has not been named or ignored can be merged")
+    if target.status not in ("candidate", "named"):
+        raise HTTPException(409, "Calls can only be merged into a group that is waiting or named")
+    await session.execute(update(Run).where(Run.group_id == source.group_id).values(group_id=target.group_id, job_id=target.job_id)
+                          .execution_options(synchronize_session=False))
+    target.run_count += source.run_count
+    target.first_seen, target.last_seen = min(target.first_seen, source.first_seen), max(target.last_seen, source.last_seen)
+    source.status, source.merged_into = "merged", target.group_id
+    await session.commit()
+    return await _group_out(session, target, request)
+
+
+@app.post("/v1/groups/{group_id}/ignore", status_code=204, tags=["groups"])
+async def ignore_group(
+    group_id: uuid.UUID,
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Stop holding calls from this group. Calls already stored stay until normal retention; later ones are accepted, not stored, and still count toward the daily limit."""
+    group = await _group(session, project, group_id, lock=True)
+    if group.status not in ("candidate", "ignored"):
+        raise HTTPException(409, "Only a group that has not been named can be ignored")
+    group.status = "ignored"
+    await session.commit()
+    return Response(status_code=204)
+
+
+@app.get("/v1/runs/export.csv", tags=["runs"])
+async def export_runs_csv(
+    days: int = Query(default=30, ge=1, le=365, description="The last N days"),
+    project: Project = Depends(current_project), user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Every recorded call of the last N days as a CSV file, newest first, at most 50,000 rows: when, AI task, model, tokens, time to answer,
+    list-price cost and why a call is or is not priced. Numbers and labels only: no prompt or answer text, no keys, no people. Calls still
+    held in an unnamed group have no AI task and are left out. Text a spreadsheet could run as a formula is prefixed with an apostrophe."""
+    mode = project.billing_mode if project.billing_mode in ("subscription", "both") else "per_use"
+    since = datetime.now(UTC) - timedelta(days=days)
+    found = (await session.execute(
+        select(Run, Job.name).join(Job, Job.job_id == Run.job_id)
+        .where(Run.project_id == project.project_id, Run.created_at >= since)
+        .order_by(Run.created_at.desc(), Run.run_id.desc()).limit(MAX_RUN_EXPORT_ROWS))).all()
+    rows = [{
+        "created_at": r.created_at.isoformat(), "run_id": str(r.run_id), "ai_task": name, "model": r.model, "run_kind": r.run_kind,
+        "outcome": r.outcome, "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cache_read_tokens": r.cache_read_tokens,
+        "cache_write_tokens": r.cache_write_tokens, "reasoning_tokens": r.reasoning_tokens, "latency_ms": r.latency_ms,
+        "cost_usd": float(r.cost_usd) if r.cost_usd is not None else None, "price_status": r.price_status, "currency": "USD",
+        "cost_basis": COST_BASIS[mode],
+    } for r, name in found]
+    return await _csv_download(session, project, user, columns=RUN_COLUMNS, rows=rows, text=RUN_TEXT, filename=f"calls-last-{days}-days",
+                               event="project_data_exported", export="runs", days=days)
+
+
 @app.get("/v1/runs/{run_id}", response_model=RunDetail, tags=["runs"])
 async def get_run(
     run_id: uuid.UUID,
@@ -515,12 +789,13 @@ async def get_run(
 ) -> RunDetail:
     """One run in full: the whole prompt and output, and why it passed or failed."""
     run = (
-        await session.execute(select(Run).where(Run.run_id == run_id, Run.project_id == project.project_id))
+        await session.execute(select(Run).where(Run.run_id.in_([run_id, ingest.stored_run_id(project.project_id, run_id)]), Run.project_id == project.project_id))
     ).scalar_one_or_none()
-    if run is None:
+    if run is None or run.job_id is None:  # a call still held in an unnamed group is not a task's run yet
         raise HTTPException(404, "Run not found")
     fields = _run_fields(run, await _job_name(session, run.job_id, project.project_id),
                          (await _weights(session, [run])).get(run.run_id))
+    fields["call_site"] = (await _call_sites(session, [run])).get(run.group_id)
     if not can_see_content(request):  # a viewer sees the numbers, not the text, tool calls or answer key
         return RunDetail(**{**fields, "prompt_preview": None, "output_preview": None}, prompt=None, output=None, tool_calls=None)
     return RunDetail(**fields, prompt=run.prompt, output=run.output, tool_calls=run.tool_calls)
@@ -756,6 +1031,67 @@ async def get_spend(
     return [SpendOut(**vars(s)) for s in await spend_by_job(session, project.project_id, days=days)]
 
 
+@app.get("/v1/insights/latency", response_model=LatencyOut, tags=["insights"])
+async def get_latency(
+    days: int = Query(default=30, ge=1, le=365, description="How many days back to count"),
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> LatencyOut:
+    """Time to answer (average and 95th percentile) per task and per model, from production calls that reported a latency."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    scope = (Run.project_id == project.project_id, Run.run_kind == "PRODUCTION", Run.latency_ms.is_not(None), Run.created_at >= since)
+
+    async def rows(label):
+        stmt = select(label, func.count(), func.avg(Run.latency_ms), func.percentile_cont(0.95).within_group(Run.latency_ms)).where(*scope)
+        if label is Job.name:
+            stmt = stmt.join(Job, Job.job_id == Run.job_id)
+        out = (await session.execute(stmt.group_by(label).order_by(func.avg(Run.latency_ms).desc(), label))).all()
+        return [LatencyRow(name=n, calls=c, avg_ms=round(float(a), 1), p95_ms=round(float(p), 1)) for n, c, a, p in out]
+
+    return LatencyOut(days=days, by_task=await rows(Job.name), by_model=await rows(Run.model))
+
+
+PLAN_FEE_NOTE = ("An estimate: your monthly plan fee shared across your AI tasks by how much each one used at list price. "
+                 "It is not a bill.")
+
+
+@app.get("/v1/insights/plan-fee", response_model=PlanFeeOut, tags=["insights"])
+async def get_plan_fee(
+    days: int = Query(default=30, ge=1, le=365, description="How many days back to count"),
+    project: Project = Depends(current_project),
+    session: AsyncSession = Depends(get_session),
+) -> PlanFeeOut:
+    """Your monthly plan fee shared across your AI tasks in proportion to their list-price usage in the period.
+    The fee for the period is the monthly fee x days / 30 (a 30-day month), to the cent. An estimate, not a bill."""
+    mode = project.billing_mode if project.billing_mode in ("subscription", "both") else "per_use"
+    fee = float(project.plan_fee_usd_month) if project.plan_fee_usd_month is not None else None
+    if not has(project.plan, "plan_fee"):  # not a 403: the page shows why, and the token and list-price views stay open
+        return PlanFeeOut(plan_fee_usd_month=fee, pay_mode=mode, period_days=days, fee_for_period_usd=None, total_api_equivalent_usd=0,
+                          unpriced_runs=0, available=False, reason=FEATURES["plan_fee"]["missing_text"], items=[], note=PLAN_FEE_NOTE)
+    period_fee = round(fee * days / 30 + 1e-9, 2) if fee is not None else None
+    spends = [s for s in await spend_by_job(session, project.project_id, days=days) if s.runs]
+    total = sum(s.spend_usd for s in spends)
+    unpriced = sum(s.unpriced_runs for s in spends)
+    note = PLAN_FEE_NOTE + (" Both pay modes are on, so the fee is shared across all recorded calls." if mode == "both" else "")
+    reason = None
+    if mode == "per_use":
+        reason = "This view is for subscription plans."
+    elif fee is None:
+        reason = "Enter what you pay each month to see this."
+    elif total <= 0:
+        reason = "No priced calls in this period yet."
+    out = dict(plan_fee_usd_month=fee, pay_mode=mode, period_days=days, fee_for_period_usd=period_fee, basis="api_equivalent_share",
+               total_api_equivalent_usd=round(total, 6), unpriced_runs=unpriced, note=note)
+    if reason:
+        return PlanFeeOut(**out, available=False, reason=reason, items=[])
+    priced = [s for s in spends if s.spend_usd > 0]
+    cents = [round(period_fee * s.spend_usd / total * 100) for s in priced]  # whole cents per row
+    cents[max(range(len(priced)), key=lambda i: cents[i])] += round(period_fee * 100) - sum(cents)  # the largest row absorbs rounding
+    items = [{"job": s.job, "runs": s.runs, "api_equivalent_usd": s.spend_usd, "share": s.spend_usd / total,
+              "allocated_usd": c / 100} for s, c in zip(priced, cents, strict=True)]
+    return PlanFeeOut(**out, available=True, reason=None, items=items)
+
+
 @app.get("/v1/insights/features", response_model=FeatureBreakdownOut, tags=["insights"])
 async def get_feature_breakdown(
     days: int = Query(default=30, ge=1, le=365, description="How many days back to count"),
@@ -811,7 +1147,7 @@ async def _csv_download(session: AsyncSession, project: Project, user: User | No
         await session.commit()
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", project.slug or project.project_id)
     return Response(content=csv_file(body), media_type="text/csv; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="model-cost-memory-{safe}-{filename}.csv"', "Cache-Control": "no-store",
+        "Content-Disposition": f'attachment; filename="tokenheron-{safe}-{filename}.csv"', "Cache-Control": "no-store",
         "X-Export-Rows": str(len(rows)), "X-Export-Neutralized": str(changed), "X-Content-Type-Options": "nosniff"})
 
 
@@ -839,7 +1175,7 @@ async def get_coverage(
     project: Project = Depends(current_project),
     session: AsyncSession = Depends(get_session),
 ) -> CoverageOut:
-    """How complete and reliable the records Model & Cost Memory RECEIVED are: attempts, usage, prices, checks, duplicates and flagged
+    """How complete and reliable the records TokenHeron RECEIVED are: attempts, usage, prices, checks, duplicates and flagged
     calls, each with its denominator and the reason it is doubtful. It cannot see calls that never reached this product. Read-only."""
     return await coverage(session, project.project_id, days=days, provider=provider, model=model, job=job)
 
@@ -987,7 +1323,7 @@ async def export_csv(
         await session.commit()
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", project.slug or project.project_id)
     return Response(content=csv_file(body), media_type="text/csv; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="model-cost-memory-{safe}-last-{days}-days.csv"', "Cache-Control": "no-store",
+        "Content-Disposition": f'attachment; filename="tokenheron-{safe}-last-{days}-days.csv"', "Cache-Control": "no-store",
         "X-Export-Rows": str(len(rows)), "X-Export-Neutralized": str(changed), "X-Content-Type-Options": "nosniff"})
 
 
@@ -1325,7 +1661,7 @@ async def _retest_out(session: AsyncSession, row: Retest, job_name: str, project
 
 @app.post("/v1/jobs/{job}/retest/{retest_id}/stop", response_model=RetestOut, tags=["retests"])
 async def stop_retest(
-    job: str, retest_id: uuid.UUID, project: Project = Depends(current_project),
+    job: str, retest_id: uuid.UUID, project: Project = Depends(require_feature("retest")),
     user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session),
 ) -> RetestOut:
     """Stop a trial. One that has not started is closed at once and sends nothing. One that is running starts no new call; the calls
@@ -1352,7 +1688,7 @@ async def stop_retest(
 
 @app.post("/v1/jobs/{job}/retest", response_model=RetestOut, status_code=202, tags=["retests"])
 async def start_retest(
-    job: str, body: RetestCreate, project: Project = Depends(current_project),
+    job: str, body: RetestCreate, project: Project = Depends(require_feature("retest")),
     user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session),
 ) -> RetestOut:
     """Queue a re-test: replay sampled past runs on `candidate_model`, spending at most `budget_usd`.
@@ -1389,7 +1725,7 @@ async def start_retest(
 
 @app.post("/v1/jobs/{job}/retest/preview", response_model=RetestPreviewOut, tags=["retests"])
 async def preview_retest(
-    job: str, body: RetestPreviewRequest, project: Project = Depends(current_project),
+    job: str, body: RetestPreviewRequest, project: Project = Depends(require_feature("retest")),
     user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session),
 ) -> RetestPreviewOut:
     """What a replay would send, to whom, and what it could cost, before anything is called. Makes no provider call and
@@ -1663,6 +1999,21 @@ async def refresh_news(
     updated_at, next_at = _news_times(await news_service.last_refreshed(session))
     return NewsRefreshOut(refreshed=result.refreshed, added=result.added, failed_sources=result.failed,
                           updated_at=updated_at, next_refresh_at=next_at)
+
+
+@app.get("/v1/limits/fit", response_model=list[LimitFitOut], tags=["limits"])
+async def limit_fit(project: Project = Depends(current_project), session: AsyncSession = Depends(get_session)) -> list[LimitFitOut]:
+    """For each usage limit: from its last finished periods, whether the allowance was mostly used (a smaller plan would be too small),
+    barely used (a smaller plan might do) or about right. Only your own recorded use and the allowance you entered; another company's plan
+    is never named, and the answer says plainly what it cannot see."""
+    limits = (await session.execute(
+        select(UsageLimit).where(UsageLimit.project_id == project.project_id).order_by(UsageLimit.created_at))).scalars().all()
+    out = []
+    for lim in limits:
+        f = await limits_fit(session, lim)
+        out.append(LimitFitOut(limit_id=lim.limit_id, name=lim.name, state=f.state, average_share=f.average_share, peak_share=f.peak_share,
+                               message=f.message, windows=[LimitWindowUse(start=w.start, end=w.end, share_used=w.share_used) for w in f.windows]))
+    return out
 
 
 @app.get("/v1/limits", response_model=list[UsageLimitOut], tags=["limits"])

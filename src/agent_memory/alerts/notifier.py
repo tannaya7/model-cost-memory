@@ -4,14 +4,14 @@ backoff. The alert stays open and visible from the API whether or not delivery s
 Payload: {"alert_id", "kind", "job", "detail", "created_at", "text", "content"} as JSON. `text` and
 `content` carry the same one-line message, so the URL can be a Slack, Google Chat, Mattermost (`text`)
 or Discord (`content`) incoming webhook as well as your own endpoint. Figures and run ids only, never
-prompt text. Header `X-MCM-Signature: sha256=<hex HMAC-SHA256 of the body with the project's
+prompt text. Header `X-TokenHeron-Signature: sha256=<hex HMAC-SHA256 of the body with the project's
 webhook_secret>`, so the receiver can check the message is ours.
 
 Replay protection (modelled on Stripe's and Slack's schemes): every delivery also carries
-`X-MCM-Timestamp: <unix seconds>` and `X-MCM-Signature-V2: sha256=<hex HMAC-SHA256 of
+`X-TokenHeron-Timestamp: <unix seconds>` and `X-TokenHeron-Signature-V2: sha256=<hex HMAC-SHA256 of
 "<timestamp>.<body>">`. A receiver should recompute the V2 signature with a constant-time compare and
 reject a timestamp more than 5 minutes (TIMESTAMP_TOLERANCE_SECONDS) from its own clock. The old
-body-only `X-MCM-Signature` is still sent unchanged until 1 March 2027 (LEGACY_SIGNATURE_UNTIL) so existing
+body-only `X-TokenHeron-Signature` is still sent unchanged until 1 March 2027 (LEGACY_SIGNATURE_UNTIL) so existing
 receivers keep working; it carries no replay protection, so move to V2 and then stop reading it.
 The secret is never logged.
 
@@ -35,12 +35,13 @@ import random
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Alert, Job, Project
 from ..urls import UnsafeUrl, check_outbound
+from .webhook_store import WebhookUnreadable, get_secret, get_url
 
 log = logging.getLogger("agent_memory.alerts")
 MAX_BACKOFF = timedelta(hours=6)
@@ -55,8 +56,8 @@ def sign(secret: str, body: bytes) -> str:
 
 
 TIMESTAMP_TOLERANCE_SECONDS = 300
-# The old body-only X-MCM-Signature has no replay protection. It is sent until this date (inclusive of the days before it) so a
-# receiver has time to move to X-MCM-Signature-V2, then it stops. The same date is written in the Settings screen.
+# The old body-only X-TokenHeron-Signature has no replay protection. It is sent until this date (inclusive of the days before it) so a
+# receiver has time to move to X-TokenHeron-Signature-V2, then it stops. The same date is written in the Settings screen.
 LEGACY_SIGNATURE_UNTIL = date(2027, 3, 1)
 
 
@@ -71,7 +72,7 @@ def sign_v2(secret: str, timestamp: str, body: bytes) -> str:
 
 def verify_v2(secret: str, timestamp: str, body: bytes, signature: str, *, now: float | None = None,
               tolerance: int = TIMESTAMP_TOLERANCE_SECONDS) -> bool:
-    """What a receiver should do with X-MCM-Timestamp and X-MCM-Signature-V2: true only if the timestamp is a whole number of
+    """What a receiver should do with X-TokenHeron-Timestamp and X-TokenHeron-Signature-V2: true only if the timestamp is a whole number of
     seconds within `tolerance` of the receiver's clock (past or future) AND the signature matches, compared in constant time.
     A captured request replayed after the window, or with its timestamp edited, fails. Inside the window a replay still passes:
     a receiver that must refuse even those keeps the alert_id values it has seen."""
@@ -89,6 +90,8 @@ KIND_LABELS = {
     "MODEL_DEPRECATED": "Recommended model is being retired",
     "MODEL_NOTICE": "Provider notice about a model you use",
     "TOKEN_BURST": "Unusual token use",
+    "LIMIT_RISK": "Plan limit running low",
+    "CALL_OUTLIER": "One very large call",
     "BUDGET": "Monthly budget",
     "TRIAL_BUDGET": "Budget for trials on a new model",
     "MODEL_RETIRING": "A model you use is being retired",
@@ -112,7 +115,7 @@ def _describe(exc: Exception) -> str:
         return f"the webhook answered HTTP {exc.response.status_code}"
     if isinstance(exc, httpx.TimeoutException):
         return f"the webhook did not answer within {TIMEOUT_SECONDS} s"
-    if isinstance(exc, UnsafeUrl):
+    if isinstance(exc, (UnsafeUrl, WebhookUnreadable)):
         return str(exc)
     return f"the webhook could not be reached ({type(exc).__name__})"
 
@@ -133,12 +136,13 @@ async def deliver_pending(
     """Try every open, undelivered alert that is due. Returns (delivered, failed)."""
     now = now or datetime.now(UTC)
     allow_private = get_settings().allow_private_urls
+    secret_key = get_settings().secret_key
     due = (
         await session.execute(
-            select(Alert, Job.name, Project.webhook_url, Project.webhook_secret)
+            select(Alert, Job.name, Project)
             .join(Job, Job.job_id == Alert.job_id).join(Project, Project.project_id == Job.project_id)
             .where(Alert.delivered_at.is_(None), Alert.resolved_at.is_(None), Alert.delivery_failed_at.is_(None),
-                   Project.webhook_url.is_not(None),
+                   or_(Project.webhook_url_encrypted.is_not(None), Project.webhook_url.is_not(None)),
                    # A subscription project pays a flat price, so an old money alert (BUDGET, which also carries
                    # the PROJECTED level) is never sent out in dollars. TRIAL_BUDGET stays: trials spend real money.
                    ~((Alert.kind == "BUDGET") & (Project.billing_mode == "subscription")),
@@ -153,7 +157,7 @@ async def deliver_pending(
     ).all()
     gate = asyncio.Semaphore(SEND_CONCURRENCY)
 
-    async def send(client: httpx.AsyncClient, alert: Alert, job_name: str, url: str, secret: str | None):
+    async def send(client: httpx.AsyncClient, alert: Alert, job_name: str, project: Project):
         body = json.dumps({
             "alert_id": str(alert.alert_id), "kind": alert.kind, "job": job_name, "detail": alert.detail,
             "created_at": alert.created_at.isoformat(),
@@ -162,12 +166,16 @@ async def deliver_pending(
             "text": chat_line(alert, job_name), "content": chat_line(alert, job_name),
         }, sort_keys=True).encode()
         headers = {"Content-Type": "application/json"}
+        try:
+            url, secret = get_url(project, secret_key), get_secret(project, secret_key)  # decrypted only here, for this one send
+        except WebhookUnreadable as exc:
+            return alert, exc
         if secret:
             stamp = str(int(datetime.now(UTC).timestamp()))
             if legacy_signature_active():
-                headers["X-MCM-Signature"] = sign(secret, body)  # legacy, body only: kept for existing receivers until the date above
-            headers["X-MCM-Timestamp"] = stamp
-            headers["X-MCM-Signature-V2"] = sign_v2(secret, stamp, body)
+                headers["X-TokenHeron-Signature"] = sign(secret, body)  # legacy, body only: kept for existing receivers until the date above
+            headers["X-TokenHeron-Timestamp"] = stamp
+            headers["X-TokenHeron-Signature-V2"] = sign_v2(secret, stamp, body)
         async with gate:
             try:
                 await check_outbound(url, allow_private=allow_private)

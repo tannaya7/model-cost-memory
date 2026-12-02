@@ -1,5 +1,5 @@
 # Caddy: automatic HTTPS (Let's Encrypt), the web app, and the API on one origin.
-# DOMAIN is set in .env (for example mcm.example.xyz). Both A/AAAA records must point at this server.
+# DOMAIN is set in .env (for example tokenheron.example.xyz). Both A/AAAA records must point at this server.
 {$DOMAIN} {
 	encode gzip
 

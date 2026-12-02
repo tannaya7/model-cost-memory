@@ -151,7 +151,7 @@ async def test_only_admins_and_owners_get_the_project_file_and_everyone_else_is_
     row = body[0]
     assert (row["ai_task"], row["model"], row["runs"], row["passed"], row["tokens_in"], row["currency"], row["pay_mode"]) == ("invoice", "mini", "6", "6", "600", "USD", "per_use")
     assert "not an invoice" in row["cost_basis"] and row["period_end"] >= row["period_start"] and row["filter_ai_task"] == "" and row["filter_model"] == ""
-    for secret in (SECRET, "SECRET ANSWER", "mcm_live_", "whsec_", "@example.com", "hooks.example"):
+    for secret in (SECRET, "SECRET ANSWER", "th_live_", "whsec_", "@example.com", "hooks.example"):
         assert secret not in r.text, secret
 
 
@@ -266,7 +266,7 @@ async def test_the_company_report_is_for_admins_and_matches_the_screen(client, d
     assert ("ai_task", "Other small groups") in by and ("ai_task", "tiny") not in by  # the small-group rule holds in the file too
     assert {x["chargeback_grade"] for x in body} == {"false"} and "not chargeback-grade" in by[("ai_task", "invoice")]["attribution"]
     assert all("not an invoice" in x["cost_basis"] and x["period_start"] and x["period_end"] and x["currency"] == "USD" for x in body)
-    for secret in (SECRET, "SECRET ANSWER", "@example.com", "mcm_live_"):
+    for secret in (SECRET, "SECRET ANSWER", "@example.com", "th_live_"):
         assert secret not in r.text, secret
     assert r.headers["x-export-rows"] == str(len(body)) and "attachment" in r.headers["content-disposition"]
 

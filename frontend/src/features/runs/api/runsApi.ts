@@ -6,6 +6,8 @@ export interface FetchRunsParams {
   model?: string;
   outcome?: string;
   recommendation?: string;
+  sort?: "newest" | "tokens" | "cost";
+  days?: number;
   limit?: number;
   cursor?: string;
 }
@@ -17,6 +19,8 @@ export async function fetchRuns(params: FetchRunsParams = {}): Promise<RunPage> 
   if (params.model) search.set("model", params.model);
   if (params.outcome && params.outcome !== "ALL") search.set("outcome", params.outcome);
   if (params.recommendation) search.set("recommendation", params.recommendation);
+  if (params.sort && params.sort !== "newest") search.set("sort", params.sort);
+  if (params.days) search.set("days", String(params.days));
   if (params.cursor) search.set("cursor", params.cursor);
 
   const query = search.toString();
@@ -33,4 +37,9 @@ export async function labelRun(runId: string, label: LabelCreate): Promise<Run> 
     method: "POST",
     body: JSON.stringify(label),
   });
+}
+
+/** Remove the stored text of one call (owner or company admin). The figures stay. */
+export async function clearRunText(projectId: string, runId: string): Promise<void> {
+  await apiFetch<unknown>(`/v1/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(runId)}/clear-text`, { method: "POST" });
 }

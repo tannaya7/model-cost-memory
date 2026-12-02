@@ -41,6 +41,17 @@ standby, so a trial can never be started twice.
 **Life of a run:** `CAPTURED → CHECKED → INDEXED → CONSOLIDATED → ARCHIVED` (failure:
 `INGESTION_FAILED`). Archived runs are never deleted; they stop counting.
 
+**Calls with no task name (call groups).** The zero-code recorder package (see README, "Zero-code auto-capture") sends no job by default: it patches the provider libraries (or raw fetch/httpx/requests when opted in) and sends model, usage, timing, `group_key` and `call_site`. Only the developer's fixed instruction text is fingerprinted; end-user text and answers leave the app only with `TOKENHERON_SEND_TEXT=true`, after redaction. A call may carry `group_key` instead of `job`: the recorder's SHA-256 of the
+developer's fixed instruction text, plus `call_site` (file and function). The server re-keys it per project
+(`HMAC(derive(SECRET_KEY, "group-fp/<project_id>"), key)`, stored in `call_groups.group_key` with `key_id`) and routes:
+explicit job, else the group's saved task, else the call is held in a candidate group (`runs.job_id` NULL, outcome
+UNKNOWN, not queued for indexing). Held calls count in no task, alert, recommendation or trial; only the spend totals show
+them as "Unnamed calls". A person names a group (new task or an existing one), merges it into another, or ignores it;
+naming moves the stored calls in one transaction and later calls route automatically. Nothing becomes an AI task without a person's action; an optional explicit `job` label (`task("name")`) must name an existing task. End users' text is never used to
+group; the fingerprint is never returned by the API or written to logs, flow events or the outbox, and is kept as long as run text
+(a group nobody named and unseen for 90 days loses its key; named groups keep theirs). At most 200 candidate groups per
+project; further new ones share one "(overflow)" group.
+
 ## Core formulas
 
 ```
@@ -51,7 +62,8 @@ weighted pass rate   Σ(R × passed) / Σ R, with S = 30 × version_factor (impo
 cost per run         usage × catalog price (input, output incl. thinking, cache read, cache write)
 cost per success     mean cost / weighted pass rate
 pass-rate interval   Wilson 95%, over the Kish effective sample size (Σ R)² / Σ R²
-tolerance rule       a model is GOOD_ENOUGH when we are 95% sure it is at most 3 points worse
+tolerance rule       a model is GOOD_ENOUGH when we are sure at 0.95 (high confidence, about 97.5%
+                     one-sided) that it is at most 3 points worse
                      than the best (Newcombe interval of the difference), CLEARLY_WORSE when sure
                      it is more, UNSURE otherwise (a trial settles it)
 recommendation       lowest cost per success among GOOD_ENOUGH models, never RETIRED;
@@ -59,10 +71,12 @@ recommendation       lowest cost per success among GOOD_ENOUGH models, never RET
                      needs the pick shown within 3 points of the model in use, not only of the best;
                      otherwise HOLD and trial it. A model in use that measures more than 3 points
                      behind the best, unproven, gets the best model trialed to settle it
-switch confidence    advising a move to a cheaper model not advised before needs 99% (SWITCH_CONFIDENCE),
-                     keeping advice already given 95%: the verdict is recomputed daily, and at 95%
+switch confidence    advising a move to a cheaper model not advised before needs SWITCH_CONFIDENCE 0.99
+                     (very high confidence, about 99.5% one-sided; the level is two-sided, see
+                     stats.py confidence_words), keeping advice already given 0.95 (high confidence,
+                     about 97.5% one-sided): the verdict is recomputed daily, and at 0.95
                      alone a world where nothing changed saw ~6 changes of advice per 120 days and,
-                     on 0.5% of days, a model outside the margin; at 99%, 2-3 changes and none
+                     on 0.5% of days, a model outside the margin; at 0.99, 2-3 changes and none
 options              a run may name its reasoning effort; each model + effort is its own option
                      ("sonnet-5@low" next to "opus-5-5@medium"), runs without one are the model alone
 usage limit          window = [resets_at − window_hours, resets_at), rolled forward by whole windows;
@@ -70,7 +84,7 @@ usage limit          window = [resets_at − window_hours, resets_at), rolled fo
                      pace = use over the last 1/7 of a window (a day of a week); runs out early when
                      (size − used) / pace < hours to the reset. A plan shown only as a percentage is
                      calibrated from the user's reading: size = $ recorded in that window before the
-                     reading ÷ the share read. Suggestions: the engine's DOWNGRADE (99%) per job, or, for
+                     reading ÷ the share read. Suggestions: the engine's DOWNGRADE (very high confidence, about 99.5% one-sided) per job, or, for
                      a one-model limit, the cheapest other option judged good enough
 savings forecast     saving = (cost per success now − recommended) × successes per month;
                      extra failures = (pass rate now − recommended) × runs per month, with its interval
@@ -128,10 +142,10 @@ which is why a DOWNGRADE now needs that comparison.
 | A flood of requests or huge bodies | `ratelimit.py`: a token bucket per project key (1,200/min) or per IP without one (120/min) on `/v1` and `/auth`; bodies over 5 MB refused (also in Caddy); at most 200,000 runs per project per day |
 | Many people watching the live flow | one shared poller per watched project (`pipeline/flow_hub.py`) instead of a query per viewer per second; 3 live views per IP, 200 in all |
 | The public demo exposing the operator's account | the demo reads only the pages it shows; trial history, key status and the trial cap answer 403 |
-| A weak or development configuration on a public server | the API and the scheduler refuse to start when `PUBLIC_URL` is https and `SECRET_KEY` is missing, or with `DEV_LOGIN` or `ALLOW_PRIVATE_URLS` on; a `SECRET_KEY` must be 32+ characters |
+| A weak or development configuration on a public server | the API and the scheduler refuse to start when `PUBLIC_URL` is https and `SECRET_KEY` is missing, or with `DEV_LOGIN` or `ALLOW_PRIVATE_URLS` on, or with `DEMO_PROJECT_ID` set without `DEMO_PROJECT_IS_SYNTHETIC=true`; a `SECRET_KEY` must be 32+ characters (`config.py` `startup_problems`) |
 | One key used for two jobs | cookies and stored provider keys use different keys derived from `SECRET_KEY` (HMAC); keys stored before the split still decrypt |
 | A runaway trial answer or a free quota emptied in a burst | every trial call has an output limit and reserves its worst case; calls start at least 1 s apart, back off on 429 (Retry-After up to 5 min, with jitter) |
-| Customers' prompts kept forever, or a customer asking for erasure | `retention.py`: a run's prompt, answer, tool calls, answer key and embedding are cleared after the project's `content_retention_days` (90 by default, 1-3650) by a nightly job, keeping the figures the statistics use; `DELETE /v1/projects/{id}` (owner, with `?confirm=`) or `scripts/delete_project.py` removes a project and everything under it in one transaction |
+| Customers' prompts kept forever, or a customer asking for erasure | `retention.py`: a run's prompt, answer, tool calls, answer key and embedding are cleared after the project's `content_retention_days` (30 by default, never more than 90) by a nightly job, keeping the figures the statistics use; `DELETE /v1/projects/{id}` (owner, with `?confirm=`) or `scripts/delete_project.py` removes a project and everything under it in one transaction |
 | Another site framing the app or injecting script | Caddy sends a strict `Content-Security-Policy` (scripts and data from this origin only, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, HSTS and `nosniff` |
 | A database left on a default password | `docker-compose.yml` refuses to start without `POSTGRES_PASSWORD`; the database port is bound to localhost |
 | A dependency changing or turning vulnerable between builds | every Python version is pinned in `requirements-lock.txt` (installed by CI and the image), npm in `package-lock.json`; CI runs `pip-audit` and `npm audit`, and Dependabot proposes updates weekly |
@@ -177,7 +191,7 @@ The authoritative schema is [`db/schema.sql`](../db/schema.sql): `users`, `proje
   was recommended instead of what.
 - `alerts.dedupe_key` (one open alert per finding) and `delivery_attempts` / `next_attempt_at` (webhook retries with
   backoff, sent in parallel); after 10 failed attempts `delivery_failed_at` records that delivery gave up, and saving a
-  new webhook URL tries again. The reason (`last_error`) stays on the server. Payloads are signed with `projects.webhook_secret` (HMAC-SHA256, header `X-MCM-Signature`) and carry a
+  new webhook URL tries again. The reason (`last_error`) stays on the server. Payloads are signed with `projects.webhook_secret` (HMAC-SHA256, header `X-TokenHeron-Signature`) and carry a
   one-line `text`/`content` message, so a Slack, Discord, Google Chat or Mattermost incoming webhook works directly.
 - `retests` records each replay: trigger (`MANUAL`, `NEW_MODEL`, `UNSURE`, `FIRST_KEY`), budget, spend, progress and
   why it stopped. `provider_keys` holds the customer's key for trials, encrypted with a key derived from the server's
@@ -205,7 +219,7 @@ The authoritative schema is [`db/schema.sql`](../db/schema.sql): `users`, `proje
 
 Every `/v1` route acts on one project and only sees that project's data: the one whose key is sent
 (`X-API-Key: <key>` or `Authorization: Bearer <key>`: the SDK and scripts), or, for a signed-in user, the one
-they own named in `X-Project-Id`. If `DEMO_PROJECT_ID` is set, anyone may read that one project, never change it.
+they own named in `X-Project-Id`. If `DEMO_PROJECT_ID` is set, anyone may read that one project, never change it; on a public https server this also needs `DEMO_PROJECT_IS_SYNTHETIC=true`, confirming the project holds only sample data.
 The machine-readable contract is [`contract/openapi.json`](../contract/openapi.json).
 
 | Method | Path | Purpose | Built |
@@ -262,7 +276,7 @@ rest: one project, no prompt text, costs are list-price estimates (never an invo
 | `GET` | `/v1/insights/agents` | Tokens and spend per agent, the ten heaviest traces (with a retry-loop flag), and what tool definitions add to each call. |
 | `GET` | `/v1/insights/changes` | What changed between the last `days` whole days and the same number of days before: calls, tokens, cached share, repeated calls, model mix, task mix and spend, with coverage and missing data, plus what else the product... |
 | `GET` | `/v1/insights/cost-receipt` | How the spend figure is worked out: currency and period, passed / failed / unchecked / left-out calls, how many are unpriced, the dated list prices used, and cost per correct answer with its formula. |
-| `GET` | `/v1/insights/coverage` | How complete and reliable the records Model & Cost Memory RECEIVED are: attempts, usage, prices, checks, duplicates and flagged calls, each with its denominator and the reason it is doubtful. |
+| `GET` | `/v1/insights/coverage` | How complete and reliable the records TokenHeron RECEIVED are: attempts, usage, prices, checks, duplicates and flagged calls, each with its denominator and the reason it is doubtful. |
 | `GET` | `/v1/insights/export.csv` | The project's daily figures as a CSV file, for admins and owners: one row per day, AI task and model, for exactly the period and filters asked for. |
 | `GET` | `/v1/insights/features` | Calls, tokens, list-price cost and checked answers for each feature label your app sent, with the calls that carried no label shown as their own row. |
 | `GET` | `/v1/insights/features/export.csv` | Cost by feature label as a CSV file, for admins and owners: one row per label, with calls, tokens, list-price cost, unpriced calls and cost per correct answer. |
@@ -284,7 +298,7 @@ rest: one project, no prompt text, costs are list-price estimates (never an invo
 | `DELETE` | `/v1/organisations/{org_id}` | Owner only. |
 | `GET` | `/v1/organisations/{org_id}/events` | The company's audit trail, newest first: who did what and when. |
 | `GET` | `/v1/organisations/{org_id}/invites` | List Invites. |
-| `POST` | `/v1/organisations/{org_id}/invites` | Invite one email address. |
+| `POST` | `/v1/organisations/{org_id}/invites` | Invite one email address; the inviter copies the invite link (no email is sent yet). |
 | `DELETE` | `/v1/organisations/{org_id}/invites/{invite_id}` | Withdraw Invite. |
 | `POST` | `/v1/organisations/{org_id}/leave` | Leave a company. |
 | `GET` | `/v1/organisations/{org_id}/me` | Your own role, job role and notice state in this company. |
@@ -355,3 +369,11 @@ for trials, demo data and the optional summary against any OpenAI-compatible end
 tiers; the summary defaults to gemini-3.5-flash-lite at minimal thinking) · React + Vite +
 TypeScript web app (TanStack Query, React Router, Recharts) with Google sign-in via `authlib` ·
 Neon (hosted PostgreSQL) for development, docker-compose on one VPS behind Caddy (HTTPS) for production.
+
+## Plan-fee allocation
+
+A subscription project can store what it pays each month (`projects.plan_fee_usd_month`, migration 0041). `GET /v1/insights/plan-fee` shares that fee, pro-rated by days on a 30-day month, across the AI tasks (and the "Unnamed calls" bucket) in proportion to their list-price cost over the period. Runs with no price are left out and counted. It is an estimate for a user-facing cost view, not a metered bill, and is labelled so in the response.
+
+## Plans (mechanism)
+
+Each project has a `plan` (`free` or `pro`). `src/agent_memory/entitlements.py` holds the one table of plan-gated features and `require_feature(feature)`, a route dependency that answers 403 `not_on_plan` after the role check. Roles and plans are separate checks. Projects that existed when the column was added are `pro`; new projects start `free`. `PATCH /v1/projects/{id}/plan` works only for emails listed in `ADMIN_EMAILS`.

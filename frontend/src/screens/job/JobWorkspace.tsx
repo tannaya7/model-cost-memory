@@ -10,12 +10,15 @@ import { count, type Verdict } from "../../ui/format";
 import { IconArrowRight } from "../../ui/icons";
 import { ButtonLink, EmptyState, ErrorState, Pill, Segmented, Skeleton } from "../../ui/primitives";
 import { VerdictPill } from "../shared";
+import { HowAnswersAreJudged } from "../../features/jobs/components/HowAnswersAreJudged";
 import { AboutTask } from "./AboutTask";
 import { ExamplesCard } from "./ExamplesCard";
+import { JobHealthCard } from "../../features/health/JobHealthCard";
 import { EvidenceTab, HistoryTab, QualityTab, RetestsTab, RunsTab, SpendTab } from "./Tabs";
 import { TokensTab } from "./TokensTab";
 import { VerdictTab } from "./VerdictTab";
 import { useBillingMode } from "../../features/projects/hooks/useBillingMode";
+import { DeleteTaskCard } from "../../features/jobs/components/DeleteTaskCard";
 
 const TABS = [
   { value: "verdict", label: "Recommendation" },
@@ -79,6 +82,7 @@ export default function JobWorkspace() {
           </div>
         </div>
         {job && <AboutTask job={job} />}
+        {job && <HowAnswersAreJudged job={job} />}
         <div className="-mx-1 overflow-x-auto px-1 pb-1 [&_button]:whitespace-nowrap">
           <Segmented<Tab>
             label="AI task views"
@@ -104,6 +108,7 @@ export default function JobWorkspace() {
           <VerdictTab rec={rec.data} />
         ) : null)}
       {tab === "verdict" && !noCalls && <ExamplesCard job={jobName} />}
+      {tab === "verdict" && !noCalls && <JobHealthCard job={jobName} />}
       {tab === "quality" && <QualityTab job={jobName} rec={rec.data ?? null} />}
       {tab === "spend" && <SpendTab job={jobName} />}
       {tab === "tokens" && <TokensTab job={jobName} />}
@@ -111,6 +116,7 @@ export default function JobWorkspace() {
       {tab === "runs" && <RunsTab job={jobName} rec={rec.data ?? null} />}
       {tab === "history" && <HistoryTab job={jobName} />}
       {tab === "retests" && <RetestsTab job={jobName} rec={rec.data ?? null} />}
+      {job && <DeleteTaskCard jobName={jobName} />}
     </div>
   );
 }

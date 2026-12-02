@@ -91,7 +91,7 @@ fi
 
 echo "--- backup and restore (deploy/README.md: proving the backups work)"
 ./deploy/backup.sh
-./deploy/restore.sh "$(ls -t backups/mcm-*.dump | head -1)" | tee /tmp/restore.log
+./deploy/restore.sh "$(ls -t backups/tokenheron-*.dump | head -1)" | tee /tmp/restore.log
 grep -q '^runs: 40$' /tmp/restore.log
 
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -v '<none>'

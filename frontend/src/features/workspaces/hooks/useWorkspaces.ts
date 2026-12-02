@@ -26,7 +26,7 @@ export function useCompanyActions(id: string) {
     leave: useMutation({ mutationFn: () => api.leaveCompany(id), onSuccess: refresh }),
     destroy: useMutation({ mutationFn: (name: string) => api.deleteCompany(id, name), onSuccess: refresh }),
     invite: useMutation({
-      mutationFn: (v: { email: string; role: "admin" | "member" | "viewer" }) => api.createInvite(id, v.email, v.role),
+      mutationFn: (v: { email: string; role: "admin" | "member" | "viewer"; team_id?: string | null }) => api.createInvite(id, v.email, v.role, v.team_id ?? null),
       onSuccess: () => void qc.invalidateQueries({ queryKey: invitesKey(id) }),
     }),
     withdraw: useMutation({ mutationFn: (inviteId: string) => api.withdrawInvite(id, inviteId), onSuccess: () => void qc.invalidateQueries({ queryKey: invitesKey(id) }) }),

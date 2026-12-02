@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../shared/api/apiFetch";
-import { useLogout, useMe } from "../features/auth/hooks/useAuth";
+import { useMe } from "../features/auth/hooks/useAuth";
+import { SignOutConfirm } from "../ui/SignOutConfirm";
 import { useGuideFlags } from "../features/guide/useGuideFlags";
 import { inviteToken } from "../features/workspaces/inviteToken";
 import { useCreateCompany } from "../features/workspaces/hooks/useWorkspaces";
@@ -30,7 +31,6 @@ function Choice({ title, text, onClick }: { title: string; text: string; onClick
 export default function Welcome() {
   const me = useMe();
   const { set } = useGuideFlags();
-  const logout = useLogout();
   const createCompany = useCreateCompany();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -44,14 +44,6 @@ export default function Welcome() {
   const done = (to: string) => {
     set("welcome_seen", true);
     navigate(to, { replace: true });
-  };
-  const other = async () => {
-    try {
-      await logout.mutateAsync();
-    } catch {
-      /* signed out either way */
-    }
-    navigate("/signin");
   };
   const useInvite = () => {
     const token = inviteToken(invite);
@@ -72,7 +64,7 @@ export default function Welcome() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6">
-      <div className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">Model &amp; Cost Memory</span></div>
+      <div className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">TokenHeron</span></div>
       <Panel glow className="p-6 md:p-8">
         <h1 className="text-3xl font-semibold tracking-tight">{first ? `Welcome, ${first}` : "Welcome"}</h1>
         <p className="mt-3 text-dim">
@@ -111,7 +103,7 @@ export default function Welcome() {
         )}
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-4">
-          <button type="button" onClick={other} className="text-sm text-dim hover:text-ink">Not you? Use another account</button>
+          <SignOutConfirm to="/signin" triggerLabel="Not you? Use another account" triggerClassName="text-sm text-dim hover:text-ink" question="Sign out to use another account?" confirmLabel="Sign out" />
         </div>
       </Panel>
       <p className="text-xs text-muted"><Link to="/" className="hover:underline">Back to the start page</Link></p>

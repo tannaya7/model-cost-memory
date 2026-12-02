@@ -538,7 +538,7 @@ const FIGURES = [
 ];
 
 const STEPS = [
-  { icon: IconBolt, title: "Record", text: "A few lines around the call you already make. Prompt, model, tokens and cost are sent in the background; your call never changes." },
+  { icon: IconBolt, title: "Record", text: "One line when your app starts. Model, tokens, speed and cost are recorded in the background; your calls never change." },
   { icon: IconCheck, title: "Check", text: "Every answer is marked right or wrong by your rule: an answer key, a format check, or a label you add later." },
   { icon: IconSpark, title: "Remember", text: "Evidence ages. Fresh AI calls count more, and new models get a trial on your prompts." },
   { icon: IconDollar, title: "Advise", text: "Per AI task: the cheapest model shown, at 95% confidence, to be within 3 points of the best, and what moving saves." },
@@ -565,9 +565,9 @@ function Nav({ demo, signedIn, tone }: { demo: boolean; signedIn: boolean; tone:
           <a href="#what">What you get</a>
           <a href="#setup">Set up</a>
         </nav>
-        <Link to="/" className={cx("col-start-2 flex items-center gap-2 font-display text-[19px] tracking-tight", light ? "text-[#e4f5fa]" : "text-ink")} aria-label="Model & Cost Memory">
+        <Link to="/" className={cx("col-start-2 flex items-center gap-2 font-display text-[19px] tracking-tight", light ? "text-[#e4f5fa]" : "text-ink")} aria-label="TokenHeron">
           <IconLogo size={24} />
-          <span className="hidden sm:inline">Model &amp; Cost Memory</span>
+          <span className="hidden sm:inline">TokenHeron</span>
         </Link>
         <div className="col-start-3 flex items-center justify-end gap-2.5">
           <MotionToggle tone={light ? "light" : "ink"} className="hidden sm:inline-flex" />
@@ -622,7 +622,7 @@ export default function Landing() {
               {demo && <ButtonLink to={projectPath("demo")} className="px-5 py-2.5">Explore the live demo</ButtonLink>}
             </motion.div>
             <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-dim">
-              {["A few lines in your code", "Your provider, your keys", "Free to self-host"].map((t) => (
+              {["One line in your code", "Your provider, your keys", "Free to self-host"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><IconCheck size={15} className="text-ok" /> {t}</li>
               ))}
             </motion.ul>
@@ -717,7 +717,7 @@ export default function Landing() {
         <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 py-20 md:px-6 lg:grid-cols-2">
           <Reveal>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-ink">Set up</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">A few lines around the call you already make</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">One line when your app starts</h2>
             <p className="mt-4 max-w-lg text-dim">
               Sign in, create a project, and put its key in your app. The recorder only watches: it sends in the
               background, adds well under 5 ms, and never raises into your code.
@@ -731,8 +731,8 @@ export default function Landing() {
                 <span className="ml-2 font-mono text-xs text-muted">your_app.py</span>
               </div>
               <pre tabIndex={0} aria-label="Example code" className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-dim"><code>
-<span className="text-ink">record_ai_call</span>(<span className="text-ok">"invoice-extract"</span>, prompt, answer_text, <span className="text-ok">"my-model"</span>, response.model, <span className="text-ok">"openai"</span>, response.usage){"\n"}
-{"# one line after each AI call you already make; nothing to install"}
+<span className="text-ink">import tokenheron; tokenheron.</span><span className="text-ok">instrument</span>(){"\n"}
+{"# one line when your app starts; every AI call is recorded after that"}
               </code></pre>
             </div>
           </Reveal>
@@ -760,13 +760,13 @@ export default function Landing() {
       <footer className="border-t border-rule">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
           <div>
-            <span className="flex items-center gap-2 font-semibold"><IconLogo size={22} /> Model &amp; Cost Memory</span>
+            <span className="flex items-center gap-2 font-semibold"><IconLogo size={22} /> TokenHeron</span>
             <p className="mt-3 max-w-xs text-sm text-dim">Long-term memory of how every model really performs on your work, so each AI task runs on the cheapest one that still does it.</p>
           </div>
           {[
             { title: "Product", links: [["How it works", "#how"], ["What you get", "#what"], ["Results", "#numbers"], ["Set up", "#setup"]] },
             { title: "Get in", links: [["Sign in", "/signin"], ["Use a project key", "/key"], ...(demo ? [["Live demo", projectPath("demo")]] : [])] },
-            { title: "Project", links: [["Source code", "https://github.com/tannaya7/model-cost-memory"], ["Architecture", "https://github.com/tannaya7/model-cost-memory/blob/POC/docs/ARCHITECTURE.md"], ["Measured results", "https://github.com/tannaya7/model-cost-memory/tree/POC/reports"]] },
+            { title: "Project", links: [["Source code", "https://github.com/tannaya7/tokenheron"], ["Architecture", "https://github.com/tannaya7/tokenheron/blob/POC/docs/ARCHITECTURE.md"], ["Measured results", "https://github.com/tannaya7/tokenheron/tree/POC/reports"]] },
           ].map((col) => (
             <div key={col.title}>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{col.title}</p>
@@ -788,7 +788,7 @@ export default function Landing() {
         </div>
         <div className="border-t border-rule">
           <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-muted md:px-6">
-            <span>© 2026 Model &amp; Cost Memory</span>
+            <span>© 2026 TokenHeron</span>
             <span>The verdict and alert cards on this page are worked examples; the numbers row comes from simulations, not live traffic.</span>
           </div>
         </div>

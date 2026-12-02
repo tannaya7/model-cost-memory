@@ -72,12 +72,14 @@ export default function Models() {
   const used = useModels({ used: true });
   const [status, setStatus] = useState<StatusFilter>("ALL");
   const [q, setQ] = useState("");
-  const catalog = useModels({ status: status === "ALL" ? undefined : status, q: q.trim() || undefined });
+  // The full public price list (about 2,000 models from many providers) stays closed until asked for: a new user sees only the models they run.
+  const [browse, setBrowse] = useState(false);
+  const catalog = useModels({ status: status === "ALL" ? undefined : status, q: q.trim() || undefined }, { enabled: browse });
   const usedModels = used.data?.pages.flatMap((p) => p.items) ?? [];
   const all = catalog.data?.pages.flatMap((p) => p.items) ?? [];
   // The page-level facts (where prices come from, when the makers' pages were read) ride on every page; the first will do.
   const meta = (catalog.data?.pages[0] ?? used.data?.pages[0]) as unknown as ModelsMeta | undefined;
-  const basis = all.find((m) => m.reference)?.reference?.price_basis;
+  const basis = (all.find((m) => m.reference) ?? usedModels.find((m) => m.reference))?.reference?.price_basis;
   const retiring = useMemo(
     () => usedModels.filter((m) => m.status !== "ACTIVE").sort((a, b) => (a.shutdown_date ?? "9").localeCompare(b.shutdown_date ?? "9")),
     [usedModels],
@@ -123,13 +125,27 @@ export default function Models() {
         </Panel>
       </Reveal>
 
+      {!browse && (
+        <Reveal delay={0.08}>
+          <Panel className="p-5 md:p-6" data-testid="catalog-closed">
+            <PanelHeader
+              title="Browse every model"
+              hint="About 2,000 models from many providers, with their public list prices. You do not need this to use TokenHeron: the models you run are above."
+              actions={<Button size="sm" onClick={() => setBrowse(true)}>Browse the full catalog</Button>}
+            />
+          </Panel>
+        </Reveal>
+      )}
+
+      {browse && (
       <Reveal delay={0.08}>
-        <Panel className="p-5 md:p-6">
+        <Panel className="p-5 md:p-6" data-testid="catalog-open">
           <PanelHeader
             title="The catalog"
             hint="Every model with a known price"
             actions={
               <>
+                <Button size="sm" onClick={() => setBrowse(false)}>Close the catalog</Button>
                 <Segmented<StatusFilter>
                   label="Status"
                   value={status}
@@ -197,6 +213,7 @@ export default function Models() {
           )}
         </Panel>
       </Reveal>
+      )}
     </div>
   );
 }

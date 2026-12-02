@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from agent_memory.api import app
 from agent_memory.auth.permissions import (
-    DEMO_PERMISSIONS, KEY_PERMISSIONS, ORG_PERMISSIONS, PROJECT_PERMISSIONS, ROLES, ROUTE_PERMISSIONS, matrix, required_permission,
+    DEMO_PERMISSIONS, KEY_PERMISSIONS, NEVER_FOR_ADMINS, ORG_PERMISSIONS, PROJECT_PERMISSIONS, ROLES, ROUTE_PERMISSIONS, matrix, required_permission,
     role_can,
 )
 from agent_memory.models import Job, Run
@@ -25,6 +25,8 @@ ALL = {**PROJECT_PERMISSIONS, **ORG_PERMISSIONS}
 
 def test_a_higher_role_has_everything_a_lower_one_has_and_nothing_is_implied_upward():
     for perm in ALL:
+        if perm in NEVER_FOR_ADMINS:
+            continue  # the one deliberate exception: admins and owners never read what people wrote (test_admin_no_text.py)
         has = [role_can(r, perm) for r in ROLES]
         assert has == sorted(has), perm  # False...False True...True: never a gap
         assert has[-1] is True, perm  # an owner can do everything
@@ -60,10 +62,13 @@ def test_no_export_route_exists_without_an_entry_in_the_table():
     exports = {p for p in paths if re.search(r"export|download|csv", p, re.I)}
     # every export route is known by name; a project export needs export.run, the company one overview.export. A new one fails here.
     assert exports == {"/v1/insights/export.csv", "/v1/insights/features/export.csv", "/v1/insights/planner/export.csv",
-                       "/v1/organisations/{org_id}/overview/export.csv"}, exports
+                       "/v1/runs/export.csv", "/v1/organisations/{org_id}/overview/export.csv",
+                       "/v1/organisations/{org_id}/breakdown/export.csv"}, exports  # the last needs export.analytics (admin; a stub until lane 2A)
+    assert ORG_PERMISSIONS["export.analytics"][0] == "admin"
     assert ROUTE_PERMISSIONS[("GET", "/v1/insights/export.csv")] == "export.run" and "overview.export" in ORG_PERMISSIONS
     assert ROUTE_PERMISSIONS[("GET", "/v1/insights/features/export.csv")] == "export.run"
     assert ROUTE_PERMISSIONS[("GET", "/v1/insights/planner/export.csv")] == "export.run"
+    assert ROUTE_PERMISSIONS[("GET", "/v1/runs/export.csv")] == "export.run"
 
 
 def test_the_matrix_lists_every_permission_for_both_scopes():
@@ -72,13 +77,15 @@ def test_the_matrix_lists_every_permission_for_both_scopes():
     assert {r["permission"] for r in m["project"]} == set(PROJECT_PERMISSIONS)
     assert {r["permission"] for r in m["company"]} == set(ORG_PERMISSIONS)
     for row in m["project"] + m["company"]:
-        assert row["roles"][-1] == "owner" and row["means"]
+        assert row["means"] and (row["roles"][-1] == "owner" or row["permission"] in NEVER_FOR_ADMINS)
 
 
 def test_only_the_access_modules_decide_who_owns_what():
     """A leftover owner shortcut would skip the role check. Allowed: the access layer, company code, project setup,
     the account-deletion helper and the ORM/migrations."""
-    allowed = {"models.py", "projects.py", "access.py", "routes.py", "orgs.py"}
+    allowed = {"models.py", "projects.py", "access.py", "routes.py", "orgs.py", "departures.py", "sizing.py", "teams.py", "tree.py",
+               # portal lanes: group figures and seat projects read owners to decide who counts (never returned); 2B/2C/2D files likewise
+               "portal_analytics.py", "portal_adapter.py", "advisor_data.py", "accounts.py", "portal_join.py", "demo_loader.py"}
     root = Path(__file__).resolve().parents[1] / "src" / "agent_memory"
     bad = [str(p.relative_to(root)) for p in root.rglob("*.py") if "owner_user_id" in p.read_text(encoding="utf8") and p.name not in allowed]
     assert not bad, bad
@@ -111,6 +118,7 @@ async def world(client, dev_login, session):
     org = (await client.post("/v1/organisations", json={"name": "Acme"})).json()["org_id"]
     created = (await client.post("/v1/projects", json={"name": "Shared", "organisation_id": org})).json()
     pid, key = created["project"]["project_id"], created["api_key"]
+    await session.execute(text("UPDATE projects SET plan = 'pro' WHERE project_id = :p"), {"p": pid})  # new projects start free; roles are tested here
     job = Job(project_id=pid, name="invoice", check_kind="ANSWER_KEY", check_config={"fields": ["t"]})
     session.add(job)
     await session.flush()
@@ -145,8 +153,8 @@ async def test_every_role_sees_metrics_and_a_stranger_sees_nothing(client, dev_l
     assert (await client.get("/v1/jobs", headers=H(world))).status_code == 404
 
 
-async def test_prompt_and_answer_text_is_for_members_and_above_never_for_viewers(client, dev_login, world):
-    for who, sees in (("owner", True), ("admin", True), ("member", True), ("viewer", False)):
+async def test_prompt_and_answer_text_is_for_members_only_never_for_viewers_admins_or_owners(client, dev_login, world):
+    for who, sees in (("owner", False), ("admin", False), ("member", True), ("viewer", False)):
         await dev_login(client, f"{who}@example.com")
         listing = (await client.get("/v1/runs", headers=H(world))).json()["items"][0]
         detail = (await client.get(f"/v1/runs/{world['run']}", headers=H(world))).json()
@@ -158,7 +166,12 @@ async def test_prompt_and_answer_text_is_for_members_and_above_never_for_viewers
             assert detail["cost_usd"] == 0.001  # the numbers stay
         text_off = (await client.get("/v1/insights/prompts?show_text=true", headers=H(world)))
         assert text_off.status_code == 200 and (sees or "SECRET" not in text_off.text)
-    r = await client.get(f"/v1/runs/{world['run']}", headers={"X-API-Key": world["key"]})  # a project key reads content
+    r = await client.get(f"/v1/runs/{world['run']}", headers={"X-API-Key": world["key"]})  # a company project's key reads text only if the project allows it (0052)
+    assert r.json()["prompt"] is None and r.json()["cost_usd"] == 0.001
+    await dev_login(client, "admin@example.com")
+    assert (await client.patch(f"/v1/projects/{world['pid']}", json={"text_readable_by_key": True})).status_code == 200
+    await client.post("/auth/logout")
+    r = await client.get(f"/v1/runs/{world['run']}", headers={"X-API-Key": world["key"]})
     assert r.json()["prompt"] == "SECRET PROMPT TEXT"
 
 
@@ -206,7 +219,7 @@ async def test_settings_billing_keys_and_deletion_need_admin_and_do_not_leak(cli
         [p] = (await client.get(f"/v1/projects?workspace={world['org']}")).json()
         assert p["billing_mode"] == "subscription" and p["role"] == who
         assert p["webhook_url"] is None and p["webhook_secret"] is None and p["key_prefix"] is None
-        assert "whsec_" not in str(p) and "mcm_live_" not in str(p) and "hooks.example" not in str(p)
+        assert "whsec_" not in str(p) and "th_live_" not in str(p) and "hooks.example" not in str(p)
     await dev_login(client, "admin@example.com")
     [p] = (await client.get(f"/v1/projects?workspace={world['org']}")).json()
     assert p["webhook_secret"].startswith("whsec_") and p["key_prefix"] and p["role"] == "admin"
@@ -242,7 +255,7 @@ async def test_member_lists_hide_addresses_from_everyone_below_admin(client, dev
         rows = (await client.get(f"/v1/organisations/{world['org']}/members")).json()
         assert len(rows) == 4
         assert all((r["email"] is not None) is sees for r in rows), who
-        assert "mcm_live_" not in str(rows) and "whsec_" not in str(rows)
+        assert "th_live_" not in str(rows) and "whsec_" not in str(rows)
 
 
 async def test_inviting_and_role_changes_follow_the_table(client, dev_login, world):
@@ -283,7 +296,7 @@ async def test_the_audit_trail_is_for_admins_and_holds_no_secrets(client, dev_lo
     changed = next(e for e in events if e["action"] == "project_settings_changed")
     assert set(changed["detail"]["fields"]) == {"webhook_url", "name"} and changed["actor"] == "admin@example.com"
     blob = str(events)
-    assert "token-abc" not in blob and "whsec_" not in blob and "mcm_live_" not in blob and "SECRET" not in blob
+    assert "token-abc" not in blob and "whsec_" not in blob and "th_live_" not in blob and "SECRET" not in blob
     for who in ("viewer", "member"):
         await dev_login(client, f"{who}@example.com")
         assert (await client.get(f"/v1/organisations/{org}/events")).status_code == 403
@@ -426,3 +439,12 @@ def test_the_words_a_person_reads_say_trial_not_re_test_and_never_job():
     words += list(_DENIED.values()) + [t for s in notice_sections() for t in [s.heading, *s.body]]
     joined = " ".join(words).lower()
     assert not re.search(r"re-?test", joined) and not re.search(r"\bjobs?\b(?! role)", joined.replace("job role", ""))
+
+
+def test_team_permissions_are_for_admins_and_owners_and_counting_is_for_everyone_in_the_company():
+    for perm in ("teams.view", "teams.manage", "teams.usage", "departures.handle"):
+        assert [role_can(r, perm) for r in ROLES] == [False, False, True, True], perm
+    assert all(role_can(r, "usage.share") for r in ROLES)
+    assert not any(role_can(r, "teams.usage") for r in ("key", "demo", None))
+    # no company role other than a plain member holds the text permission
+    assert [r for r in ROLES if role_can(r, "content.view")] == ["member"]

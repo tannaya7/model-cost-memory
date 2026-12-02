@@ -5,9 +5,9 @@ import App from "./App";
 import { queryClient } from "./shared/api/queryClient";
 import "./index.css";
 
-// Mock server (MSW) is dev-only and opt-in: VITE_USE_MOCK=true npm run dev
+// Mock server (MSW) is opt-in: only when VITE_USE_MOCK=true was set at build/dev time (never in the real site build).
 async function start() {
-  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === "true") {
+  if (import.meta.env.VITE_USE_MOCK === "true") {
     const { worker } = await import("./mocks/browser");
     try {
       await worker.start();

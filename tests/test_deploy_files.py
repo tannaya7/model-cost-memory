@@ -100,8 +100,8 @@ def test_a_backup_is_copied_off_the_machine_and_reports_success(tmp_path):
     result, calls = _backup(tmp_path, "BACKUP_REMOTE=offsite:mcm   # an rclone crypt remote\n"
                                       "BACKUP_PING_URL=https://hc.example/abc\n")
     assert result.returncode == 0, result.stderr
-    assert list((tmp_path / "backups").glob("mcm-*.dump"))
-    assert "rclone copy backups/mcm-" in calls and "offsite:mcm" in calls
+    assert list((tmp_path / "backups").glob("tokenheron-*.dump"))
+    assert "rclone copy backups/tokenheron-" in calls and "offsite:mcm" in calls
     assert "rclone delete offsite:mcm --min-age 30d" in calls
     assert "https://hc.example/abc" in calls and "/fail" not in calls
 
@@ -124,3 +124,41 @@ def test_backups_are_readable_only_by_the_user_who_makes_them():
     script = (ROOT / "deploy" / "backup.sh").read_text(encoding="utf8")
     assert "umask 077" in script and "chmod 700 backups" in script
     assert script.index("umask 077") < script.index("pg_dump")  # set before the first dump file is created
+
+
+DISK_FAKES = """
+df() { printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/vda1 100 %s 20 %s%% /\\n' "$FAKE_USED" "$FAKE_USED"; }
+curl() { echo "curl $*" >> calls.log; }
+"""
+
+
+def _disk(tmp_path, used: int, env_file: str = ""):
+    import os
+
+    (tmp_path / "disk_check.sh").write_bytes((ROOT / "deploy" / "disk_check.sh").read_bytes())
+    (tmp_path / "fakes.sh").write_text(DISK_FAKES, encoding="utf8", newline="\n")
+    (tmp_path / ".env").write_text(env_file, encoding="utf8", newline="\n")
+    result = subprocess.run(["bash", "disk_check.sh"], cwd=tmp_path, capture_output=True, text=True,
+                            env={**os.environ, "BASH_ENV": "fakes.sh", "FAKE_USED": str(used)})
+    calls = (tmp_path / "calls.log").read_text(encoding="utf8") if (tmp_path / "calls.log").exists() else ""
+    return result, calls
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is needed to run the script")
+def test_a_filling_disk_warns_the_operators_webhook_and_a_healthy_one_stays_quiet(tmp_path):
+    hook = "OPERATOR_WEBHOOK_URL=https://hooks.example/abc   # Slack or Discord\n"
+    full_dir = tmp_path / "full"
+    full_dir.mkdir()
+    full, calls = _disk(full_dir, 85, hook)
+    assert full.returncode == 0, full.stderr
+    assert "85% full" in full.stdout and "hooks.example/abc" in calls and "85% full" in calls
+    ok_dir = tmp_path / "ok"
+    ok_dir.mkdir()
+    fine, calls = _disk(ok_dir, 40, hook)
+    assert fine.returncode == 0 and "40% used" in fine.stdout and calls == ""
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is needed to run the script")
+def test_the_warning_level_can_be_changed_and_without_a_webhook_it_is_only_printed(tmp_path):
+    result, calls = _disk(tmp_path, 60, "DISK_WARN_PERCENT=50\n")
+    assert result.returncode == 0 and "60% full" in result.stdout and calls == ""

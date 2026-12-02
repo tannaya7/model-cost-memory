@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useProject } from "../../../app/project";
-import { useModels } from "../../../features/models/hooks/useModels";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAllModels } from "../../../features/models/api/modelsApi";
 import { IconExternal, IconFlask, IconInfo } from "../../../ui/icons";
 import { usd } from "../../../ui/format";
 import { Button, ModelName, Panel, Pill, Skeleton } from "../../../ui/primitives";
@@ -16,8 +17,8 @@ export function ProfileSuggestPanel({ job, usage }: { job: string | null; usage:
   const { id: project } = useProject();
   const [profile, setProfile] = useState<Profile>(() => readProfile(project, job));
   const [editing, setEditing] = useState(false);
-  const models = useModels({});
-  const catalog = useMemo(() => (models.data?.pages ?? []).flatMap((p) => p.items), [models.data]);
+  const models = useQuery({ queryKey: ["models", "all"], queryFn: () => fetchAllModels(), staleTime: 10 * 60_000 });
+  const catalog = useMemo(() => models.data?.items ?? [], [models.data]);
   const answers: Answers | null = profile.state === "answered" ? profile.answers : null;
   // No answers (skipped) is the general list: what the providers publish, in a fixed order, matched to nothing.
   const options = useMemo(() => suggestFromProfile(answers ?? NO_ANSWERS, usage, catalog), [answers, usage, catalog]);

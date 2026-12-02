@@ -15,7 +15,7 @@ describe("Overview gauge empty states", () => {
   });
   it("calls but none checked", () => {
     renderWithProviders(<PassGauge ctx={ctx([pt(10, 0, 0)])} shell={shell} />);
-    expect(screen.getByText(/none are checked yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No answer key, so we cannot say if answers are correct/)).toBeInTheDocument();
   });
   it("with nothing checked the hint is calm and has no 'about ... were right (0 checked' wording", () => {
     renderWithProviders(<PassGauge ctx={ctx([pt(10, 0, 0)])} shell={shell} />);

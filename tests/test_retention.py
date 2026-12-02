@@ -75,6 +75,17 @@ async def test_each_project_keeps_content_for_its_own_number_of_days(session):
     assert (await session.get(Run, b.run_id)).prompt is not None
 
 
+async def test_a_project_stored_with_more_than_ninety_days_is_still_cleared_at_ninety(session):
+    """The most any project may keep text is 90 days, even if an older row says more."""
+    legacy = await _project(session, "legacy", retention=365)
+    old, recent = _run(legacy, 100), _run(legacy, 30)
+    session.add_all([old, recent])
+    await session.commit()
+    assert await clear_old_content(session, now=NOW) == 1
+    session.expunge_all()
+    assert (await session.get(Run, old.run_id)).prompt is None and (await session.get(Run, recent.run_id)).prompt is not None
+
+
 async def test_clearing_works_in_batches(session):
     job = await _project(session, "acme")
     session.add_all([_run(job, 100) for _ in range(7)])
@@ -199,8 +210,21 @@ async def test_only_the_owner_can_delete_a_project(client, owner):
 
 async def test_the_owner_sets_how_long_content_is_kept(client, owner):
     pid, _ = await owner(client, "ana@example.com")
-    assert (await client.get(f"/v1/projects/{pid}")).json()["content_retention_days"] == 90
-    changed = await client.patch(f"/v1/projects/{pid}", json={"content_retention_days": 30})
-    assert changed.status_code == 200 and changed.json()["content_retention_days"] == 30
-    for bad in (0, 3651):
+    assert (await client.get(f"/v1/projects/{pid}")).json()["content_retention_days"] == 30  # a new project keeps text 30 days
+    changed = await client.patch(f"/v1/projects/{pid}", json={"content_retention_days": 60})
+    assert changed.status_code == 200 and changed.json()["content_retention_days"] == 60
+    assert (await client.patch(f"/v1/projects/{pid}", json={"content_retention_days": 90})).status_code == 200  # 90 is the most
+    for bad in (0, 91, 365, 3651):
         assert (await client.patch(f"/v1/projects/{pid}", json={"content_retention_days": bad})).status_code == 422
+
+
+async def test_a_project_added_without_a_retention_value_keeps_text_30_days(session):
+    """The ORM default (not the old database default of 90) is what any new project gets, and it matches retention.py."""
+    from agent_memory.models import Project
+    from agent_memory.retention import DEFAULT_RETENTION_DAYS, MAX_RETENTION_DAYS
+    assert DEFAULT_RETENTION_DAYS == 30 and MAX_RETENTION_DAYS == 90
+    project = Project(project_id="ret-default", api_key_hash="x-ret-default")
+    session.add(project)
+    await session.flush()
+    await session.refresh(project)
+    assert project.content_retention_days == DEFAULT_RETENTION_DAYS

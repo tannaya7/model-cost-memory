@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "call_site": "app/summarise.py:summarise_ticket",
+      "first_seen": "2026-10-11T09:30:00Z",
+      "group_id": "00000000-0000-0000-0000-000000003001",
+      "job": null,
+      "last_seen": "2026-10-14T09:30:00Z",
+      "model": "acme-mini",
+      "run_count": 212,
+      "sample_preview": null,
+      "status": "candidate"
+    },
+    {
+      "call_site": "app/extract.py:read_invoice",
+      "first_seen": "2026-09-24T09:30:00Z",
+      "group_id": "00000000-0000-0000-0000-000000003002",
+      "job": "invoice-extract",
+      "last_seen": "2026-10-14T07:30:00Z",
+      "model": "acme-large",
+      "run_count": 961,
+      "sample_preview": "You extract the vendor, invoice number, date and total ...",
+      "status": "named"
+    }
+  ]
+}

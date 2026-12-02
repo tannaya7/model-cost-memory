@@ -302,7 +302,7 @@ describe("the receipt by agent, task and version", () => {
     const calls = stubApi({
       "/v1/projects/acme": project("per_use"),
       "/v1/insights/prompts": reply([priced({ group_by: "template", label: "planner · invoice-extract · version v3", agent: "planner" })], 400000, {
-        group_by: "template", grouping_note: "Grouped by the agent, the AI task and the prompt version your code sent. Only those labels are used: prompt text is never read to decide a group, and no fingerprint of it is stored.",
+        group_by: "template", grouping_note: "Grouped by the agent, the AI task and the prompt version your code sent. Calls are grouped by where they came from and a scrambled fingerprint of your fixed instruction text. Your end users’ text is never used.",
       }),
     });
     mount();
@@ -310,7 +310,7 @@ describe("the receipt by agent, task and version", () => {
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Receipt: agent, task, version" }));
     const coverage = await screen.findByTestId("coverage");
     await vi.waitFor(() => expect(coverage).toHaveTextContent("It does not say that changing a template would save money."));
-    expect(coverage).toHaveTextContent("no fingerprint of it is stored");
+    expect(coverage).toHaveTextContent("scrambled fingerprint of your fixed instruction text");
     await vi.waitFor(() => expect(calls.some((c) => c.includes("group_by=template"))).toBe(true));
     expect(calls.every((c) => !c.includes("show_text"))).toBe(true);
   });

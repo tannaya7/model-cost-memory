@@ -59,3 +59,29 @@ async def test_company_migrations_keep_existing_projects_where_they_are_and_roun
             await conn.execute(text("DELETE FROM projects WHERE project_id IN ('p-1','p-2')"))
             await conn.execute(text("DELETE FROM users WHERE user_id = :u"), {"u": owner})
         await asyncio.to_thread(run, "upgrade", "head")
+
+
+async def test_migration_0044_adds_teams_and_rolls_back_cleanly(engine, migrated_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", migrated_url)
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    teams = {"teams", "team_limits", "team_usage_archive"}
+
+    async def state():
+        async with engine.connect() as conn:
+            tables = {r[0] for r in (await conn.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema='public'"))).all()}
+            cols = {(r[0], r[1]) for r in (await conn.execute(text(
+                "SELECT table_name, column_name FROM information_schema.columns WHERE column_name IN "
+                "('team_id','share_usage','contributes_to_team_id')"))).all()}
+        return tables, cols
+
+    try:
+        await asyncio.to_thread(command.downgrade, cfg, "0043")
+        tables, cols = await state()
+        assert not (teams & tables) and ("memberships", "team_id") not in cols and ("projects", "contributes_to_team_id") not in cols
+    finally:
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+    tables, cols = await state()
+    assert teams <= tables
+    assert {("memberships", "team_id"), ("memberships", "share_usage"), ("org_invites", "team_id"), ("projects", "team_id"),
+            ("projects", "contributes_to_team_id"), ("team_limits", "team_id"), ("team_usage_archive", "team_id")} <= cols

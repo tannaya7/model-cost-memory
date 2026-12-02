@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Job, Run
@@ -31,6 +31,9 @@ class JobSpend:
     unpriced_runs: int = 0  # runs with no known price: not in spend_usd
 
 
+UNNAMED_CALLS = "Unnamed calls"  # not a valid job name (it has a space), so it can never clash with a real task
+
+
 async def spend_by_job(
     session: AsyncSession, project_id: str, *, days: int = 30, now: datetime | None = None
 ) -> list[JobSpend]:
@@ -46,6 +49,12 @@ async def spend_by_job(
             .group_by(Job.name)
         )
     ).all()
+    # Calls held in groups nobody has named yet: real spend, but in no task's numbers, so shown as one bucket of their own.
+    held = (await session.execute(
+        select(func.count(Run.run_id), func.coalesce(func.sum(Run.cost_usd), 0), func.count(Run.run_id).filter(Run.cost_usd.is_(None)))
+        .where(Run.project_id == project_id, Run.job_id.is_(None), Run.run_kind == "PRODUCTION", Run.created_at >= since))).one()
+    if held[0]:
+        rows = [*rows, (UNNAMED_CALLS, held[0], held[1], held[2])]
     total = sum(float(spend) for _, _, spend, _ in rows)
     spends = [
         JobSpend(job=name, runs=runs, spend_usd=float(spend), share=float(spend) / total if total else 0.0,
@@ -78,8 +87,9 @@ async def daily(session: AsyncSession, project_id: str, *, days: int = 60, job_i
     draws as quality and spend over time."""
     since = (now or datetime.now(UTC)) - timedelta(days=days)
     day = func.date_trunc("day", func.timezone("UTC", Run.created_at)).label("day")
+    job_name = func.coalesce(Job.name, literal_column("'" + UNNAMED_CALLS + "'"))  # inline text, so GROUP BY matches the select
     query = (
-        select(day, Job.name, Run.model, func.count(Run.run_id),
+        select(day, job_name, Run.model, func.count(Run.run_id),
                func.count(Run.run_id).filter(Run.outcome == "PASS"),
                func.count(Run.run_id).filter(Run.outcome == "FAIL"),
                func.coalesce(func.sum(Run.cost_usd), 0),
@@ -87,10 +97,10 @@ async def daily(session: AsyncSession, project_id: str, *, days: int = 60, job_i
                func.coalesce(func.sum(Run.cache_read_tokens), 0), func.coalesce(func.sum(Run.cache_write_tokens), 0),
                func.count(Run.run_id).filter(Run.cost_usd.is_(None)),
                func.coalesce(func.sum(Run.cost_usd).filter(Run.outcome == "FAIL"), 0))
-        .join(Job, Job.job_id == Run.job_id)
+        .outerjoin(Job, Job.job_id == Run.job_id)
         .where(Run.project_id == project_id, Run.run_kind == "PRODUCTION", Run.created_at >= since)
-        .group_by(day, Job.name, Run.model)
-        .order_by(day, Job.name, Run.model)
+        .group_by(day, job_name, Run.model)
+        .order_by(day, job_name, Run.model)
     )
     if job_id is not None:
         query = query.where(Run.job_id == job_id)

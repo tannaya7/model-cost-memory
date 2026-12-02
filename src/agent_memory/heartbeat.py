@@ -38,12 +38,15 @@ INTERVALS = {
     "consolidation": timedelta(minutes=15),
     "regression": timedelta(minutes=15),
     "alert-delivery": timedelta(minutes=1),
+    "email-delivery": timedelta(minutes=1),
     "retests": timedelta(seconds=30),
     "retest-unsure": timedelta(hours=1),
     "catalog-sync": timedelta(days=1),
     "retention": timedelta(days=1),
     "news": timedelta(hours=1),
     "token-burst": timedelta(hours=1),
+    "limit-alerts": timedelta(hours=1),
+    "call-outliers": timedelta(hours=1),
     "budget-alerts": timedelta(hours=1),  # checked every hour since the budget forecast work
     "model-notices": timedelta(days=1),
     "retirement-alerts": timedelta(days=1),
@@ -85,7 +88,7 @@ async def notify_operator(settings: Settings, job: str, error: str, *, transport
     if now - _last_notified.get(job, -NOTIFY_EVERY_SECONDS) < NOTIFY_EVERY_SECONDS:
         return False
     _last_notified[job] = now
-    message = f"Model & Cost Memory: the scheduled job '{job}' failed: {error[:300]}"
+    message = f"TokenHeron: the scheduled job '{job}' failed: {error[:300]}"
     try:
         async with httpx.AsyncClient(timeout=10, transport=transport) as client:
             response = await client.post(url, json={"text": message, "content": message})

@@ -5,10 +5,11 @@ import { mkdtempSync, copyFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PACKAGE_ENV, PACKAGE_INSTALL, PACKAGE_INSTALL_NOTE, PACKAGE_LANGUAGES, PACKAGE_LIMITS, PACKAGE_OPTIONAL_TASK, PACKAGE_STARTUP } from "./package";
 
 const SNIPPET = join(__dirname, "recordAiCall.mjs");
 
-function run(callSource: string, env: Record<string, string> = { MCM_API_URL: "https://mcm.example.com/", MCM_API_KEY: "mcm_live_testkey" }) {
+function run(callSource: string, env: Record<string, string> = { TOKENHERON_API_URL: "https://mcm.example.com/", TOKENHERON_API_KEY: "th_live_testkey" }) {
   const dir = mkdtempSync(join(tmpdir(), "mcm-snippet-"));
   copyFileSync(SNIPPET, join(dir, "recordAiCall.mjs"));
   writeFileSync(
@@ -29,7 +30,7 @@ describe("the JavaScript function from the Connect guide", () => {
       usage: { prompt_tokens: 1500, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1000 } }, latencyMs: 420, promptVersion: "v2" });`);
     expect(sent.url).toBe("https://mcm.example.com/v1/runs");
     expect(sent.method).toBe("POST");
-    expect(sent.key).toBe("mcm_live_testkey");
+    expect(sent.key).toBe("th_live_testkey");
     expect(sent.body).toMatchObject({ job: "read-invoices", prompt: "p", output: "a", model: "my-model", model_version: "my-model-2026-01-01", provider: "openai", tokens_in: 500, tokens_out: 80, cache_read_tokens: 1000, latency_ms: 420, prompt_version: "v2" });
     expect(sent.body.run_id).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -58,5 +59,33 @@ describe("the JavaScript function from the Connect guide", () => {
   it("imports nothing but Node's own crypto", () => {
     const imports = [...require("node:fs").readFileSync(SNIPPET, "utf8").matchAll(/^import .* from "(.*)";$/gm)].map((m) => m[1]);
     expect(imports).toEqual(["node:crypto"]);
+  });
+});
+
+describe("the recorder package instructions", () => {
+  it("give one install line, one startup line and the two settings for each language", () => {
+    expect(PACKAGE_LANGUAGES.map((l) => l.label)).toEqual(["Python", "Node", "Cloudflare Workers"]);
+    expect(PACKAGE_INSTALL.python).toBe("pip install tokenheron");
+    expect(PACKAGE_INSTALL.node).toBe("npm install tokenheron");
+    expect(PACKAGE_STARTUP.python).toContain("import tokenheron");
+    expect(PACKAGE_STARTUP.python).toContain("python -m tokenheron run app.py");
+    expect(PACKAGE_STARTUP.node).toContain('import "tokenheron/register"');
+    expect(PACKAGE_STARTUP.node).toContain("node --import tokenheron/register app.js");
+    expect(PACKAGE_STARTUP.edge).toContain('from "tokenheron/edge"');
+    expect(PACKAGE_STARTUP.edge).toContain("instrument(env, ctx, { fetch: true })");
+    expect(PACKAGE_STARTUP.edge).toContain("sdks: [OpenAI]");
+    expect(PACKAGE_INSTALL_NOTE).toContain("./tokenheron-0.0.1-beta.1.tgz");
+    expect(PACKAGE_INSTALL_NOTE).toContain("tokenheron-0.0.1b1-py3-none-any.whl");
+    expect(PACKAGE_LIMITS.join(" ")).toContain("wrap(client)");
+    expect(PACKAGE_ENV).toContain("TOKENHERON_API_URL");
+    expect(PACKAGE_ENV).toContain("TOKENHERON_API_KEY");
+    expect(PACKAGE_ENV).not.toMatch(/th_live_[A-Za-z0-9_-]{6,}/);
+  });
+
+  it("says naming a task in code is optional and the on-screen text never mentions an unconfirmed name", () => {
+    expect(PACKAGE_OPTIONAL_TASK).toContain('tokenheron.task("name")');
+    expect(PACKAGE_OPTIONAL_TASK).toContain('task("name", () => doTheWork())');
+    expect(PACKAGE_OPTIONAL_TASK).toContain("You never have to.");
+    expect(Object.values(PACKAGE_INSTALL).join(" ")).not.toMatch(/to be confirmed/i);
   });
 });
