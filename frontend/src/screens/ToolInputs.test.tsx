@@ -146,7 +146,7 @@ describe("possible-repeated-call hint", () => {
 });
 
 describe("Settings: API keys box", () => {
-  const proj = { project_id: "acme", name: "Acme", key_prefix: "mcm_live_ab" } as unknown as Project;
+  const proj = { project_id: "acme", name: "Acme", key_prefix: "th_live_ab" } as unknown as Project;
   it("hides the paste-a-key box for a signed-in owner", () => {
     renderWithProviders(<WithProject id="acme"><KeysSection project={proj} mode="owned" /></WithProject>);
     expect(screen.getByText(/Live key/)).toBeInTheDocument();

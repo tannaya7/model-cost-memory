@@ -85,6 +85,15 @@ COMPANY_COLUMNS = (
 COMPANY_TEXT = ("section", "name", "project", "pay_mode", "day", "currency", "cost_basis", "period_start", "period_end", "attribution")
 
 
+# --- every recorded call, numbers only ---------------------------------------------------------------------------------
+RUN_COLUMNS = (
+    "created_at", "run_id", "ai_task", "model", "run_kind", "outcome", "tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens",
+    "reasoning_tokens", "latency_ms", "cost_usd", "price_status", "currency", "cost_basis",
+)
+RUN_TEXT = ("created_at", "run_id", "ai_task", "model", "run_kind", "outcome", "price_status", "currency", "cost_basis")
+MAX_RUN_EXPORT_ROWS = 50_000
+
+
 # --- cost by feature label -----------------------------------------------------------------------------------------
 FEATURE_COLUMNS = (
     "feature", "label_kind", "runs", "passed", "failed", "unchecked_runs", "excluded_runs", "tokens", "no_usage_runs", "spend_usd", "unpriced_runs",

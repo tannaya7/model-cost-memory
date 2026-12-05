@@ -2,6 +2,7 @@
 
 Public list prices only: nothing here treats a list price as anyone's negotiated or invoice price."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -160,6 +161,7 @@ async def test_a_sync_stamps_checked_at_even_when_no_price_moved(session):
     await sync_catalog(session, data)
     first = [v for v in await versions(session, "acme-s") if v.scope == "catalog"][0]
     stamp = first.checked_at
+    await asyncio.sleep(0.05)  # the clock on Windows ticks about every 15 ms: two looks inside one tick get the same stamp
     await sync_catalog(session, data)
     session.expire_all()
     vs = [v for v in await versions(session, "acme-s") if v.scope == "catalog"]

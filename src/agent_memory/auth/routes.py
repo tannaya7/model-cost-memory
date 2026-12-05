@@ -15,23 +15,29 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import Text, cast, func, select, update
+from sqlalchemy import Text, cast, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
+from ..entitlements import entitlements
 from ..insights.projection import is_timezone
-from ..models import Project, Run, User
+from ..ingest import stored_run_id
+from ..models import Job, PlanRequest, Project, RecommendationSummary, Run, TaskSummary, User
 from ..projects import ProjectExists, create_project, rotate_key, slug_for
 from ..recommend.summary import summary_host
-from ..retention import delete_project
-from ..schemas import AuthConfig, DevLogin, ProjectCreate, ProjectCreated, ProjectKey, ProjectOut, ProjectPatch, ToolInputsDeleted, UiFlagsPatch, UserOut
+from ..retention import delete_job, delete_project
+from ..schemas import AdminPlanRequestOut, AuthConfig, PlanRequestOut, DevLogin, ProjectCreate, PlanSwitch, ProjectCreated, ProjectKey, ProjectOut, JobDeleted, ProjectPatch, ToolInputsDeleted, UiFlagsPatch, UserOut
 from ..alerts.notifier import retry_given_up_alerts
+from ..alerts.webhook_store import (
+    WebhookUnreadable, get_secret, get_url, has_url, mask_secret, mask_url, set_secret, set_url)
 from ..security import generate_webhook_secret
 from ..urls import UnsafeUrl, check_outbound
 from .access import current_user, optional_user, owned_project, role_in
@@ -164,18 +170,37 @@ async def patch_ui_flags(
     return UserOut.model_validate(user)
 
 
-def _project_out(p: Project, role: str = "owner") -> ProjectOut:
-    """A project as the caller may see it: below admin, the webhook address and secret and the key prefix are left out."""
+def can_switch_plan(user: User | None) -> bool:
+    """Only the server owner's own accounts (ADMIN_EMAILS) may move a project between free and pro."""
+    return user is not None and (user.email or "").strip().lower() in get_settings().admin_email_set
+
+
+def _masked(p: Project, read) -> str | None:
+    try:
+        return read(p)
+    except WebhookUnreadable:
+        return None
+
+
+def _project_out(p: Project, role: str = "owner", user: User | None = None, secret_once: str | None = None) -> ProjectOut:
+    """A project as the caller may see it: below admin, the webhook address and secret and the key prefix are left out.
+    The webhook address and secret are always masked (host and last four characters); `secret_once` is the full secret, passed
+    only in the response to the save that created it."""
     details = role_can(role, "settings.view")
     return ProjectOut(
-        project_id=p.project_id, organisation_id=p.organisation_id, role=role, slug=p.slug, name=p.name or p.project_id,
-        webhook_url=p.webhook_url if details else None,
-        webhook_secret=p.webhook_secret if details else None, retest_monthly_cap_usd=float(p.retest_monthly_cap_usd),
+        project_id=p.project_id, plan=p.plan or "free", entitlements=entitlements(p.plan), can_switch_plan=can_switch_plan(user), plan_notice=p.plan_notice,
+        organisation_id=p.organisation_id, role=role, slug=p.slug, name=p.name or p.project_id,
+        webhook_url=mask_url(_masked(p, get_url)) if details else None,
+        webhook_secret=mask_secret(_masked(p, get_secret)) if details else None,
+        webhook_secret_once=secret_once if details else None,
+        text_readable_by_key=bool(p.text_readable_by_key or p.key_text_grandfathered) if details else False,
+        key_text_grandfathered=bool(p.key_text_grandfathered and not p.text_readable_by_key) if details else False, retest_monthly_cap_usd=float(p.retest_monthly_cap_usd),
         retest_allowed=p.retest_allowed, key_prefix=p.key_prefix if details else None, created_at=p.created_at,
         content_retention_days=p.content_retention_days,
         monthly_budget_usd=float(p.monthly_budget_usd) if p.monthly_budget_usd is not None else None,
         store_tool_arguments=bool(p.store_tool_arguments),
         billing_mode=p.billing_mode or "per_use",
+        plan_fee_usd_month=float(p.plan_fee_usd_month) if p.plan_fee_usd_month is not None else None,
         budget_timezone=p.budget_timezone or "UTC",
         budget_alert_levels=sorted(p.budget_alert_levels) if p.budget_alert_levels is not None else [85, 95],
         budget_alert_projected=bool(p.budget_alert_projected) if p.budget_alert_projected is not None else True,
@@ -203,8 +228,13 @@ async def list_projects(
         if role is None:
             raise HTTPException(404, "No such company among yours")
         where = Project.organisation_id == org_id
+        from .scope import visible_group_ids  # late: scope imports access
+        visible = await visible_group_ids(session, user, org_id)
+        if visible is not None:  # a manager lists only the projects in their own part of the company, read-only (auth/scope.py)
+            where = where & Project.team_id.in_(visible)
+            role = "viewer"
     rows = (await session.execute(select(Project).where(where).order_by(Project.created_at))).scalars().all()
-    return [_project_out(p, role) for p in rows]
+    return [_project_out(p, role, user) for p in rows]
 
 
 @router.post("/v1/projects", response_model=ProjectCreated, status_code=201, tags=["projects"])
@@ -231,19 +261,121 @@ async def new_project(
         try:
             project, key = await create_project(session, slug_for(body.name), name=body.name.strip(),
                                                 owner_user_id=user.user_id, organisation_id=org_id,
-                                                billing_mode=body.billing_mode or "per_use")
+                                                billing_mode=body.billing_mode or "per_use", plan="free",
+                                                plan_fee_usd_month=body.plan_fee_usd_month)
             if org_id is not None:
                 await audit_project(session, project, user, "project_created")
                 await session.commit()
-            return ProjectCreated(project=_project_out(project, role if org_id is not None else "owner"), api_key=key)
+            return ProjectCreated(project=_project_out(project, role if org_id is not None else "owner", user), api_key=key)
         except ProjectExists:
             continue
     raise HTTPException(409, "Could not create a unique project id; try again")
 
 
 @router.get("/v1/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
-async def get_project(project: Project = Depends(owned_project)) -> ProjectOut:
-    return _project_out(project)
+async def get_project(project: Project = Depends(owned_project), user: User = Depends(current_user)) -> ProjectOut:
+    return _project_out(project, user=user)
+
+
+@router.patch("/v1/projects/{project_id}/plan", response_model=ProjectOut, tags=["projects"])
+async def switch_plan(
+    project_id: str, body: PlanSwitch, user: User = Depends(current_user), session: AsyncSession = Depends(get_session),
+) -> ProjectOut:
+    """Move a project between free and pro. Only for the server owner's accounts (ADMIN_EMAILS); nobody else, whatever their role.
+    No payment is handled here. Written to the log, and to the company audit trail for a company project."""
+    if not can_switch_plan(user):
+        raise HTTPException(403, "Only the server owner can change a project's plan")
+    project = await session.get(Project, project_id)
+    if project is None:
+        raise HTTPException(404, "No such project")
+    before, project.plan = project.plan, body.plan
+    if before != body.plan:
+        project.plan_notice = body.plan  # the owner of the project sees this once, then dismisses it
+        if body.plan == "pro":
+            await session.execute(update(PlanRequest).where(PlanRequest.project_id == project.project_id, PlanRequest.status == "pending")
+                                  .values(status="done", resolved_at=datetime.now(UTC)))
+    log.info("plan switched", extra={"project_id": project.project_id, "user_id": str(user.user_id), "from": before, "to": body.plan})
+    await audit_project(session, project, user, "plan_switched", plan=body.plan)
+    await session.commit()
+    return _project_out(project, user=user)
+
+
+DEFAULT_PRO_INSTRUCTIONS = ("To get Pro, ask the person who runs this service. They will tell you how to pay, "
+                            "and switch your project once they have received it. You will see a notice here when it is done.")
+
+
+async def _open_request(session: AsyncSession, project_id: str) -> PlanRequest | None:
+    return (await session.execute(select(PlanRequest).where(PlanRequest.project_id == project_id, PlanRequest.status == "pending"))).scalar_one_or_none()
+
+
+def _request_out(req: PlanRequest | None) -> PlanRequestOut:
+    return PlanRequestOut(status="pending" if req else "none", requested_at=req.requested_at if req else None,
+                          instructions=get_settings().pro_payment_instructions or DEFAULT_PRO_INSTRUCTIONS)
+
+
+async def _tell_the_owner(project: Project) -> None:
+    """A one-line message to the owner's own webhook (OPERATOR_WEBHOOK_URL), if set. No email or other detail is sent. Never fails the request."""
+    url = get_settings().operator_webhook_url
+    if not url:
+        return
+    message = f"TokenHeron: the project '{project.name or project.project_id}' asked for Pro."
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(url, json={"text": message, "content": message})
+    except httpx.HTTPError as exc:
+        log.warning("owner webhook for a Pro request failed: %s", type(exc).__name__)
+
+
+@router.get("/v1/projects/{project_id}/plan-request", response_model=PlanRequestOut, tags=["projects"])
+async def get_plan_request(project: Project = Depends(owned_project), session: AsyncSession = Depends(get_session)) -> PlanRequestOut:
+    """Whether this project has asked for Pro, and how to pay. Nothing is paid in the app."""
+    return _request_out(await _open_request(session, project.project_id))
+
+
+@router.post("/v1/projects/{project_id}/plan-request", response_model=PlanRequestOut, tags=["projects"])
+async def ask_for_pro(project: Project = Depends(owned_project), user: User = Depends(current_user), session: AsyncSession = Depends(get_session)) -> PlanRequestOut:
+    """Ask for Pro. One open request per project (asking again changes nothing). The service owner is told through their own webhook when
+    one is set, and switches the project after being paid outside the app."""
+    if project.plan == "pro":
+        raise HTTPException(409, "This project is already on Pro")
+    created = (await session.execute(
+        insert(PlanRequest).values(project_id=project.project_id, user_id=user.user_id)
+        .on_conflict_do_nothing(index_elements=["project_id"], index_where=text("status = 'pending'")).returning(PlanRequest.request_id))).first()
+    if created is not None:
+        await audit_project(session, project, user, "pro_requested")
+        log.info("pro requested", extra={"project_id": project.project_id, "user_id": str(user.user_id)})
+    await session.commit()
+    if created is not None:
+        await _tell_the_owner(project)
+    return _request_out(await _open_request(session, project.project_id))
+
+
+@router.delete("/v1/projects/{project_id}/plan-request", status_code=204, tags=["projects"])
+async def withdraw_plan_request(project: Project = Depends(owned_project), session: AsyncSession = Depends(get_session)) -> Response:
+    """Take the request back."""
+    await session.execute(update(PlanRequest).where(PlanRequest.project_id == project.project_id, PlanRequest.status == "pending")
+                          .values(status="withdrawn", resolved_at=datetime.now(UTC)))
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/v1/projects/{project_id}/plan-notice", status_code=204, tags=["projects"])
+async def dismiss_plan_notice(project: Project = Depends(owned_project), session: AsyncSession = Depends(get_session)) -> Response:
+    """The owner of the project has seen that the plan changed: stop showing the notice."""
+    project.plan_notice = None
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/v1/admin/plan-requests", response_model=list[AdminPlanRequestOut], tags=["projects"])
+async def list_plan_requests(user: User = Depends(current_user), session: AsyncSession = Depends(get_session)) -> list[AdminPlanRequestOut]:
+    """Projects waiting to be switched to Pro, oldest first. Only for the server owner's accounts (ADMIN_EMAILS). Switch one with PATCH /v1/projects/{id}/plan."""
+    if not can_switch_plan(user):
+        raise HTTPException(403, "Only the server owner can see Pro requests")
+    rows = (await session.execute(
+        select(PlanRequest, Project, User.email).join(Project, Project.project_id == PlanRequest.project_id)
+        .outerjoin(User, User.user_id == PlanRequest.user_id).where(PlanRequest.status == "pending").order_by(PlanRequest.requested_at))).all()
+    return [AdminPlanRequestOut(project_id=p.project_id, project_name=p.name or p.project_id, requester_email=email, requested_at=r.requested_at) for r, p, email in rows]
 
 
 @router.patch("/v1/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
@@ -255,6 +387,7 @@ async def patch_project(
     project-wide re-test switch or how long run content is kept. Only the fields sent change. A shorter
     retention applies at the next daily clean-up."""
     sent = body.model_fields_set
+    secret_once: str | None = None
     if "name" in sent and body.name:
         project.name = body.name.strip()
     if "webhook_url" in sent:
@@ -263,11 +396,27 @@ async def patch_project(
                 await check_outbound(body.webhook_url, allow_private=get_settings().allow_private_urls)
             except UnsafeUrl as exc:
                 raise HTTPException(422, f"webhook_url: {exc}") from exc
-        changed = body.webhook_url != project.webhook_url
-        project.webhook_url = body.webhook_url
-        project.webhook_secret = project.webhook_secret or generate_webhook_secret()
+        current = _masked(project, get_url)
+        changed = body.webhook_url != current
+        set_url(project, body.webhook_url)  # encrypted; any plaintext copy is cleared
+        existing = _masked(project, get_secret)
+        if body.webhook_url is not None and (not existing or current is None):
+            existing = secret_once = generate_webhook_secret()  # a first address gets a fresh secret, shown once
+        set_secret(project, existing or generate_webhook_secret())
         if changed and body.webhook_url is not None:
             await retry_given_up_alerts(session, project.project_id)
+    if body.new_webhook_secret and "new_webhook_secret" in sent:
+        if not has_url(project):
+            raise HTTPException(422, "new_webhook_secret: add a webhook address first, then ask for a new secret")
+        secret_once = generate_webhook_secret()
+        set_secret(project, secret_once)
+    if "text_readable_by_key" in sent and body.text_readable_by_key is not None:
+        was = bool(project.text_readable_by_key or project.key_text_grandfathered)
+        project.text_readable_by_key = body.text_readable_by_key
+        if not body.text_readable_by_key:
+            project.key_text_grandfathered = False  # switching it off ends the grandfathering too
+        if body.text_readable_by_key != was:
+            await audit_project(session, project, user, "key_text_access_changed", enabled=body.text_readable_by_key)
     if "retest_monthly_cap_usd" in sent and body.retest_monthly_cap_usd is not None:
         project.retest_monthly_cap_usd = Decimal(str(body.retest_monthly_cap_usd))
     if "monthly_budget_usd" in sent:  # null clears it
@@ -279,6 +428,8 @@ async def patch_project(
         project.content_retention_days = body.content_retention_days
     if "store_tool_arguments" in sent and body.store_tool_arguments is not None:
         project.store_tool_arguments = body.store_tool_arguments
+    if "plan_fee_usd_month" in sent:  # null clears it
+        project.plan_fee_usd_month = None if body.plan_fee_usd_month is None else Decimal(str(body.plan_fee_usd_month))
     if "billing_mode" in sent and body.billing_mode is not None:
         project.billing_mode = body.billing_mode
     if "budget_timezone" in sent and body.budget_timezone is not None:
@@ -290,11 +441,11 @@ async def patch_project(
     if "budget_alert_projected" in sent and body.budget_alert_projected is not None:
         project.budget_alert_projected = body.budget_alert_projected
     if "budget_alert_webhook" in sent and body.budget_alert_webhook is not None:
-        if body.budget_alert_webhook and not project.webhook_url:
+        if body.budget_alert_webhook and not has_url(project):
             raise HTTPException(422, "budget_alert_webhook: add a webhook address first, then turn this on")
         project.budget_alert_webhook = body.budget_alert_webhook
     if "notice_alert_webhook" in sent and body.notice_alert_webhook is not None:
-        if body.notice_alert_webhook and not project.webhook_url:
+        if body.notice_alert_webhook and not has_url(project):
             raise HTTPException(422, "notice_alert_webhook: add a webhook address first, then turn this on")
         project.notice_alert_webhook = body.notice_alert_webhook
     if "auto_retests" in sent and body.auto_retests is not None:  # opt in: paid replays that start without a per-replay confirmation
@@ -309,7 +460,7 @@ async def patch_project(
     await audit_project(session, project, user, "project_settings_changed", fields=sorted(sent))
     await session.commit()
     return _project_out(project, await role_in(session, user.user_id, project.organisation_id) or "owner"
-                        if project.organisation_id else "owner")
+                        if project.organisation_id else "owner", secret_once=secret_once)
 
 
 @router.delete("/v1/projects/{project_id}/tool-inputs", response_model=ToolInputsDeleted, tags=["projects"])
@@ -326,6 +477,47 @@ async def delete_tool_inputs(
                           for c in run.tool_calls]
     await session.commit()
     return ToolInputsDeleted(runs_cleared=len(rows))
+
+
+@router.post("/v1/projects/{project_id}/runs/{run_id}/clear-text", status_code=204, tags=["projects"])
+async def clear_run_text(
+    run_id: uuid.UUID, project: Project = Depends(owned_project), user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Remove the stored text of ONE call (question, answer, tool inputs, the right answer, the search copy) now, without waiting for the
+    retention period. The figures stay: tokens, cost, time, pass or fail and its reason. Only an owner (or a company admin) may do this.
+    The summaries written from stored text for this call's AI task are removed with it; they are written again from what remains."""
+    run = (await session.execute(select(Run).where(Run.run_id.in_([run_id, stored_run_id(project.project_id, run_id)]),
+                                                   Run.project_id == project.project_id))).scalar_one_or_none()
+    if run is None:
+        raise HTTPException(404, "No such call in this project")
+    if run.content_removed_at is None:
+        run.prompt = run.output = run.tool_calls = run.expected = run.embedding = None
+        run.content_removed_at = datetime.now(UTC)
+        if run.job_id is not None:
+            await session.execute(delete(TaskSummary).where(TaskSummary.job_id == run.job_id))
+            await session.execute(delete(RecommendationSummary).where(RecommendationSummary.job_id == run.job_id))
+        await audit_project(session, project, user, "run_text_cleared")
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/v1/projects/{project_id}/jobs/{job_name}", response_model=JobDeleted, tags=["projects"])
+async def delete_ai_task(
+    job_name: str, confirm: str = Query(description="The AI task's name again, as typed by the person"),
+    project: Project = Depends(owned_project), user: User = Depends(current_user), session: AsyncSession = Depends(get_session),
+) -> JobDeleted:
+    """Delete one AI task and every call recorded under it, for good. Only an owner (or a company admin). The totals shrink by what the task
+    used. Groups that were being sorted into it become unnamed again. A call that names this task in code is refused until it is added again."""
+    job = (await session.execute(select(Job).where(Job.project_id == project.project_id, Job.name == job_name))).scalar_one_or_none()
+    if job is None:
+        raise HTTPException(404, "No such AI task in this project")
+    if confirm != job.name:
+        raise HTTPException(422, "confirm must equal the AI task's name")
+    calls, released = await delete_job(session, job)
+    await audit_project(session, project, user, "task_deleted", calls=calls)
+    await session.commit()
+    return JobDeleted(calls_deleted=calls, groups_released=released)
 
 
 @router.delete("/v1/projects/{project_id}", status_code=204, tags=["projects"])

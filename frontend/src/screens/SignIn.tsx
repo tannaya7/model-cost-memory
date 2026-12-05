@@ -60,7 +60,7 @@ export default function SignIn() {
   const next = safeNext(searchParams.get("next"));
   /** Switching accounts: stay on this page even though someone is signed in, and make Google show its account chooser. */
   const switching = searchParams.get("switch") === "1";
-  const isMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === "true";
+  const isMock = import.meta.env.VITE_USE_MOCK === "true";
 
   // Signing in means "use my account": a project key or project left in this browser would otherwise be
   // sent with every request, and the API lets a key take precedence over the signed-in session.
@@ -113,7 +113,7 @@ export default function SignIn() {
         <div className="relative flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-3">
             <IconLogo size={34} />
-            <span className="text-lg font-semibold tracking-tight">Model &amp; Cost Memory</span>
+            <span className="text-lg font-semibold tracking-tight">TokenHeron</span>
           </Link>
           <Link to="/" className="text-sm text-dim hover:text-ink">← Back to the home page</Link>
         </div>
@@ -137,12 +137,13 @@ export default function SignIn() {
       </section>
 
       <section className="relative flex items-center justify-center p-6">
-        <ThemeToggle className="absolute right-5 top-5" />
+        <div className="absolute right-5 top-5"><ThemeToggle /></div>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="panel w-full max-w-sm p-8">
           <div className="mb-6 flex items-center justify-between gap-2.5 lg:hidden">
-            <Link to="/" className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">Model &amp; Cost Memory</span></Link>
+            <Link to="/" className="flex items-center gap-2.5"><IconLogo size={28} /><span className="font-semibold tracking-tight">TokenHeron</span></Link>
             <Link to="/" className="text-xs text-dim hover:text-ink">← Home</Link>
           </div>
+          <h1 className="sr-only lg:hidden">Sign in to TokenHeron</h1>
           <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
           <p className="mt-1 text-sm text-dim">See which models your AI features should use, and what that saves.</p>
           {switching && me.data && (

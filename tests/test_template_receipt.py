@@ -173,7 +173,7 @@ async def test_changing_the_prompt_text_under_the_same_label_does_not_split_or_m
     body = await receipt(client, headers)
     assert [(g["label"], g["calls"]) for g in body["groups"]] == [("a · support · version v1", 3)]
     # a label is trusted, not verified: the receipt says so instead of claiming the text stayed the same
-    assert "Only those labels are used" in body["grouping_note"] and "never read to decide a group" in body["grouping_note"]
+    assert "Only those labels are used" in body["grouping_note"] and "end users' text is never used" in body["grouping_note"]
 
 
 async def test_a_new_label_is_a_new_group(client, session):

@@ -10,6 +10,7 @@ import { usePreviewRetest, useRetestLimits, useStartRetest } from "../hooks/useR
 import { ApiError, errorCode } from "../../../shared/api/apiFetch";
 import { InlineConfirm } from "../../../ui/InlineConfirm";
 import { ProviderKeyForm } from "./ProviderKeyForm";
+import { NoProviderKeyNote } from "../../../ui/NoProviderKeyNote";
 import type { Model, RetestPreview } from "../../../shared/api/types";
 
 function formatPrice(price: number | null | undefined): string {
@@ -241,6 +242,9 @@ export function RetestStartPanel() {
 
       {/* The provider key: asked for only when a re-test first needs it */}
       {(askForKey || (limits && limits.provider_key === null)) && (
+        <NoProviderKeyNote />
+      )}
+      {(askForKey || (limits && limits.provider_key === null)) && (
         <ProviderKeyForm
           onSaved={() => {
             setAskForKey(false);
@@ -321,7 +325,7 @@ export function RetestStartPanel() {
               htmlFor="retest-model"
               className="block text-sm font-medium text-ink mb-1"
             >
-              Candidate Model <span className="text-bad">*</span>
+              Model to try <span className="text-bad">*</span>
             </label>
             <select
               id="retest-model"

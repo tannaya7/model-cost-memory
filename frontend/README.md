@@ -1,4 +1,4 @@
-# Model & Cost Memory Frontend
+# TokenHeron Frontend
 
 Continuous evaluation and cost memory for AI model migrations, prompt iterations, and model retirements.
 

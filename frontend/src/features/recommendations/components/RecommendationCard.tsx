@@ -3,6 +3,7 @@ import { volumeWords, wrongAnswerWords } from "../../../screens/forecastText";
 import { Badge } from "../../../shared/components/Badge";
 import { Card } from "../../../shared/components/Card";
 import { CountUp } from "../../../shared/motion/CountUp";
+import { EvidenceBadge } from "../../jobs/components/EvidenceBadge";
 import { findModel, range } from "../evidence";
 import { serverText } from "../../projects/moneyWording";
 import { useBillingMode } from "../../projects/hooks/useBillingMode";
@@ -103,6 +104,8 @@ export function RecommendationCard({ recommendation }: { recommendation: Recomme
         <h2 className="text-xl font-bold tracking-tight text-ink">{headline}</h2>
         <div>{getVerdictChip(verdict, billing === "subscription")}</div>
       </div>
+      {/* A pass rate that rests on rule checks says so, so a format check is never read as correctness */}
+      {recommendation.evidence?.check && <EvidenceBadge kind={recommendation.evidence.check.kind} label={recommendation.evidence.check.label} />}
 
       {/* Optional plain-English summary, written from the figures below and never deciding anything */}
       {summary && (

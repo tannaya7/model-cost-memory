@@ -1,11 +1,13 @@
 import type { DayPoint, Job, TaskProfile } from "../../shared/api/types";
 import { pct, usd } from "../../ui/format";
 
-const OPENERS: Record<Job["check_kind"], string> = {
+// TODO(integrator): "RULES" joins Job["check_kind"] once the generated types are rebuilt; the union below is then redundant.
+const OPENERS: Record<Job["check_kind"] | "RULES", string> = {
   ANSWER_KEY: "You give us the right answer for each example and we compare the AI's answer with it.",
   SCHEMA: "An answer counts as correct when it follows the format you defined.",
   TEST_COMMAND: "An answer counts as correct when your test passes.",
   LATE_LABEL: "You mark answers right or wrong later; until then we can only compare cost, not quality.",
+  RULES: "Each answer is judged by rules you set, such as valid JSON with certain fields or not empty. That checks the shape of an answer, not whether it is right.",
 };
 
 function strings(value: unknown): string[] {
@@ -73,6 +75,22 @@ export interface Fact {
 
 const ROUND = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v));
 
+export type Weight = "light" | "medium" | "heavy";
+
+/** How heavy the work looks, from the task's own recorded calls: the typical size of one call, tools, agents. A reading of the numbers,
+ *  never a promise, and never a reason to suggest a dearer model: we only ever suggest a cheaper one, and only on the person's own checks. */
+export function weightOf(p: Pick<TaskProfile, "typical_tokens_in" | "typical_tokens_out" | "uses_tools" | "works_like_agent" | "multi_agent">): { weight: Weight; words: string } | null {
+  if (p.typical_tokens_in == null || p.typical_tokens_out == null) return null;
+  const total = p.typical_tokens_in + p.typical_tokens_out;
+  if (p.multi_agent || p.works_like_agent === "yes" || total >= 8000) {
+    return { weight: "heavy", words: "Heavy work: long inputs, several steps or tools. We only suggest a cheaper model when your own checks show it still passes. Until then the model you use is probably the right one." };
+  }
+  if (!p.uses_tools && total < 1500) {
+    return { weight: "light", words: "Light work: short questions and short answers, no tools. A small, cheap model is often enough. We suggest one only when your own checks show it passes." };
+  }
+  return { weight: "medium", words: "Medium work: not very long, but more than a short question. Compare models on your own checks before you move to a cheaper one." };
+}
+
 /** What the calls prove, in plain words. Only called once there are enough calls. */
 export function profileFacts(p: TaskProfile, job: Pick<Job, "check_kind">): Fact[] {
   const out: Fact[] = [
@@ -109,4 +127,5 @@ const CHECK_WORDS: Record<Job["check_kind"], string> = {
   SCHEMA: "Checked against the format you defined",
   TEST_COMMAND: "Checked by running your test",
   LATE_LABEL: "You mark answers right or wrong later",
+  RULES: "Checked against the rules you set (the shape of the answer, not whether it is right)",
 };

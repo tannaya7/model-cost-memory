@@ -1,0 +1,65 @@
+{
+ "resourceLogs": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "claude-code"
+      }
+     },
+     {
+      "key": "service.version",
+      "value": {
+       "stringValue": "2.1.0"
+      }
+     }
+    ]
+   },
+   "scopeLogs": [
+    {
+     "logRecords": [
+      {
+       "attributes": [
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "api_request"
+         }
+        },
+        {
+         "key": "request_id",
+         "value": {
+          "stringValue": "req_uni"
+         }
+        },
+        {
+         "key": "model",
+         "value": {
+          "stringValue": "claude-sonnet-4-5"
+         }
+        },
+        {
+         "key": "prompt",
+         "value": {
+          "stringValue": "héllo 世界 😀 नमस्ते"
+         }
+        }
+       ],
+       "body": {
+        "stringValue": "claude_code.api_request"
+       },
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "timeUnixNano": "1767225600000000002"
+      }
+     ],
+     "scope": {
+      "name": "com.anthropic.claude_code.events"
+     }
+    }
+   ]
+  }
+ ]
+}

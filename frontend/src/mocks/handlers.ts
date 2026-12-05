@@ -19,6 +19,7 @@ import type {
   Project,
   NewsItem,
 } from "../shared/api/types";
+import { portalHandlers } from "./portal";
 import initialJobs from "./jobs.sample.json";
 import sampleRunsData from "./runs.sample.json";
 import sampleModelsData from "./models.sample.json";
@@ -48,7 +49,7 @@ function isAuthorized(request: Request): boolean {
   const auth = request.headers.get("authorization") || "";
   const bearerKey = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const key = apiKey || bearerKey;
-  return key === "demo-key" || key.startsWith("mcm_");
+  return key === "demo-key" || key.startsWith("th_") || key.startsWith("mcm_");
 }
 
 // The mock "signed in" flag lives in localStorage (in-browser mock) and in a cookie,
@@ -69,7 +70,7 @@ function generateApiKey(): string {
   for (let i = 0; i < 24; i++) {
     suffix += chars.charAt(Math.floor(Math.random() * chars.length));
   }
-  return `mcm_live_${suffix}`;
+  return `th_live_${suffix}`;
 }
 
 /** The "staging" project is brand new: it has no jobs, runs or alerts, so the first-visit tour shows there. */
@@ -77,15 +78,37 @@ const EMPTY_PROJECT_ID = "00000000-0000-0000-0000-000000000002";
 function isEmptyProject(request: Request): boolean {
   return request.headers.get("x-project-id") === EMPTY_PROJECT_ID;
 }
+/** Monthly plan fees the mock accounts have entered (kept apart from the generated Project shape until the contract has plan_fee_usd_month). */
+const mockPlanFees: Record<string, number | null> = { "00000000-0000-0000-0000-000000000004": 200 };
+/** Plans of the mock projects (hand-typed until the generated Project type carries plan). A project not listed is on Pro, as existing projects are; "staging" is Free and flat-fee. */
+const mockPlans: Record<string, "free" | "pro"> = { "00000000-0000-0000-0000-000000000002": "free" };
+const PLAN_MISSING = {
+  retest: "Trials are on the Pro plan. They let you run the same prompts on another model to check quality and cost before you switch.",
+  plan_fee: "Real dollar cost from your plan fee is on the Pro plan. Free shows token use and list price.",
+};
+const planOf = (id: string) => mockPlans[id] ?? "pro";
+const withPlan = <T extends { project_id: string }>(p: T) => {
+  const plan = planOf(p.project_id);
+  return { ...p, plan, entitlements: { retest: plan === "pro", plan_fee: plan === "pro" }, can_switch_plan: false };
+};
+const notOnPlanReply = (request: Request, feature: "retest" | "plan_fee") =>
+  planOf(request.headers.get("x-project-id") ?? projects[0].project_id) === "pro"
+    ? null
+    : HttpResponse.json(
+        { detail: { error: "not_on_plan", feature, plan: "free", required_plan: "pro", missing: [PLAN_MISSING[feature]], message: PLAN_MISSING[feature] } },
+        { status: 403 },
+      );
 /** What the mock "account" has saved about which first-visit guides it has seen (nothing else is kept). */
 const mockUiFlags: { tour_seen?: boolean; first_results_seen?: boolean; welcome_seen?: boolean } = { welcome_seen: true };
 
-const projects: Project[] = [
+// The plan fields are added when a project is returned (withPlan), so the stored list does not carry them.
+type StoredProject = Omit<Project, "plan" | "entitlements" | "can_switch_plan" | "text_readable_by_key" | "key_text_grandfathered">;
+const projects: StoredProject[] = [
   {
     project_id: "00000000-0000-0000-0000-000000000001",
     slug: "production",
     name: "production",
-    webhook_url: "https://alerts.example.com/webhook",
+    webhook_url: "alerts.example.com/…hook",
     webhook_secret: "whsec_mock_secret",
     retest_monthly_cap_usd: 10,
     retest_allowed: true,
@@ -99,7 +122,7 @@ const projects: Project[] = [
     notice_alert_webhook: false,
     ai_summary_consent: false,
     ai_summary_host: "generativelanguage.googleapis.com",
-    key_prefix: "mcm_live_prod",
+    key_prefix: "th_live_prod",
     created_at: "2026-09-01T00:00:00Z",
   },
   {
@@ -120,7 +143,7 @@ const projects: Project[] = [
     notice_alert_webhook: false,
     ai_summary_consent: false,
     ai_summary_host: "generativelanguage.googleapis.com",
-    key_prefix: "mcm_live_stag",
+    key_prefix: "th_live_stag",
     created_at: "2026-09-15T00:00:00Z",
   },
   {
@@ -141,7 +164,7 @@ const projects: Project[] = [
     notice_alert_webhook: false,
     ai_summary_consent: false,
     ai_summary_host: "generativelanguage.googleapis.com",
-    key_prefix: "mcm_live_rese",
+    key_prefix: "th_live_rese",
     created_at: "2026-10-01T00:00:00Z",
   },
   {
@@ -162,7 +185,7 @@ const projects: Project[] = [
     notice_alert_webhook: false,
     ai_summary_consent: false,
     ai_summary_host: "generativelanguage.googleapis.com",
-    key_prefix: "mcm_live_assi",
+    key_prefix: "th_live_assi",
     created_at: "2026-10-05T00:00:00Z",
   },
 ];
@@ -186,6 +209,15 @@ const extraJobs = [
 const jobs: Job[] = [...(initialJobs as Job[]), ...extraJobs];
 /** Tasks made in the empty demo project: it starts with none, and a new one must show up in its list. */
 const emptyProjectJobs: Job[] = [];
+
+/** Groups of calls that belong to no AI task yet (the demo project only; the empty project has none).
+ * TODO: type as the generated CallGroup once contract/openapi.json has /v1/groups. */
+type MockGroup = import("../features/groups/api/types").CallGroup;
+const mockGroups: MockGroup[] = [
+  { group_id: "9b1d0c1e-0000-4000-8000-000000000001", call_site: "app/support/reply.py:42", model: "gpt-4o-mini", run_count: 118, first_seen: "2026-10-28T09:12:00Z", last_seen: "2026-11-21T16:40:00Z", status: "candidate", job: null, sample_preview: "Summarise this customer email in two sentences: Hi, my order arrived damaged and" },
+  { group_id: "9b1d0c1e-0000-4000-8000-000000000002", call_site: "workers/tagger.ts:17", model: "claude-haiku", run_count: 54, first_seen: "2026-11-02T13:05:00Z", last_seen: "2026-11-21T11:03:00Z", status: "candidate", job: null, sample_preview: "Pick one label for this product title: Stainless steel water bottle, 750 ml" },
+  { group_id: "9b1d0c1e-0000-4000-8000-000000000003", call_site: "jobs/nightly_digest.py:88", model: "gpt-4o", run_count: 9, first_seen: "2026-11-15T02:00:00Z", last_seen: "2026-11-21T02:00:00Z", status: "candidate", job: null, sample_preview: null },
+];
 
 // One demo history for every screen. The project is 30 days old; every number a screen shows for a task
 // (calls on the AI tasks list, the task page, the spend list, the profile, the Overview) is a sum of
@@ -451,7 +483,10 @@ const EVIDENCE_NOTES = {
 
 const MOCK_ORG = "00000000-0000-0000-0000-0000000000aa";
 
+const proRequests = new Map<string, string>();
 export const handlers = [
+  // The company portal (new): its own files under mocks/portal.
+  ...portalHandlers,
   // GET /v1/jobs
   http.get("/v1/jobs", async ({ request }) => {
     await delay(400);
@@ -515,6 +550,58 @@ export const handlers = [
     return HttpResponse.json(newJob, { status: 201 });
   }),
 
+  // GET /v1/groups
+  http.get("/v1/groups", async ({ request }) => {
+    await delay(300);
+    if (!isAuthorized(request)) return HttpResponse.json({ detail: "Invalid API key" }, { status: 401 });
+    const status = new URL(request.url).searchParams.get("status");
+    const items = isEmptyProject(request) ? [] : mockGroups.filter((g) => !status || g.status === status);
+    return HttpResponse.json({ items });
+  }),
+
+  // POST /v1/groups/{id}/name: a new AI task ({name}) or an existing one ({existing_job})
+  http.post("/v1/groups/:id/name", async ({ request, params }) => {
+    await delay(300);
+    if (!isAuthorized(request)) return HttpResponse.json({ detail: "Invalid API key" }, { status: 401 });
+    const group = mockGroups.find((g) => g.group_id === params.id && g.status === "candidate");
+    if (!group) return HttpResponse.json({ detail: "Group not found" }, { status: 404 });
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return HttpResponse.json({ detail: "Invalid JSON body" }, { status: 422 });
+    }
+    const target = isEmptyProject(request) ? emptyProjectJobs : jobs;
+    let job: Job | undefined;
+    if (body && typeof body.existing_job === "string") {
+      job = target.find((j) => j.name === body.existing_job);
+      if (!job) return HttpResponse.json({ detail: "That AI task does not exist" }, { status: 422 });
+    } else {
+      // The server turns the words into the code name with the same rule as POST /v1/jobs.
+      const words = typeof body?.name === "string" ? body.name : "";
+      const name = words.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+      if (!name || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) return HttpResponse.json({ detail: "Job name must be 1-100 characters and match ^[A-Za-z0-9][A-Za-z0-9._-]*$" }, { status: 422 });
+      if (body.description && (typeof body.description !== "string" || body.description.length > 500)) return HttpResponse.json({ detail: "Description must be under 500 characters" }, { status: 422 });
+      if (target.some((j) => j.name.toLowerCase() === name)) return HttpResponse.json({ detail: "A job with this name already exists" }, { status: 422 });
+      job = { job_id: crypto.randomUUID(), name, description: body.description ?? null, check_kind: "LATE_LABEL", check_config: {}, retest_consent: false, run_count: 0, runs_by_state: {} };
+      target.unshift(job);
+    }
+    // (the task's call count is left alone so the demo history keeps adding up on every screen)
+    group.status = "named";
+    group.job = job.name;
+    return HttpResponse.json({ job, routed_runs: group.run_count, group });
+  }),
+
+  // POST /v1/groups/{id}/ignore
+  http.post("/v1/groups/:id/ignore", async ({ request, params }) => {
+    await delay(300);
+    if (!isAuthorized(request)) return HttpResponse.json({ detail: "Invalid API key" }, { status: 401 });
+    const group = mockGroups.find((g) => g.group_id === params.id);
+    if (!group) return HttpResponse.json({ detail: "Group not found" }, { status: 404 });
+    group.status = "ignored";
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // GET /v1/runs
   http.get("/v1/runs", async ({ request }) => {
     await delay(400);
@@ -546,6 +633,9 @@ export const handlers = [
       filtered = filtered.filter((r) => parseInt(r.run_id.slice(-2), 16) % 2 === 0);
     }
 
+    const sortParam = url.searchParams.get("sort");
+    if (sortParam === "tokens") filtered = [...filtered].sort((x, y) => y.tokens_in + y.tokens_out - (x.tokens_in + x.tokens_out));
+    if (sortParam === "cost") filtered = [...filtered].sort((x, y) => (y.cost_usd ?? -1) - (x.cost_usd ?? -1));
     const limit = Math.min(200, Math.max(1, limitParam ? parseInt(limitParam, 10) : 50));
     const offset = cursorParam ? parseInt(cursorParam, 10) : 0;
     const safeOffset = isNaN(offset) || offset < 0 ? 0 : offset;
@@ -1135,7 +1225,7 @@ export const handlers = [
       repeated_start_preview: showText && ["task_version", "template"].includes(groupBy) ? g.repeated_start_preview : null,
     }));
     const end = new Date();
-    const notes: Record<string, string> = { task_version: "Grouped by AI task and the prompt version your code tagged.", task: "Grouped by AI task, all prompt versions together.", agent: "Grouped by the agent name your code sent. Calls with no agent name are grouped together.", prompt_version: "Grouped by the prompt version your code tagged, across all tasks.", template: "Grouped by the agent, the AI task and the prompt version your code sent. Only those labels are used: prompt text is never read to decide a group, and no fingerprint of it is stored. Calls with no version are grouped by agent and task only (an estimated grouping)." };
+    const notes: Record<string, string> = { task_version: "Grouped by AI task and the prompt version your code tagged.", task: "Grouped by AI task, all prompt versions together.", agent: "Grouped by the agent name your code sent. Calls with no agent name are grouped together.", prompt_version: "Grouped by the prompt version your code tagged, across all tasks.", template: "Grouped by the agent, the AI task and the prompt version your code sent. Calls are grouped by where they came from and a scrambled fingerprint of your fixed instruction text. Your end users’ text is never used. Calls with no version are grouped by agent and task only (an estimated grouping)." };
     return HttpResponse.json({
       days, total_tokens: total, groups: rich, period_start: new Date(end.getTime() - days * 86_400_000).toISOString(), period_end: end.toISOString(),
       timezone: "UTC", total_calls: all.reduce((sum, g) => sum + g.calls, 0), group_by: groupBy, grouping_note: notes[groupBy] ?? notes.task_version,
@@ -1611,6 +1701,8 @@ export const handlers = [
 
   // POST /v1/jobs/:job/retest
   http.post("/v1/jobs/:job/retest/preview", async ({ request, params }) => {
+    const gated = notOnPlanReply(request, "retest");
+    if (gated) return gated;
     const body = (await request.json()) as { candidate_model: string; budget_usd: number; sample_size?: number };
     const planned = body.sample_size ?? 40;
     return HttpResponse.json({
@@ -1631,6 +1723,8 @@ export const handlers = [
     });
   }),
   http.post("/v1/jobs/:job/retest", async ({ request, params }) => {
+    const gated = notOnPlanReply(request, "retest");
+    if (gated) return gated;
     await delay(350);
     if (!isAuthorized(request)) {
       return HttpResponse.json({ detail: "Invalid API key" }, { status: 401 });
@@ -1841,8 +1935,31 @@ export const handlers = [
     { user_id: "u-me", email: "demo@example.com", name: "Demo", role: "owner", joined_at: "2026-11-01T00:00:00Z" },
     { user_id: "u-bo", email: "bo@example.com", name: "Bo", role: "member", joined_at: "2026-11-02T00:00:00Z" },
   ])),
+  // Teams (company admin portal). Totals only: no text, no one person. Hand-written, to match the server by hand until the contract is regenerated.
+  http.get("/v1/organisations/:org/teams/usage", () => HttpResponse.json({
+    min_group: 5, weeks: 4, cost_basis: "list price",
+    teams: [{ team_id: "t-eng", name: "Engineering", plan_name: "Team plan", members_band: "5+", shown: true, requests: 1840, tokens: 5200000, cost_usd: 61.4,
+      session: { share_used: 0.64, state: "AT_RISK" }, week: { share_used: 0.92, state: "AT_RISK", hours_to_reset: 40 },
+      weekly_trend: [{ week_start: "2026-10-26", share_used: 0.93 }, { week_start: "2026-11-02", share_used: 0.9 }, { week_start: "2026-11-09", share_used: 0.95 }, { week_start: "2026-11-16", share_used: 0.92 }] }],
+    hidden: [{ team_id: "t-des", name: "Design", plan_name: "Starter", reason: "fewer than 5 contributing members, totals hidden" }],
+  })),
+  http.get("/v1/organisations/:org/teams/:team/sizing", ({ params }) => HttpResponse.json(params.team === "t-eng"
+    ? { team: { team_id: "t-eng", name: "Engineering", plan_name: "Team plan" }, verdict: "upsize", weeks_over_80: 4, weeks_observed: 4, avg_share: 0.925, label: "Suggestion, not a measurement", withheld: null,
+        sentence: "Engineering used 92% of its weekly limit in 4 of the last 4 weeks: consider a bigger plan. This is a suggestion from your own totals. Check the provider's current plans and prices." }
+    : { team: { team_id: "t-des", name: "Design", plan_name: "Starter" }, verdict: "unknown", weeks_over_80: 0, weeks_observed: 0, avg_share: null, label: "Suggestion, not a measurement",
+        withheld: "fewer than 5 contributing members, totals hidden", sentence: "Design: fewer than 5 contributing members, totals hidden. No advice is given for it." })),
+  http.get("/v1/organisations/:org/teams", () => HttpResponse.json([
+    { team_id: "t-eng", name: "Engineering", plan_name: "Team plan", member_count: 6, session: null, week: { measure: "PERCENT", size: null, percent: 80, resets_at: "2026-11-27T00:00:00Z" } },
+    { team_id: "t-des", name: "Design", plan_name: "Starter", member_count: 2, session: null, week: null },
+  ])),
+  http.post("/v1/organisations/:org/teams", async ({ request }) => HttpResponse.json({ team_id: "t-new", name: ((await request.json()) as { name: string }).name, plan_name: null, member_count: 0, session: null, week: null }, { status: 201 })),
+  http.put("/v1/organisations/:org/teams/:team/limits", () => HttpResponse.json({ team_id: "t-eng", name: "Engineering", plan_name: "Team plan", member_count: 6, session: null, week: null })),
+  http.put("/v1/organisations/:org/members/:user/team", () => HttpResponse.json({ user_id: "u-bo", team_id: "t-eng" })),
+  http.post("/v1/organisations/:org/members/:user/departure", async ({ request }) => HttpResponse.json({ space: ((await request.json()) as { space: string }).space, new_keys: [{ project_id: "demo", name: "Demo", key: "mcm_demo_new_key" }] })),
+  http.get("/v1/organisations/:org/me/team", () => HttpResponse.json({ team_id: "t-eng", team_name: "Engineering", share_usage: false, projects: [{ project_id: "mine", name: "My experiments", counted: false }] })),
+  http.put("/v1/organisations/:org/me/projects/:project/team-count", () => HttpResponse.json({ team_id: "t-eng", team_name: "Engineering", share_usage: true, projects: [{ project_id: "mine", name: "My experiments", counted: true }] })),
   http.get("/v1/organisations/:org/notice", () => HttpResponse.json({
-    version: "company-notice-1", min_group_size: 5, acknowledged: false, acknowledged_at: null, required_for_access: false,
+    version: "company-notice-3", min_group_size: 5, acknowledged: false, acknowledged_at: null, required_for_access: false,
     status_counts: { acknowledged: 1, members: 2 },
     sections: [
       { heading: "What the account records", body: ["For each AI call your company's apps send: the time, the model name, token counts and a list-price cost.", "Prompt and answer text are stored only if the app sends them, for each project's retention period (default 90 days)."] },
@@ -1850,27 +1967,27 @@ export const handlers = [
       { heading: "Your acknowledgment", body: ["If you acknowledge this notice we record which version you were shown and when. It is not your consent."] },
     ],
   })),
-  http.get("/v1/organisations/:org/me", () => HttpResponse.json({ role: "owner", job_role: null, job_roles: { engineering: "Engineering", product: "Product", finance: "Finance" }, notice_version: "company-notice-1", notice_acknowledged: false })),
+  http.get("*/v1/organisations/:org/me", () => HttpResponse.json({ role: "owner", job_role: null, job_roles: { engineering: "Engineering", product: "Product", data_science: "Data science", operations: "Operations", support: "Support", finance: "Finance", legal: "Legal", other: "Other" }, notice_version: "company-notice-2", notice_acknowledged: false })),
   http.get("/v1/organisations/:org/rollups", () => HttpResponse.json({ min_group_size: 5, members: 2, shown: false, groups: [], not_shown: 2, reason: "A breakdown appears once the company has at least 5 members, so that no one can be picked out. 5 is our own design choice, not a standard.", usage_by_role: null, usage_by_role_note: "Usage or cost by role is not available. It would need each AI call attributed to a person, which this product does not collect." })),
   http.get("/v1/insights/export.csv", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days") ?? "30";
     const body = "day,ai_task,model,runs,passed,failed,unchecked_runs,unpriced_runs,spend_usd,tokens_in,tokens_out,cache_read_tokens,cache_write_tokens,currency,cost_basis,pay_mode,period_start,period_end,filter_ai_task,filter_model\r\n";
-    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="model-cost-memory-production-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
+    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="tokenheron-production-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
   }),
   // The cost-by-feature file and the planner file: only the column names in the sample (no calls recorded here)
   http.get("/v1/insights/features/export.csv", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days") ?? "30";
     const body = "feature,label_kind,runs,passed,failed,unchecked_runs,excluded_runs,tokens,no_usage_runs,spend_usd,unpriced_runs,share_of_spend,cost_per_correct_answer_usd,currency,cost_basis,label_note,period_start,period_end\r\n";
-    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="model-cost-memory-production-cost-by-feature-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
+    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="tokenheron-production-cost-by-feature-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
   }),
   http.get("/v1/insights/planner/export.csv", ({ request }) => {
     const job = new URL(request.url).searchParams.get("job") ?? "task";
     const body = "ai_task,model,provider,tasks_per_period,period,attempts,estimate_usd,low_usd,high_usd,per_task_usd,result,calls_observed,calls_used,calls_left_out,mean_call_usd,price_versions_used,retry_rate,input_size_change_pct,output_size_change_pct,far_out_calls_left_out,history_start,history_end,currency,estimate_basis,assumptions_source\r\n";
-    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="model-cost-memory-production-planner-${job}.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
+    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="tokenheron-production-planner-${job}.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
   }),
   http.get("/v1/organisations/:org/overview/export.csv", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days") ?? "30";
-    return new HttpResponse("section,name\r\n", { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="model-cost-memory-company-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
+    return new HttpResponse("section,name\r\n", { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="tokenheron-company-last-${days}-days.csv"`, "x-export-rows": "0", "x-export-neutralized": "0" } });
   }),
   // GET /v1/insights/features: cost by the customer's own feature labels (sample)
   http.get("/v1/insights/features", ({ request }) => {
@@ -1884,6 +2001,84 @@ export const handlers = [
       ],
       total_runs: 150, labelled_runs: 120, labelled_share: 0.8, truncated: false,
       notes: ["Labels come from your own app. They are not verified identities and not invoice-grade chargeback records: anyone with a project key can send any label."],
+    });
+  }),
+  // GET /v1/jobs/{job}/health: warning signs, never a verdict (sample: a few)
+  // TODO: replace with generated types once the contract is regenerated
+  http.get("/v1/jobs/:job/health", ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? 30);
+    return HttpResponse.json({ days, calls: 150, flagged: 6, by_flag: { TOOL_FAILED: 4, REFUSED: 2 }, api_errors_without_run: 0, label: "Health signal, not a correctness check" });
+  }),
+  // GET /v1/insights/latency: time to answer per task and per model (sample)
+  http.get("/v1/insights/latency", ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? 30);
+    return HttpResponse.json({
+      days,
+      by_task: [
+        { name: "contract-summary", calls: 624, avg_ms: 4200, p95_ms: 9100 },
+        { name: "invoice-extract", calls: 3327, avg_ms: 1450, p95_ms: 3300 },
+      ],
+      by_model: [
+        { name: "acme-large", calls: 3951, avg_ms: 2210, p95_ms: 7400 },
+        { name: "acme-mini", calls: 1200, avg_ms: 640, p95_ms: 1500 },
+      ],
+    });
+  }),
+  // DELETE /v1/projects/{id}/jobs/{name}: delete one AI task and its calls (sample: the task leaves the list; its calls stay in the sample data)
+  http.delete("/v1/projects/:id/jobs/:name", ({ params }) => {
+    const i = jobs.findIndex((j) => j.name === String(params.name));
+    if (i >= 0) jobs.splice(i, 1);
+    return HttpResponse.json({ calls_deleted: 0, groups_released: 0 });
+  }),
+  // GET /v1/limits/fit: is the plan the right size (sample: barely used)
+  http.get("/v1/limits/fit", () => HttpResponse.json([{
+    limit_id: "00000000-0000-0000-0000-000000000001", name: "Weekly", state: "UNDER_USED", average_share: 0.27, peak_share: 0.38,
+    message: "In the last 4 periods you used at most 38% of Weekly (about 27% on average). A smaller plan might be enough. An estimate from your recorded use and the percentage you entered. Use we cannot see, such as the chat websites, is not counted, and we cannot see another plan's own limits: check them before you change.",
+    windows: [0, 1, 2, 3].map((i) => ({ start: new Date(Date.now() - (4 - i) * 7 * 864e5).toISOString(), end: new Date(Date.now() - (3 - i) * 7 * 864e5).toISOString(), share_used: [0.2, 0.38, 0.25, 0.25][i] })),
+  }])),
+  // GET /v1/organisations/{id}/savings: where the company could save (sample)
+  http.get("/v1/organisations/:id/savings", ({ params }) => HttpResponse.json({
+    org_id: String(params.id), projects_checked: 2, tasks_checked: 6, total_monthly_saving_usd: 187.4,
+    items: [
+      { project_id: "support-assistant", project_name: "Support assistant", task: "answer-tickets", current_model: "claude-opus-demo", recommended_model: "claude-sonnet-demo", monthly_saving_usd: 142.1, calls_per_month: 2800 },
+      { project_id: "product-helper", project_name: "Product helper", task: "write-specs", current_model: "gpt-large-demo", recommended_model: "gpt-mini-demo", monthly_saving_usd: 45.3, calls_per_month: 900 },
+    ],
+    note: "Each line is an AI task where its own checked answers say a cheaper model passes. The amounts are estimates at list prices if the last 30 days repeat, not money saved. Only projects you may open are counted. No prompt or answer text is used.",
+  })),
+  // Asking for Pro (sample): the person asks, pays the service owner outside the app, and the owner switches the project.
+  http.get("/v1/projects/:id/plan-request", ({ params }) =>
+    HttpResponse.json({ status: proRequests.has(String(params.id)) ? "pending" : "none", requested_at: proRequests.get(String(params.id)) ?? null, instructions: "Pay by UPI to the address we sent you, then reply to that email. (Sample text.)" })),
+  http.post("/v1/projects/:id/plan-request", ({ params }) => {
+    const id = String(params.id);
+    if (!proRequests.has(id)) proRequests.set(id, new Date().toISOString());
+    return HttpResponse.json({ status: "pending", requested_at: proRequests.get(id), instructions: "Pay by UPI to the address we sent you, then reply to that email. (Sample text.)" });
+  }),
+  http.delete("/v1/projects/:id/plan-request", ({ params }) => { proRequests.delete(String(params.id)); return new HttpResponse(null, { status: 204 }); }),
+  http.delete("/v1/projects/:id/plan-notice", () => new HttpResponse(null, { status: 204 })),
+  http.get("/v1/admin/plan-requests", () => HttpResponse.json([...proRequests.entries()].map(([id, at]) => ({ project_id: id, project_name: id, requester_email: "demo@example.com", requested_at: at })))),
+  // GET /v1/otlp/status: has a flat-plan tool (Claude Code) sent anything yet? (sample: not yet)
+  http.get("/v1/otlp/status", () => HttpResponse.json({ first_event_at: null, last_event_at: null })),
+  // GET /v1/insights/plan-fee: the monthly plan fee shared across AI tasks by usage (sample)
+  http.get("/v1/insights/plan-fee", ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? "30");
+    const project = projects.find((p) => p.project_id === request.headers.get("x-project-id")) ?? projects[0];
+    const pay_mode = (project.billing_mode ?? "per_use") as "per_use" | "subscription" | "both";
+    const fee = mockPlanFees[project.project_id] ?? null;
+    if (planOf(project.project_id) === "free") {
+      return HttpResponse.json({ plan_fee_usd_month: fee, pay_mode, period_days: days, fee_for_period_usd: null, basis: "api_equivalent_share", total_api_equivalent_usd: 0, unpriced_runs: 0, available: false, items: [], note: "", reason: PLAN_MISSING.plan_fee });
+    }
+    const base = { plan_fee_usd_month: fee, pay_mode, period_days: days, fee_for_period_usd: null as number | null, basis: "api_equivalent_share", total_api_equivalent_usd: 0, unpriced_runs: 0, available: false, items: [] as unknown[], note: "" };
+    if (pay_mode === "per_use") return HttpResponse.json({ ...base, reason: "This view is for subscription plans." });
+    if (fee === null) return HttpResponse.json({ ...base, reason: "Enter what you pay for your plan each month to see what each AI task cost you." });
+    const forPeriod = Math.round(((fee * days) / 30) * 100) / 100;
+    const raw = [["invoice-extract", 420, 31.5], ["ticket-classify", 910, 18.9], ["receipt-scan", 260, 9.45], ["Unnamed calls", 60, 3.15]] as const;
+    const total = raw.reduce((a, r) => a + r[2], 0);
+    const cents = raw.map((r) => Math.floor((r[2] / total) * forPeriod * 100));
+    cents[0] += Math.round(forPeriod * 100) - cents.reduce((a, c) => a + c, 0); // the largest row takes the rounding, so rows add up to the total
+    return HttpResponse.json({
+      ...base, fee_for_period_usd: forPeriod, total_api_equivalent_usd: total, unpriced_runs: 7, available: true, reason: null,
+      items: raw.map((r, i) => ({ job: r[0], runs: r[1], api_equivalent_usd: r[2], share: r[2] / total, allocated_usd: cents[i] / 100 })),
+      note: "Your plan has no per-call price. This shares your monthly fee across your AI tasks in proportion to what each would have cost at pay-per-use list prices. It is a share, not a bill.",
     });
   }),
   // GET /v1/insights/planner: scenario costs for one task from its own recorded calls (sample)
@@ -1912,13 +2107,13 @@ export const handlers = [
     const share = (runs: number, of = 150) => ({ runs, share: of ? runs / of : null });
     return HttpResponse.json({
       period_start: new Date(Date.now() - days * 86_400_000).toISOString(), period_end: new Date().toISOString(), period_days: days, timezone: "UTC", filters: {},
-      scope: "Coverage of the records Model & Cost Memory received. It does not measure calls that never reached it.",
+      scope: "Coverage of the records TokenHeron received. It does not measure calls that never reached it.",
       logical_tasks: 140, attempts: 150, tasks_with_several_attempts: 8, extra_attempts: 10, excluded_attempts: 2, usage_reported: share(140), no_usage_block: share(10), usage_layout_unknown: share(0),
       model_known: share(150), model_unknown: share(0), priced: share(135), caller_cost: share(0), unpriced: share(15), checked: share(120, 148), unchecked: share(28, 148), passed: 100, failed: 20, flagged: share(3),
       duplicates_ignored: 4, duplicates_note: "Counted per project and day.", basis: [{ status: "PRICED", label: "Calculated from the usage the provider reported and a dated list price", runs: 135 }],
       causes: [{ code: "NO_USAGE_BLOCK", label: "The response carried no usage block, so its tokens and cost are unknown", runs: 10, examples: [{ run_id: "r-1", model: "gpt-5-mini", provider: "openai", created_at: new Date().toISOString() }] }],
       providers: [{ provider: "openai", usage_shape: "openai_chat", runs: 140, field_notes: { cached: "inside prompt_tokens" } }],
-      cannot_measure: ["Calls that never reached Model & Cost Memory."], notes: ["Days are counted in UTC."],
+      cannot_measure: ["Calls that never reached TokenHeron."], notes: ["Days are counted in UTC."],
     });
   }),
   http.get("/v1/insights/savings", () => HttpResponse.json({
@@ -1978,8 +2173,11 @@ export const handlers = [
     if (!isMockSignedIn(request)) {
       return HttpResponse.json({ detail: "Not signed in" }, { status: 401 });
     }
-    return HttpResponse.json(projects);
+    return HttpResponse.json(projects.map(withPlan));
   }),
+
+  // PATCH /v1/projects/:project_id/plan: only the server owner may; the mock account never is
+  http.patch("/v1/projects/:project_id/plan", () => HttpResponse.json({ detail: "Only the server owner can change a project's plan" }, { status: 403 })),
 
   // GET /v1/projects/:project_id
   http.get("/v1/projects/:project_id", async ({ request, params }) => {
@@ -1992,7 +2190,7 @@ export const handlers = [
     if (!project) {
       return HttpResponse.json({ detail: "Project not found" }, { status: 404 });
     }
-    return HttpResponse.json(project);
+    return HttpResponse.json({ ...withPlan(project), plan_fee_usd_month: mockPlanFees[id] ?? null });
   }),
 
   // POST /v1/projects
@@ -2014,7 +2212,7 @@ export const handlers = [
     }
     const apiKey = generateApiKey();
     const keyPrefix = apiKey.slice(0, 12);
-    const newProject: Project = {
+    const newProject: StoredProject = {
       project_id: crypto.randomUUID(),
       slug: uniqueMockSlug(name),
       name,
@@ -2036,7 +2234,8 @@ export const handlers = [
       created_at: new Date().toISOString(),
     };
     projects.push(newProject);
-    return HttpResponse.json({ project: newProject, api_key: apiKey }, { status: 201 });
+    mockPlans[newProject.project_id] = "free"; // a new project starts on Free
+    return HttpResponse.json({ project: withPlan(newProject), api_key: apiKey }, { status: 201 });
   }),
 
   // PATCH /v1/projects/:project_id
@@ -2065,7 +2264,15 @@ export const handlers = [
       notice_alert_webhook?: boolean | null;
       ai_summary_consent?: boolean | null;
       monthly_budget_usd?: number | null;
+      plan_fee_usd_month?: number | null;
     };
+    if (body.plan_fee_usd_month !== undefined) {
+      const fee = body.plan_fee_usd_month;
+      if (fee !== null && (typeof fee !== "number" || !(fee >= 0 && fee <= 100000))) {
+        return HttpResponse.json({ detail: "plan_fee_usd_month must be between 0 and 100000" }, { status: 422 });
+      }
+      mockPlanFees[id] = fee === null ? null : Math.round(fee * 100) / 100;
+    }
     if (body.monthly_budget_usd !== undefined) {
       (project as unknown as { monthly_budget_usd: number | null }).monthly_budget_usd = body.monthly_budget_usd;
     }
@@ -2154,7 +2361,7 @@ export const handlers = [
       }
       project.billing_mode = body.billing_mode as Project["billing_mode"];
     }
-    return HttpResponse.json(project);
+    return HttpResponse.json({ ...withPlan(project), plan_fee_usd_month: mockPlanFees[id] ?? null });
   }),
 
   // DELETE /v1/projects/:project_id/tool-inputs

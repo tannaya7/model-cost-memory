@@ -14,12 +14,13 @@ after a short retry and a warning is logged. The production call itself never go
 model can cost several times more on one provider than another. `provider_for(client.base_url)` names
 the common ones.
 
-Configuration comes from the environment: MCM_API_URL (default http://127.0.0.1:8000) and MCM_API_KEY.
+Configuration comes from the environment: TOKENHERON_API_URL (default http://127.0.0.1:8000) and TOKENHERON_API_KEY.
 """
 
 from __future__ import annotations
 
 import atexit
+import contextvars
 import json
 import logging
 import os
@@ -55,6 +56,9 @@ KNOWN_HOSTS = {
 }
 _STOP = object()
 
+# Set while a manual RunRecorder is open, so the zero-code auto-capture (autocapture.py) does not record the same call twice.
+MANUAL_RECORDER_ACTIVE: contextvars.ContextVar[int] = contextvars.ContextVar("mcm_manual_recorder_active", default=0)
+
 
 class Sender:
     """Posts runs to the API from one background thread. Bounded queue; drops instead of blocking.
@@ -77,8 +81,8 @@ class Sender:
         breaker_threshold: int = 5,
         breaker_cooldown: float = 30.0,
     ) -> None:
-        self.api_url = (api_url or os.environ.get("MCM_API_URL") or DEFAULT_API_URL).rstrip("/")
-        self.api_key = api_key or os.environ.get("MCM_API_KEY", "")
+        self.api_url = (api_url or os.environ.get("TOKENHERON_API_URL") or DEFAULT_API_URL).rstrip("/")
+        self.api_key = api_key or os.environ.get("TOKENHERON_API_KEY", "")
         self._client = httpx.Client(transport=transport, timeout=timeout)
         self._queue: queue.Queue[Any] = queue.Queue(maxsize=queue_size)
         self._retries = retries
@@ -91,7 +95,7 @@ class Sender:
         self._idle = threading.Condition()
         self.sent = 0
         self.dropped = 0
-        self._thread = threading.Thread(target=self._loop, name="mcm-recorder", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="tokenheron", daemon=True)
         self._thread.start()
 
     def submit(self, payload: dict[str, Any]) -> bool:
@@ -393,6 +397,7 @@ class RunRecorder:
     def __enter__(self) -> RunRecorder:
         self._started = time.perf_counter()
         self._payload = None
+        self._active_token = MANUAL_RECORDER_ACTIVE.set(MANUAL_RECORDER_ACTIVE.get() + 1)
         return self
 
     def capture(
@@ -464,6 +469,12 @@ class RunRecorder:
             self._payload = None
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> bool:
+        try:
+            token = getattr(self, "_active_token", None)
+            if token is not None:
+                MANUAL_RECORDER_ACTIVE.reset(token)
+        except Exception:  # a different context (e.g. exited in another task): the flag is only a courtesy
+            pass
         try:
             if self._payload is not None:
                 self._payload.setdefault("latency_ms", int((time.perf_counter() - self._started) * 1000))

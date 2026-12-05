@@ -143,7 +143,7 @@ async def _suggest(session: AsyncSession, limit: UsageLimit, now: datetime, sinc
                    settings: Settings) -> tuple[list[Suggestion], dict[str, float]]:
     """Suggestions for the jobs that use the limit most, and each job's use over the pace window."""
     by_job = (await session.execute(
-        select(Run.job_id, _amount(limit.measure)).where(*_in_scope(limit), Run.created_at > since,
+        select(Run.job_id, _amount(limit.measure)).where(*_in_scope(limit), Run.job_id.is_not(None), Run.created_at > since,
                                                           Run.created_at <= now)
         .group_by(Run.job_id).order_by(_amount(limit.measure).desc()).limit(SUGGEST_FOR_JOBS)
     )).all()
@@ -244,3 +244,80 @@ async def forecast(session: AsyncSession, limit: UsageLimit, *, now: datetime | 
         result.message += (". With the suggested changes it lasts until the reset" if result.lasts_after
                            else f". With the suggested changes it lasts {say_hours(result.hours_to_full_after)}")
     return result
+
+
+# ---------------------------------------------------------------- is the plan the right size?
+FIT_WINDOWS = 4      # the last four completed periods (four weeks for a weekly limit)
+FIT_MIN_WINDOWS = 2  # fewer periods with recorded use than this say nothing
+FIT_TIGHT = 0.95     # a period that reached this share counts as "used up"
+FIT_UNDER = 0.5      # a plan whose busiest period stayed under this share may be bigger than needed
+
+
+@dataclass
+class WindowUse:
+    start: datetime
+    end: datetime
+    share_used: float
+
+
+@dataclass
+class LimitFit:
+    limit: UsageLimit
+    state: str  # UNKNOWN, UNDER_USED, ABOUT_RIGHT, TIGHT
+    windows: list[WindowUse]
+    average_share: float | None
+    peak_share: float | None
+    message: str
+
+
+FIT_CAVEAT = (" An estimate from your recorded use and the percentage you entered. Use we cannot see, such as the chat websites, is not counted, "
+              "and we cannot see another plan's own limits: check them before you change.")
+
+
+async def fit(session: AsyncSession, limit: UsageLimit, *, now: datetime | None = None) -> LimitFit:
+    """From the last completed periods of one usage limit: did the person use most of the allowance, or only a small part? Only the person's
+    own recorded use and the allowance they entered. It never names another company's plan."""
+    now = now or datetime.now(UTC)
+    start, _ = current_window(limit, now)
+    size: float | None = None
+    if limit.measure == "PERCENT":
+        if limit.reported_used is not None and limit.reported_at is not None and float(limit.reported_used) > 0:
+            r_start, _r_end = current_window(limit, limit.reported_at)
+            before = await _use(session, limit, r_start, limit.reported_at)
+            size = before / float(limit.reported_used) if before > 0 else None
+    elif limit.size:
+        size = float(limit.size)
+    if not size:
+        return LimitFit(limit, "UNKNOWN", [], None, None,
+                        f"Enter how much of {limit.name} is used, as your plan shows it, so we can judge whether the plan is the right size.")
+    window = timedelta(hours=limit.window_hours)
+    windows: list[WindowUse] = []
+    for k in range(1, FIT_WINDOWS + 1):
+        end = start - (k - 1) * window
+        used = await _use(session, limit, end - window, end)
+        if used > 0:
+            windows.append(WindowUse(end - window, end, used / size))
+    windows.sort(key=lambda w: w.start)
+    if len(windows) < FIT_MIN_WINDOWS:
+        return LimitFit(limit, "UNKNOWN", windows, None, None,
+                        f"We need at least {FIT_MIN_WINDOWS} finished periods of {limit.name} with recorded use to judge this. So far there "
+                        f"{'is' if len(windows) == 1 else 'are'} {len(windows)}.")
+    shares = [w.share_used for w in windows]
+    avg, peak = sum(shares) / len(shares), max(shares)
+    n = len(windows)
+
+    def pct(x: float) -> str:
+        return f"{round(x * 100)}%"
+
+    tight = sum(1 for x in shares if x >= FIT_TIGHT)
+    if tight:
+        return LimitFit(limit, "TIGHT", windows, avg, peak,
+                        f"In {tight} of the last {n} periods you used up {limit.name} or came within 5% of it. Switching the heaviest tasks to a "
+                        f"lower model is the first thing to try; a bigger plan is the other." + FIT_CAVEAT)
+    if peak < FIT_UNDER:
+        return LimitFit(limit, "UNDER_USED", windows, avg, peak,
+                        f"In the last {n} periods you used at most {pct(peak)} of {limit.name} (about {pct(avg)} on average). A smaller plan "
+                        f"might be enough." + FIT_CAVEAT)
+    return LimitFit(limit, "ABOUT_RIGHT", windows, avg, peak,
+                    f"In the last {n} periods you used between {pct(min(shares))} and {pct(peak)} of {limit.name}. That looks like a fit for "
+                    f"your plan." + FIT_CAVEAT)

@@ -193,7 +193,7 @@ async def coverage(session: AsyncSession, project_id: str, *, days: int = 30, pr
     tasks = n_traces + n_untraced
     attempts_counted = n - n_excluded
     cannot = [
-        "Calls that never reached Model & Cost Memory. There is no independent count of your app's real calls, so they cannot be detected, and "
+        "Calls that never reached TokenHeron. There is no independent count of your app's real calls, so they cannot be detected, and "
         "no figure here claims your usage is complete.",
         "Provider-confirmed billed charges. Costs here are calculated from the usage a response reported and a dated list price; none is a settled charge.",
         "Late or out-of-order delivery. Your app's own clock is not recorded, so a call that arrived late looks the same as one that arrived on time.",
@@ -204,7 +204,7 @@ async def coverage(session: AsyncSession, project_id: str, *, days: int = 30, pr
     return CoverageOut(
         period_start=since, period_end=now, period_days=days, timezone="UTC",
         filters={"provider": provider, "model": model, "job": job},
-        scope="Coverage of the records Model & Cost Memory received. It does not measure calls that never reached it.",
+        scope="Coverage of the records TokenHeron received. It does not measure calls that never reached it.",
         logical_tasks=tasks, attempts=n, tasks_with_several_attempts=n_several, extra_attempts=n_extra, excluded_attempts=n_excluded,
         usage_reported=_share(n_reported, n), no_usage_block=_share(n_nousage, n), usage_layout_unknown=_share(n_nolayout, n),
         model_known=_share(n - n_unknown_model, n), model_unknown=_share(n_unknown_model, n),

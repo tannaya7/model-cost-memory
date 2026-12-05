@@ -37,7 +37,7 @@ async def test_a_signed_in_user_sees_only_their_own_projects(client, dev_login):
     created = (await client.post("/v1/projects", json={"name": "Ana's Invoices"})).json()
     project = created["project"]
     assert project["project_id"].startswith("ana-s-invoices-") and project["name"] == "Ana's Invoices"
-    assert created["api_key"].startswith("mcm_live_") and project["key_prefix"] == created["api_key"][:13]
+    assert created["api_key"].startswith("th_live_") and project["key_prefix"] == created["api_key"][:12]
     assert project["webhook_secret"].startswith("whsec_")
     assert [p["project_id"] for p in (await client.get("/v1/projects")).json()] == [project["project_id"]]
 
@@ -70,7 +70,7 @@ async def test_project_settings_and_key_rotation(client, dev_login):
         "webhook_url": "https://hooks.example/a", "retest_monthly_cap_usd": 25, "retest_allowed": False,
     })).json()
     assert (patched["webhook_url"], patched["retest_monthly_cap_usd"], patched["retest_allowed"]) == (
-        "https://hooks.example/a", 25.0, False)
+        "hooks.example/…le/a", 25.0, False)  # the saved address comes back masked
     assert (await client.patch(f"/v1/projects/{pid}", json={"webhook_url": "http://insecure"})).status_code == 422
     assert (await client.patch(f"/v1/projects/{pid}", json={"webhook_url": None})).json()["webhook_url"] is None
 

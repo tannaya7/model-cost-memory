@@ -123,3 +123,24 @@ async def test_company_routes_hide_a_company_from_outsiders(client, dev_login):
     for method, url in calls[1:3] + calls[4:]:
         r = await client.request(method, url, json={"role": "member", "email": "a@example.com"})
         assert r.status_code == 403, (method, url, r.status_code)
+
+
+async def test_team_routes_are_closed_to_outsiders_viewers_and_members(client, dev_login):
+    org, _ = await _setup(client, dev_login)
+    await dev_login(client, "owner@example.com")
+    team = (await client.post(f"/v1/organisations/{org}/teams", json={"name": "Eng"})).json()["team_id"]
+    uid = "00000000-0000-0000-0000-000000000001"
+    calls = [("POST", f"/v1/organisations/{org}/teams", {"name": "x"}), ("GET", f"/v1/organisations/{org}/teams", None),
+             ("PATCH", f"/v1/organisations/{org}/teams/{team}", {"name": "y"}), ("DELETE", f"/v1/organisations/{org}/teams/{team}", None),
+             ("PUT", f"/v1/organisations/{org}/teams/{team}/limits", {}), ("GET", f"/v1/organisations/{org}/teams/usage", None),
+             ("GET", f"/v1/organisations/{org}/teams/{team}/sizing", None),
+             ("PUT", f"/v1/organisations/{org}/members/{uid}/team", {"team_id": None}),
+             ("POST", f"/v1/organisations/{org}/members/{uid}/departure", {"space": "delete"}),
+             ("PUT", f"/v1/organisations/{org}/projects/x1/team", {"team_id": None})]
+    await dev_login(client, "stranger@example.com")
+    for method, url, body in calls:
+        assert (await client.request(method, url, json=body)).status_code == 404, (method, url)
+    for email in ("viewer@example.com", "member@example.com"):
+        await dev_login(client, email)
+        for method, url, body in calls:
+            assert (await client.request(method, url, json=body)).status_code == 403, (email, method, url)

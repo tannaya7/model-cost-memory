@@ -199,6 +199,9 @@ async def test_every_role_sees_the_aggregates_a_stranger_and_a_key_see_nothing(c
         await dev_login(client, f"{role}@example.com")
         await client.post("/v1/invites/accept", json={"token": token})
         got = await _get(client, org)
+        if role == "member":  # an employee sees only their own pages (decided 2026-12-04)
+            assert got.status_code == 403 and SECRET not in got.text, role
+            continue
         assert got.status_code == 200 and got.json()["your_role"] == role and got.json()["totals"]["calls"] == 6, role
         assert SECRET not in got.text and f"{role}@example.com" not in got.text
     await dev_login(client, "stranger@example.com")
@@ -281,3 +284,35 @@ async def test_a_model_with_exactly_the_minimum_calls_is_named(client, dev_login
     await _runs(session, pid, "big", 4, model="four-calls")
     names = [m["model"] for m in (await _get(client, org)).json()["models"]]
     assert names == ["five-calls", "Other small groups"]
+
+
+async def test_an_ordinary_company_with_unassigned_members_gets_plain_words_not_dashes(client, dev_login, session):
+    """A company with company projects and people not yet in groups: Home says why the figures are hidden (too few people), says groups are not
+    set up and what to do, and carries no date or figure it cannot back."""
+    await dev_login(client, "owner@example.com")
+    org = await _company(client, "Demo Co")
+    pid = await _project(client, session, org, "Metered")
+    await _runs(session, pid, "t", 6, cost=0.5)
+    await session.commit()
+    home = (await client.get(f"/v1/organisations/{org}/home")).json()
+    tiles = {t["key"]: t for t in home["tiles"]}
+    for k in ("spent", "calls"):
+        assert tiles[k]["value"] is None and "fewer than 5 people" in tiles[k]["text"], k  # the privacy rule holds, in words
+    assert tiles["save"]["text"] == "Not enough information yet"
+    assert "groups are not set up yet" in home["groups_note"].lower()
+    assert any("Put your people and projects into groups" in s for s in home["next_steps"])
+    assert home["by_group"] == []
+
+
+async def test_a_large_call_alert_quotes_its_own_figures(client, dev_login, session):
+    from agent_memory.models import Alert
+    await dev_login(client, "owner@example.com")
+    org = await _company(client, "Acme")
+    pid = await _project(client, session, org, "Metered")
+    await _runs(session, pid, "summarise", 1)
+    job = (await session.execute(Job.__table__.select().where(Job.project_id == pid))).first()
+    session.add(Alert(job_id=job.job_id, kind="CALL_OUTLIER", detail={"tokens": 90000, "usual_tokens": 3000, "times_usual": 30.0, "run_id": "x"}, dedupe_key="k"))
+    await session.commit()
+    rows = (await client.get(f"/v1/organisations/{org}/alerts")).json()["alerts"]
+    big = next(a for a in rows if a["kind"] == "call_outlier")
+    assert "90,000 tokens" in big["why"] and "30 times" in big["why"] and "summarise" in big["why"]

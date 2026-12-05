@@ -31,7 +31,10 @@ const full = {
 };
 
 function open(body: unknown) {
-  stubApi({ [`/v1/organisations/${ORG}/overview`]: body });
+  stubApi({
+    [`/v1/organisations/${ORG}/overview`]: body,
+    [`/v1/organisations/${ORG}/savings`]: { org_id: ORG, projects_checked: 2, tasks_checked: 1, total_monthly_saving_usd: 0, items: [], note: "n" },
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/company/${ORG}/overview`]}><Routes><Route path="/company/:orgId/overview" element={<CompanyOverview />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
@@ -99,7 +102,7 @@ describe("the company report file", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       calls.push(url);
-      return new Response("section\r\n", { status: 200, headers: { "content-disposition": 'attachment; filename="model-cost-memory-company-last-30-days.csv"', "x-export-rows": "7", "x-export-neutralized": "1" } });
+      return new Response("section\r\n", { status: 200, headers: { "content-disposition": 'attachment; filename="tokenheron-company-last-30-days.csv"', "x-export-rows": "7", "x-export-neutralized": "1" } });
     }));
     vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: () => {} });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});

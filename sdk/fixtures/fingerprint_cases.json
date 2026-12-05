@@ -1,0 +1,224 @@
+{
+ "same_key": [
+  [
+   "CRLF line endings equal LF",
+   "LF line endings"
+  ],
+  [
+   "extra spaces and tabs collapse",
+   "plain text"
+  ],
+  [
+   "plain text",
+   "same text with leading and trailing blank lines"
+  ],
+  [
+   "ISO date is replaced",
+   "a different ISO date gives the same key"
+  ],
+  [
+   "UUID is replaced",
+   "another UUID gives the same key"
+  ],
+  [
+   "Unicode NFC: decomposed",
+   "Unicode NFC: composed"
+  ]
+ ],
+ "different_key": [
+  [
+   "case is kept: upper",
+   "case is kept: lower"
+  ],
+  [
+   "plain text",
+   "changed word"
+  ],
+  [
+   "changed number: 3",
+   "changed number: 5"
+  ],
+  [
+   "order change: A then B",
+   "order change: B then A"
+  ]
+ ],
+ "cases": [
+  {
+   "name": "plain text",
+   "input": "You are a helpful invoice reader.",
+   "normalised": "You are a helpful invoice reader.",
+   "sha256": "c8d0324b1d74d35b15ffbec66fec7f082223bf2f703bf6f63562282358850b99"
+  },
+  {
+   "name": "extra spaces and tabs collapse",
+   "input": "You   are a\thelpful   invoice reader.",
+   "normalised": "You are a helpful invoice reader.",
+   "sha256": "c8d0324b1d74d35b15ffbec66fec7f082223bf2f703bf6f63562282358850b99"
+  },
+  {
+   "name": "same text with leading and trailing blank lines",
+   "input": "\n\n  You are a helpful invoice reader.  \n",
+   "normalised": "You are a helpful invoice reader.",
+   "sha256": "c8d0324b1d74d35b15ffbec66fec7f082223bf2f703bf6f63562282358850b99"
+  },
+  {
+   "name": "CRLF line endings equal LF",
+   "input": "Line one.\r\nLine two.\r\n",
+   "normalised": "Line one. Line two.",
+   "sha256": "4c9b66a721938668ab3583f94144d61a61b58ee1293399c105b61213dec3fb96"
+  },
+  {
+   "name": "LF line endings",
+   "input": "Line one.\nLine two.\n",
+   "normalised": "Line one. Line two.",
+   "sha256": "4c9b66a721938668ab3583f94144d61a61b58ee1293399c105b61213dec3fb96"
+  },
+  {
+   "name": "case is kept: upper",
+   "input": "Answer in JSON.",
+   "normalised": "Answer in JSON.",
+   "sha256": "e94d1ff9ae54e1705761d310c815fa70209928c83b2441a11c57b3c308b97ca7"
+  },
+  {
+   "name": "case is kept: lower",
+   "input": "answer in json.",
+   "normalised": "answer in json.",
+   "sha256": "8d4157723c9aa15f32b5659f5b3f9affeb4e47888896ac47600703db0fb2f314"
+  },
+  {
+   "name": "ISO date is replaced",
+   "input": "Today is 2026-11-22. Be concise.",
+   "normalised": "Today is <date>. Be concise.",
+   "sha256": "b90304513fd0a1922b60797921b8546818ecf020d0986ffaf3838ce5f7878d28"
+  },
+  {
+   "name": "a different ISO date gives the same key",
+   "input": "Today is 2027-01-05. Be concise.",
+   "normalised": "Today is <date>. Be concise.",
+   "sha256": "b90304513fd0a1922b60797921b8546818ecf020d0986ffaf3838ce5f7878d28"
+  },
+  {
+   "name": "ISO date-time with fraction and Z",
+   "input": "Now: 2026-11-22T10:15:30.123Z. Be concise.",
+   "normalised": "Now: <date>. Be concise.",
+   "sha256": "93554c3b6764caeac416b8d180ffdd2bc8bc2e90abbd0a9cafe4930982a678e6"
+  },
+  {
+   "name": "ISO date-time with offset",
+   "input": "Now: 2026-11-22 10:15:30+05:30. Be concise.",
+   "normalised": "Now: <date>. Be concise.",
+   "sha256": "93554c3b6764caeac416b8d180ffdd2bc8bc2e90abbd0a9cafe4930982a678e6"
+  },
+  {
+   "name": "UUID is replaced",
+   "input": "Session 123e4567-e89b-12d3-a456-426614174000 started.",
+   "normalised": "Session <uuid> started.",
+   "sha256": "be80e68e8b4295f32280c6594a2b500bf0c6b52e206a59cc4ff50191904dedb9"
+  },
+  {
+   "name": "another UUID gives the same key",
+   "input": "Session 9b2f7c1e-0a4d-4f3b-8c6e-1d2a3b4c5d6e started.",
+   "normalised": "Session <uuid> started.",
+   "sha256": "be80e68e8b4295f32280c6594a2b500bf0c6b52e206a59cc4ff50191904dedb9"
+  },
+  {
+   "name": "long hex id is replaced",
+   "input": "Request id a1b2c3d4e5f60718 received.",
+   "normalised": "Request id <hex> received.",
+   "sha256": "aa1437f653f472450053d485eba22414f8af06b51f7ecddc7d7c21c215775965"
+  },
+  {
+   "name": "short hex word is kept",
+   "input": "Use colour dead and beef.",
+   "normalised": "Use colour dead and beef.",
+   "sha256": "2024deed0d467c3e2a6d42981c8f36645e4b07fc5be7aad23fa73b162c805342"
+  },
+  {
+   "name": "Unicode NFC: decomposed",
+   "input": "Café menu helper",
+   "normalised": "Café menu helper",
+   "sha256": "330deeffd8b5a9979f542a13f14bb85971d5d03db1a31965400d96b0e2ae58f2"
+  },
+  {
+   "name": "Unicode NFC: composed",
+   "input": "Café menu helper",
+   "normalised": "Café menu helper",
+   "sha256": "330deeffd8b5a9979f542a13f14bb85971d5d03db1a31965400d96b0e2ae58f2"
+  },
+  {
+   "name": "changed word",
+   "input": "You are a helpful invoice writer.",
+   "normalised": "You are a helpful invoice writer.",
+   "sha256": "669eff38a1e00fdfdadf09a93a2e127d5d0a6feefcb87ef436d870e0174c3a69"
+  },
+  {
+   "name": "changed number: 3",
+   "input": "Return 3 items.",
+   "normalised": "Return 3 items.",
+   "sha256": "270141ba06f62c07f92a257897563fcffdc7bc5f64b9b6d4e86e09ee01349dd2"
+  },
+  {
+   "name": "changed number: 5",
+   "input": "Return 5 items.",
+   "normalised": "Return 5 items.",
+   "sha256": "1ced859b493db7cf78ca2106dfbc4151ae67688404660dfdc88ecf019fdaee14"
+  },
+  {
+   "name": "order change: A then B",
+   "input": "Rule A.\nRule B.",
+   "normalised": "Rule A. Rule B.",
+   "sha256": "d7e84872591df78f590d3ab205241122b02ce72b23a2e29256177469b6994636"
+  },
+  {
+   "name": "order change: B then A",
+   "input": "Rule B.\nRule A.",
+   "normalised": "Rule B. Rule A.",
+   "sha256": "4a2951a45f87e4957cd65d2193487dae5ef43a6d6256611f8c25b9a1a66512a5"
+  },
+  {
+   "name": "missing system text: null",
+   "input": null,
+   "normalised": null,
+   "sha256": null
+  },
+  {
+   "name": "missing system text: empty string",
+   "input": "",
+   "normalised": null,
+   "sha256": null
+  },
+  {
+   "name": "missing system text: only whitespace",
+   "input": " \r\n\t ",
+   "normalised": null,
+   "sha256": null
+  },
+  {
+   "name": "whitespace mode keeps the date",
+   "input": "Today is 2026-11-22.  Be concise.",
+   "mode": "whitespace",
+   "normalised": "Today is 2026-11-22. Be concise.",
+   "sha256": "c1bc3ddee917c5d642cd7ca65b67f74e89dd90821d61883c795f0ed97b8a489f"
+  },
+  {
+   "name": "whitespace mode keeps the uuid",
+   "input": "Session 123e4567-e89b-12d3-a456-426614174000",
+   "mode": "whitespace",
+   "normalised": "Session 123e4567-e89b-12d3-a456-426614174000",
+   "sha256": "ab78ca58d5a4665bff1c4bb898cd3c250bb0647cca10bc958f6bce3ec56afedd"
+  },
+  {
+   "name": "emoji and non-Latin text",
+   "input": "Respond in 日本語 😀 only.",
+   "normalised": "Respond in 日本語 😀 only.",
+   "sha256": "1524695cf6de6b636702605a13d1e3973739696983a1fa227ca202f8177ec932"
+  },
+  {
+   "name": "non-breaking space is whitespace",
+   "input": "a b",
+   "normalised": "a b",
+   "sha256": "c8687a08aa5d6ed2044328fa6a697ab8e96dc34291e8c2034ae8c38e6fcc6d65"
+  }
+ ]
+}

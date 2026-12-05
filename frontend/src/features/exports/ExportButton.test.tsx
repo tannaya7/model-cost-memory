@@ -7,7 +7,7 @@ import { ExportButton, exportNote } from "./ExportButton";
 afterEach(() => vi.unstubAllGlobals());
 
 function csv(rows: number, neutralized: number, status = 200) {
-  const headers = { "content-type": "text/csv", "content-disposition": 'attachment; filename="model-cost-memory-acme-last-30-days.csv"', "x-export-rows": String(rows), "x-export-neutralized": String(neutralized) };
+  const headers = { "content-type": "text/csv", "content-disposition": 'attachment; filename="tokenheron-acme-last-30-days.csv"', "x-export-rows": String(rows), "x-export-neutralized": String(neutralized) };
   return status === 200 ? new Response("day,ai_task\r\n", { status, headers }) : new Response(JSON.stringify({ detail: "Only an admin or owner can export data" }), { status, headers: { "content-type": "application/json" } });
 }
 
@@ -54,7 +54,7 @@ describe("the export button", () => {
     await userEvent.click(screen.getByRole("button", { name: /Export/ }));
     const status = await screen.findByText(/Saved 42 rows for the last 30 days/);
     expect(calls[0].url).toBe("/v1/insights/export.csv?days=30");
-    expect(saved).toEqual(["model-cost-memory-acme-last-30-days.csv"]);
+    expect(saved).toEqual(["tokenheron-acme-last-30-days.csv"]);
     expect(status).toHaveTextContent("2 text values began with = + - or @");
     expect(status.closest('[role="status"]')).toBeInTheDocument(); // read out by a screen reader
   });

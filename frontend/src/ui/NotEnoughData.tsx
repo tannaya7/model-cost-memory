@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { MissingData } from "./MissingData";
 
 /** The "nothing to show yet" situations, in plain words. Never a blank box. */
 
@@ -15,11 +16,9 @@ export function NoCallsYet({ to }: { to?: string }) {
 
 export function NoneChecked({ to }: { to?: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-[12px] border border-rule bg-surface-2/50 p-4 text-sm text-dim">
-      <p className="font-semibold text-ink">Not checked yet</p>
-      <p>Your calls are arriving, but none are checked yet, so we cannot say how many answers are correct. Choose how answers are checked on the task page.</p>
+    <MissingData what="No answer key" why="No answer key, so we cannot say if answers are correct." how="Add a check on the task page: a rule, a labelled sample, or a judge model." testId="none-checked">
       {to && <Link to={to} className="font-semibold text-accent-ink hover:underline">Choose how answers are checked</Link>}
-    </div>
+    </MissingData>
   );
 }
 

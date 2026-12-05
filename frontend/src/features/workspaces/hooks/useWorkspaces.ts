@@ -9,7 +9,7 @@ const invitesKey = (id: string) => ["workspaces", id, "invites"] as const;
 export function useWorkspaces(enabled = true) {
   return useQuery({ queryKey: workspacesKey, queryFn: api.fetchWorkspaces, enabled, retry: false });
 }
-export const useMembers = (id: string) => useQuery({ queryKey: membersKey(id), queryFn: () => api.fetchMembers(id), retry: false });
+export const useMembers = (id: string, enabled = true) => useQuery({ queryKey: membersKey(id), queryFn: () => api.fetchMembers(id), enabled, retry: false });
 export const useInvites = (id: string, enabled: boolean) =>
   useQuery({ queryKey: invitesKey(id), queryFn: () => api.fetchInvites(id), enabled, retry: false });
 
@@ -26,7 +26,7 @@ export function useCompanyActions(id: string) {
     leave: useMutation({ mutationFn: () => api.leaveCompany(id), onSuccess: refresh }),
     destroy: useMutation({ mutationFn: (name: string) => api.deleteCompany(id, name), onSuccess: refresh }),
     invite: useMutation({
-      mutationFn: (v: { email: string; role: "admin" | "member" | "viewer" }) => api.createInvite(id, v.email, v.role),
+      mutationFn: (v: { email: string; role: "admin" | "member" | "viewer"; team_id?: string | null }) => api.createInvite(id, v.email, v.role, v.team_id ?? null),
       onSuccess: () => void qc.invalidateQueries({ queryKey: invitesKey(id) }),
     }),
     withdraw: useMutation({ mutationFn: (inviteId: string) => api.withdrawInvite(id, inviteId), onSuccess: () => void qc.invalidateQueries({ queryKey: invitesKey(id) }) }),

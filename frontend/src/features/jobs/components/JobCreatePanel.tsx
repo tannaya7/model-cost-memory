@@ -20,7 +20,8 @@ const jobFormSchema = z
       .refine((v) => codeName(v).length > 0, "Use at least one letter or number."),
     description: z.string().max(500, "Keep the description under 500 characters").optional(),
     // TEST_COMMAND needs a code sandbox, which v1 does not have; the backend rejects it.
-    check_kind: z.enum(["ANSWER_KEY", "SCHEMA", "LATE_LABEL"]),
+    // "BASIC" is the default: it is saved as a RULES task with the one rule "the answer is not empty" (no setup).
+    check_kind: z.enum(["BASIC", "ANSWER_KEY", "SCHEMA", "LATE_LABEL"]),
     fields: z.array(z.object({ name: z.string() })).optional(),
     schemaJson: z.string().optional(),
     retest_consent: z.boolean(),
@@ -69,6 +70,7 @@ type JobFormValues = z.infer<typeof jobFormSchema>;
 
 /** Which check fits which situation, in plain words. */
 const KIND_HELP = {
+  BASIC: "Recommended. Every answer is checked automatically that it is not empty. Nothing to set up; you can add stricter rules later.",
   ANSWER_KEY: "Best when each question has one right answer you know, like the total on an invoice.",
   SCHEMA: "Best when you only need the answer in the right shape, like a JSON with a category field.",
   LATE_LABEL: "Best when only a person can judge, like sorting a support ticket. You mark answers later.",
@@ -101,7 +103,7 @@ export function JobCreatePanel({
     defaultValues: {
       name: "",
       description: "",
-      check_kind: "ANSWER_KEY",
+      check_kind: "BASIC",
       fields: [{ name: "vendor" }, { name: "invoice_number" }],
       schemaJson: JSON.stringify(
         {
@@ -162,11 +164,13 @@ export function JobCreatePanel({
       checkConfig = { schema: JSON.parse(values.schemaJson!) };
     }
 
+    // "BASIC" exists only in this form: it is sent as a RULES task with the single rule "the answer is not empty".
+    const kind = values.check_kind === "BASIC" ? "RULES" : values.check_kind;
     mutation.mutate({
       name: codeName(values.name),
       description: values.description?.trim() || null,
-      check_kind: values.check_kind,
-      check_config: checkConfig,
+      check_kind: kind,
+      check_config: values.check_kind === "BASIC" ? { rules: [{ type: "non_empty" }] } : checkConfig,
       retest_consent: values.retest_consent,
     });
   }
@@ -279,7 +283,7 @@ export function JobCreatePanel({
               How should we check answers? <span className="text-bad">*</span>
             </label>
             <div className="flex flex-col gap-2.5">
-              {(["ANSWER_KEY", "SCHEMA", "LATE_LABEL"] as const).map((kind) => (
+              {(["BASIC", "ANSWER_KEY", "SCHEMA", "LATE_LABEL"] as const).map((kind) => (
                 <label key={kind} className="flex items-start gap-2 text-sm cursor-pointer">
                   <input
                     type="radio"
@@ -287,7 +291,7 @@ export function JobCreatePanel({
                     {...register("check_kind")}
                     className="text-accent focus:ring-accent"
                   />
-                  <span><span className="font-medium">{CHECK_KIND_LABELS[kind]}</span><span className="block text-xs text-dim">{KIND_HELP[kind]}</span></span>
+                  <span><span className="font-medium">{kind === "BASIC" ? "Basic check (recommended)" : CHECK_KIND_LABELS[kind]}</span><span className="block text-xs text-dim">{KIND_HELP[kind]}</span></span>
                 </label>
               ))}
             </div>
@@ -340,6 +344,13 @@ export function JobCreatePanel({
                     <p className="mt-2 text-xs text-bad">{errors.fields.message}</p>
                   )}
                 </div>
+              ) : selectedKind === "BASIC" ? (
+                <div className="text-sm" data-testid="basic-nothing-to-set">
+                  <p className="font-medium text-ink">Nothing to set up</p>
+                  <p className="mt-1 text-xs text-dim">
+                    Each answer is checked on your own computer that it is not empty, so the counter moves from the first call. You can add stricter rules (length, valid JSON) from the task's page whenever you like.
+                  </p>
+                </div>
               ) : selectedKind === "LATE_LABEL" ? (
                 <div className="text-sm">
                   <p className="font-medium text-ink">Nothing to set up</p>
@@ -369,9 +380,16 @@ export function JobCreatePanel({
             <div className="rounded-card border border-rule bg-bg p-4 flex flex-col justify-between">
               <div>
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-dim mb-2">
-                  Example ({CHECK_KIND_LABELS[selectedKind]})
+                  Example ({selectedKind === "BASIC" ? "Basic check" : CHECK_KIND_LABELS[selectedKind]})
                 </h4>
-                {selectedKind === "LATE_LABEL" ? (
+                {selectedKind === "BASIC" ? (
+                  <div className="space-y-3 text-xs">
+                    <p className="text-dim">The quickest way to start: an answer passes when it is not empty.</p>
+                    <div className="rounded-md border border-rule bg-surface p-2.5 text-dim">
+                      The AI returns text: <span className="font-semibold text-ok">passed</span>. The AI returns nothing: <span className="font-semibold text-bad">failed</span>.
+                    </div>
+                  </div>
+                ) : selectedKind === "LATE_LABEL" ? (
                   <div className="space-y-3 text-xs">
                     <p className="text-dim">
                       For work only a person can judge, such as sorting a support ticket.

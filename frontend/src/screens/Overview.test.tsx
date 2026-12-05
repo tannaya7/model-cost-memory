@@ -154,3 +154,22 @@ describe("Overview", () => {
     expect(screen.queryByText(/\$\d/)).toBeNull();
   });
 });
+
+describe("Overview: groups that need a name", () => {
+  const group = { group_id: "g1", call_site: "app/reply.py:42", model: "m", run_count: 3, first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-02T10:00:00Z", status: "candidate", job: null, sample_preview: null };
+  const routes = { "/v1/jobs/invoice-extract/recommendation": hold("invoice-extract"), "/v1/jobs/ticket-classify/recommendation": hold("ticket-classify"), "/v1/jobs/receipt-scan/recommendation": hold("receipt-scan"), "/v1/jobs": jobs, "/v1/news": { items: [], sources: [], your_models: [], updated_at: null, next_refresh_at: null } };
+
+  it("links to the new groups on the AI tasks page when there are some", async () => {
+    stubApi({ ...routes, "/v1/groups": { items: [group, { ...group, group_id: "g2" }] } });
+    renderWithProviders(<WithProject id="acme"><Overview /></WithProject>);
+    const link = await screen.findByRole("link", { name: "2 new groups need a name" }, { timeout: 5000 });
+    expect(link.getAttribute("href")).toMatch(/\/jobs#new-groups$/);
+  });
+
+  it("shows no such link when there are none", async () => {
+    stubApi({ ...routes, "/v1/groups": { items: [] } });
+    renderWithProviders(<WithProject id="acme"><Overview /></WithProject>);
+    await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 5000 });
+    expect(screen.queryByRole("link", { name: /need a name/ })).toBeNull();
+  });
+});

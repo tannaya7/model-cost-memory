@@ -9,7 +9,7 @@ import { useP, useProject } from "../../app/project";
 import { useDaily } from "../../features/insights/api/dailyApi";
 import { jobTitle } from "../../features/jobs/jobTitle";
 import { useJobs } from "../../features/jobs/hooks/useJobs";
-import { fetchModels } from "../../features/models/api/modelsApi";
+import { fetchAllModels } from "../../features/models/api/modelsApi";
 import { useRecommendation } from "../../features/recommendations/hooks/useRecommendation";
 import type { DayPoint, Model } from "../../shared/api/types";
 import { count, pct, usd } from "../../ui/format";
@@ -17,7 +17,10 @@ import { ButtonLink, cx, EmptyState, Panel, Pill, Skeleton } from "../../ui/prim
 import { useProject as useAccountProject } from "../../features/projects/hooks/useProjects";
 import { CompareChart } from "./CompareChart";
 import { DifferenceChart } from "./DifferenceChart";
+import { ProviderFilter } from "./ProviderFilter";
 import { UntestedList } from "./UntestedList";
+import { CostIdeasList } from "./CostIdeasList";
+import { costIdeas } from "./costIdeas";
 import { SuggestionDisclaimer } from "./profile/Disclaimer";
 import { MIN_CHECKED_ANSWERS, TOO_FEW_LABEL, UNTESTED_LABEL } from "./wilson";
 import { Help } from "../../ui/Help";
@@ -25,6 +28,10 @@ import { NotEnoughData } from "../../ui/NotEnoughData";
 import { modelLink } from "./profile/modelLinks";
 import { tokensAre } from "../../features/projects/moneyWording";
 import { useBillingMode } from "../../features/projects/hooks/useBillingMode";
+import { NoneChecked } from "../../ui/NotEnoughData";
+import { FlatPlanNote } from "../../ui/FlatPlanNote";
+import { NoProviderKeyNote } from "../../ui/NoProviderKeyNote";
+import { useRetestLimits } from "../../features/retest/hooks/useRetest";
 import { ProfileSuggestPanel } from "./profile/ProfileSuggestPanel";
 import type { ProfileUsage } from "./profile/types";
 import { suggestForCheckedJob, type Suggestion } from "./suggest";
@@ -150,12 +157,14 @@ export default function Compare() {
   const job = jobs.data?.find((j) => j.name === jobName);
   const daily = useDaily({ days });
   const rec = useRecommendation(jobName || undefined);
-  const catalogQ = useQuery({ queryKey: ["models", "compare"], queryFn: () => fetchModels({ limit: 100 }) });
+  const limits = useRetestLimits();
+  const catalogQ = useQuery({ queryKey: ["models", "compare"], queryFn: () => fetchAllModels(), staleTime: 10 * 60_000 });
   const catalog: Model[] = useMemo(() => (catalogQ.data?.items ?? []).filter((m) => m.status !== "RETIRED"), [catalogQ.data]);
   const providerNames = [...new Set(catalog.map((m) => m.provider))].sort();
 
   const all = (daily.data ?? []) as TokenPoint[];
   const mine = all.filter((d) => d.job === jobName);
+  const usedProviders = [...new Set(all.map((d) => catalog.find((c) => c.model === d.model || c.model.startsWith(d.model))?.provider).filter((p): p is string => !!p))];
   const account = summariseUsage(all);
   const jobUse = summariseUsage(mine);
   const actualTokens = Math.round(account.monthlyIn + account.monthlyOut);
@@ -176,6 +185,10 @@ export default function Compare() {
   const runsPerMonth = jobUse.monthlyRuns * factor;
   // Models that were not tried under the same conditions are never ranked: no suggestions from them.
   const suggestions = rec0 && !unchecked && rec0.evidence?.state !== "not_comparable" ? suggestForCheckedJob({ rec: rec0, catalog, avgTokens, runsPerMonth, budgetUsd: budget, providers }) : [];
+  const currentName = rec0?.current?.model ?? [...mine].sort((a, b) => b.runs - a.runs)[0]?.model ?? null;
+  const ideas = rec0 && !unchecked && rec0.evidence?.state !== "not_comparable" && currentName
+    ? costIdeas({ rec: rec0, catalog, current: currentName, providers, runsPerMonth, shape: { runs: jobRuns, tokensIn: sum(mine, (d) => d.tokens_in), tokensOut: sum(mine, (d) => d.tokens_out), cacheRead: sum(mine, (d) => d.cache_read_tokens) } })
+    : null;
   const from = account.from || new Date().toISOString().slice(0, 10);
   const to = account.to || from;
 
@@ -249,18 +262,7 @@ export default function Compare() {
           </label>}
         </div>
         {providerNames.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Provider">
-            <span className="mr-1 text-xs font-semibold text-muted">Provider</span>
-            {providerNames.map((name) => (
-              <Chip
-                key={name}
-                on={providers.includes(name)}
-                onClick={() => set({ providers: (providers.includes(name) ? providers.filter((x) => x !== name) : [...providers, name]).join(",") })}
-              >
-                {name}
-              </Chip>
-            ))}
-          </div>
+          <ProviderFilter names={providerNames} selected={providers} used={usedProviders} onChange={(next) => set({ providers: next.join(",") })} />
         )}
       </Panel>
 
@@ -288,6 +290,7 @@ export default function Compare() {
           <Panel className="p-5">
             <h2 className="text-lg font-semibold">This AI task has no way to check answers, so we cannot compare quality</h2>
             <p className="mt-1 text-sm text-dim">Without a check we cannot tell which answers are correct. Add one and the comparison appears here.</p>
+            <div className="mt-3"><NoneChecked /></div>
             <div className="mt-3">
               <ButtonLink to={p("/jobs")} variant="primary" size="sm">Create or edit the check</ButtonLink>
             </div>
@@ -306,6 +309,8 @@ export default function Compare() {
               Next step: check more of this task's answers.
             </NotEnoughData>
           )}
+          {billing === "subscription" && <FlatPlanNote />}
+          {limits.data && limits.data.provider_key === null && suggestions.some((s) => s.evidence === "estimate") && <NoProviderKeyNote />}
           <Panel className="p-5">
             <CompareChart rec={rec0} job={jobName} providers={providers} providerOf={(m) => catalog.find((c) => c.model === m || c.model.startsWith(m))?.provider} listPrice={billing !== "per_use"} />
           </Panel>
@@ -318,6 +323,7 @@ export default function Compare() {
             <UntestedList rec={rec0} catalog={catalog} avgTokens={avgTokens} providers={providers} job={jobName} />
             {!avgTokens && <p className="mt-2 text-xs text-muted">No token counts yet, so untested models cannot be priced.</p>}
           </Panel>
+          {ideas && <CostIdeasList result={ideas} job={jobName} />}
           <section aria-label="Suggestions" className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">Suggestions</h2>
             {suggestions.length === 0 ? (

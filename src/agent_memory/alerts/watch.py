@@ -18,7 +18,8 @@ from sqlalchemy import Float, cast, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..catalog.lifecycle import lifecycles, most_used
-from ..models import Alert, Job, ModelNotice, NoticeSource, Project, Run
+from ..limits import forecast
+from ..models import Alert, Job, ModelNotice, NoticeSource, Project, Run, UsageLimit
 from ..insights.projection import WINDOW_DAYS, month_projection
 from ..options import split_option
 from ..versions import normalize
@@ -77,7 +78,8 @@ async def check_token_bursts(session: AsyncSession, *, now: datetime | None = No
     index = func.floor(cast(age, Float) / window.total_seconds()).label("w")
     rows = (await session.execute(
         select(Run.project_id, Run.job_id, index, func.sum(_tokens()))
-        .where(Run.run_kind == "PRODUCTION", Run.created_at > since, Run.created_at <= now)
+        .where(Run.run_kind == "PRODUCTION", Run.created_at > since, Run.created_at <= now,
+               Run.job_id.is_not(None))  # calls held in unnamed groups have no task to hang an alert on
         .group_by(Run.project_id, Run.job_id, index)
     )).all()
     per_project: dict[str, dict[int, int]] = defaultdict(lambda: defaultdict(int))
@@ -103,10 +105,95 @@ async def check_token_bursts(session: AsyncSession, *, now: datetime | None = No
              "top_job": job.name, "top_job_tokens": top_tokens,
              "window_minutes": BURST_WINDOW_MINUTES, "baseline_windows": BURST_BASELINE_WINDOWS,
              "factor": BURST_FACTOR, "floor_tokens": MIN_BURST_TOKENS, "heads_up": True,
-             "summary": f"Usage heads-up: your AI calls used {verdict.latest_tokens:,} tokens in the last hour, against "
-                        f"about {usual:,} in a usual hour (the average of the 24 hours before). The AI task that used "
-                        f"the most was {job.name} ({top_tokens:,} tokens). This compares your own recorded usage; it is "
-                        f"not a prediction that your provider will limit you, and it cannot see short provider-side limits."},
+             "times_usual": round(verdict.latest_tokens / usual) if usual >= 1 else None,
+             "summary": f"Usage heads-up: your AI calls used {verdict.latest_tokens:,} tokens in the last hour"
+                        + (f", about {round(verdict.latest_tokens / usual):,} times a usual hour" if usual >= 1 and verdict.latest_tokens / usual >= 2 else "")
+                        + f" (about {usual:,}, the average of the 24 hours before). The AI task that used the most was {job.name} "
+                        f"({top_tokens:,} tokens). A jump like this often means an agent or tool server is repeating itself, or very long "
+                        f"text is being sent: open MCP & Agents to look. This compares your own recorded usage; it is not a prediction "
+                        f"that your provider will limit you, and it cannot see short provider-side limits."},
+            now=now)
+        if alert:
+            raised.append(alert)
+    await session.commit()
+    return raised
+
+
+# ---------------------------------------------------------------- one very large call
+OUTLIER_FACTOR = 5.0          # one call must be at least 5x the usual (median) call of its AI task
+OUTLIER_MIN_TOKENS = 20_000   # and at least this many tokens, so small tasks never trigger it
+OUTLIER_MIN_HISTORY = 20      # calls in the 7 days before the last hour, below which "usual" is not known
+
+
+async def check_call_outliers(session: AsyncSession, *, now: datetime | None = None) -> list[Alert]:
+    """A single call in the last hour that is many times the usual call of its AI task, even when the hour's total looks normal. One alert
+    per task per day, for the largest such call. A pointer to look, not a verdict: an agent loop, very long text or a big tool result all
+    look like this."""
+    now = now or datetime.now(UTC)
+    hour_ago, week_ago = now - timedelta(hours=1), now - timedelta(days=7, hours=1)
+    usual = {job_id: (float(med), n) for job_id, med, n in (await session.execute(
+        select(Run.job_id, func.percentile_cont(0.5).within_group(_tokens()), func.count())
+        .where(Run.run_kind == "PRODUCTION", Run.job_id.is_not(None), Run.created_at > week_ago, Run.created_at <= hour_ago)
+        .group_by(Run.job_id).having(func.count() >= OUTLIER_MIN_HISTORY))).all()}
+    if not usual:
+        return []
+    big = (await session.execute(
+        select(Run.run_id, Run.job_id, _tokens().label("t"))
+        .where(Run.run_kind == "PRODUCTION", Run.job_id.in_(list(usual)), Run.created_at > hour_ago, Run.created_at <= now)
+        .order_by(_tokens().desc()))).all()
+    seen: set = set()
+    raised: list[Alert] = []
+    for run_id, job_id, tokens in big:
+        if job_id in seen:
+            continue
+        seen.add(job_id)
+        median, _n = usual[job_id]
+        if median <= 0 or tokens < max(OUTLIER_FACTOR * median, OUTLIER_MIN_TOKENS):
+            continue
+        job = await session.get(Job, job_id)
+        times = round(tokens / median)
+        alert = await raise_alert(
+            session, job, "CALL_OUTLIER", f"CALL_OUTLIER|{job_id}|{now:%Y-%m-%d}",
+            {"run_id": str(run_id), "tokens": int(tokens), "usual_tokens": round(median), "times_usual": times, "top_job": job.name,
+             "summary": f"One call of {job.name} used {int(tokens):,} tokens, about {times:,} times a usual call of this AI task "
+                        f"(about {round(median):,}). An agent repeating itself, very long text or a big tool result can do this: open "
+                        f"your biggest calls to see which one. This compares your own recorded calls; it is a pointer to look, not a verdict."},
+            now=now)
+        if alert:
+            raised.append(alert)
+    await session.commit()
+    return raised
+
+
+# ---------------------------------------------------------------- plan limits
+async def check_limit_alerts(session: AsyncSession, *, now: datetime | None = None) -> list[Alert]:
+    """Per usage limit (a plan's weekly or session allowance): on course to run out before it resets, or already used up. Once per limit
+    window and state. An estimate from the person's own recorded use (and, for a percentage limit, the percentage they entered)."""
+    now = now or datetime.now(UTC)
+    raised: list[Alert] = []
+    for limit in (await session.execute(select(UsageLimit))).scalars().all():
+        fc = await forecast(session, limit, now=now)
+        if fc.state not in ("AT_RISK", "EXHAUSTED"):
+            continue
+        job = None
+        if fc.suggestions:
+            job = (await session.execute(select(Job).where(Job.project_id == limit.project_id, Job.name == fc.suggestions[0].job))).scalar_one_or_none()
+        if job is None:  # no suggestion names a task: hang the alert on the one that used the most in the last day
+            top = (await session.execute(
+                select(Run.job_id).where(Run.project_id == limit.project_id, Run.run_kind == "PRODUCTION", Run.job_id.is_not(None),
+                                         Run.created_at > now - timedelta(days=1), Run.created_at <= now)
+                .group_by(Run.job_id).order_by(func.sum(_tokens()).desc()).limit(1))).scalar_one_or_none()
+            job = await session.get(Job, top) if top is not None else None
+        if job is None:
+            continue
+        change = next((s for s in fc.suggestions if s.suggested), None)
+        text = (f"Plan limit heads-up: {fc.message}. This is an estimate from your own recorded use"
+                f"{' and the percentage you entered' if limit.measure == 'PERCENT' else ''}."
+                + (f" Switching {change.job} from {change.current} to {change.suggested} would help the most." if change else ""))
+        alert = await raise_alert(
+            session, job, "LIMIT_RISK", f"LIMIT_RISK|{limit.limit_id}|{fc.window_start:%Y-%m-%dT%H}|{fc.state}",
+            {"limit_name": limit.name, "state": fc.state, "share_used": fc.share_used, "hours_to_reset": round(fc.hours_to_reset, 1),
+             "hours_to_full": round(fc.hours_to_full, 1) if fc.hours_to_full is not None else None, "message": fc.message, "summary": text},
             now=now)
         if alert:
             raised.append(alert)
@@ -162,7 +249,7 @@ async def check_budgets(session: AsyncSession, *, now: datetime | None = None) -
         spent = proj.actual_usd
         top = (await session.execute(
             select(Run.job_id).where(Run.project_id == project.project_id, Run.run_kind == "PRODUCTION",
-                                     Run.cost_usd.is_not(None), Run.created_at >= start, Run.created_at <= now)
+                                     Run.job_id.is_not(None), Run.cost_usd.is_not(None), Run.created_at >= start, Run.created_at <= now)
             .group_by(Run.job_id).order_by(func.sum(Run.cost_usd).desc()).limit(1)
         )).scalar_one_or_none()
         if top is None:
@@ -274,7 +361,7 @@ async def check_retirements(session: AsyncSession, *, now: datetime | None = Non
     today = now.date()
     rows = (await session.execute(
         select(Run.project_id, Run.job_id, Run.model, Run.provider, func.count())
-        .where(Run.run_kind == "PRODUCTION", Run.created_at >= now - timedelta(days=RECENT_USE_DAYS))
+        .where(Run.run_kind == "PRODUCTION", Run.created_at >= now - timedelta(days=RECENT_USE_DAYS), Run.job_id.is_not(None))
         .group_by(Run.project_id, Run.job_id, Run.model, Run.provider)
     )).all()
     uses: dict[tuple[str, str], dict] = defaultdict(lambda: {"jobs": defaultdict(int), "providers": []})

@@ -27,13 +27,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Job, Project, Run
+from .disclosure_params import NAME_OF_REMAINDER
 
 DAYS = (7, 14, 30, 90)
 MIN_CELL = 5  # a task with fewer calls than this in the period is folded into "Other small groups"
 TOP_TASKS = 25
 TOP_MODELS = 15
 MAX_MODEL_ROWS = 1000  # model names are caller-chosen; read at most this many distinct ones, the rest are not counted in any row
-OTHER = "Other small groups"
+OTHER = NAME_OF_REMAINDER
+RECONCILE_NOTE = ("How this total fits the group figures: the groups that can be shown, plus \"Other small groups\", plus \"Not in a group\" add up to "
+                  "this company total. Group figures can be a little higher because they also include personal projects that people chose to count.")
 
 _TOKENS = Run.tokens_in + Run.tokens_out + Run.cache_read_tokens + Run.cache_write_tokens
 _REPORTS_USAGE = func.coalesce(Run.usage_shape, "") != "none"
@@ -233,9 +236,11 @@ async def company_overview(session: AsyncSession, projects: list[Project], *, da
         "Task and model names come from the calling app and can be spoofed by anyone with a project key.",
         "Model dollars are list prices and include projects in mixed mode; flat-plan projects add calls and tokens only.",
         "Flat-plan projects show calls and tokens only. Projects in mixed mode show list-price dollars separately, because flat-plan calls cannot be told apart.",
-        f"Tasks and models with fewer than {MIN_CELL} calls are grouped as '{OTHER}'.",
+        f"Tasks and models with fewer than {MIN_CELL} calls are grouped as '{OTHER}'. This is a count of calls, not a count of people.",
         "No prompt or answer text is read for this view.",
     ]
+    if any(p.organisation_id is not None for p in projects):
+        out.notes.append(RECONCILE_NOTE)
     if total_calls and total_usage < total_calls:
         out.notes.append(f"{total_calls - total_usage:,} calls report no token counts, so their tokens are not counted and their cost is unknown.")
     return out

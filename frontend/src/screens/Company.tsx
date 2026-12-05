@@ -7,11 +7,16 @@ import { useMe } from "../features/auth/hooks/useAuth";
 import { PrivacyNotice, RoleRollup, YourJobRole } from "../features/workspaces/components/PrivacyPanels";
 import { useProjects } from "../features/projects/hooks/useProjects";
 import { projectPath } from "../shared/projectPath";
+import { SETUP_BY_USER } from "../features/jobs/snippets/package";
 import { useCompanyActions, useEvents, useInvites, useMembers, usePermissions, useWorkspaces } from "../features/workspaces/hooks/useWorkspaces";
 import { Button, ErrorState, Panel, Pill, Skeleton } from "../ui/primitives";
 import { InlineConfirm } from "../ui/InlineConfirm";
 import { TypedConfirm } from "../ui/TypedConfirm";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { DepartureDialog } from "../features/teams/components/DepartureDialog";
+import { CountMyUsage } from "../features/teams/components/CountMyUsage";
+import { useTeamActions, useTeams } from "../features/teams/hooks/useTeams";
+import type { MemberTeam } from "../features/teams/types";
 
 const ROLE_WORDS: Record<CompanyRole, string> = {
   owner: "Owner: everything, including admins and deleting the company",
@@ -30,11 +35,14 @@ export default function Company() {
   const space = spaces.data?.find((w) => w.org_id === orgId);
   const role = (space?.role ?? "viewer") as CompanyRole;
   const isAdmin = RANK[role] >= RANK.admin;
-  const members = useMembers(orgId);
+  const members = useMembers(orgId, isAdmin); // the list of people (and the figures page) is for admins: the server refuses it for everyone else
   const invites = useInvites(orgId, isAdmin);
   const events = useEvents(orgId, isAdmin);
   const perms = usePermissions();
   const act = useCompanyActions(orgId);
+  const teamAct = useTeamActions(orgId);
+  const teams = useTeams(orgId, isAdmin);
+  const [inviteTeam, setInviteTeam] = useState("");
   const [email, setEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "member" | "viewer">("member");
   const [link, setLink] = useState<string | null>(null);
@@ -69,7 +77,7 @@ export default function Company() {
     e.preventDefault();
     setMsg(null);
     try {
-      const made = await act.invite.mutateAsync({ email: email.trim(), role: inviteRole });
+      const made = await act.invite.mutateAsync({ email: email.trim(), role: inviteRole, team_id: inviteTeam || null });
       setLink(`${window.location.origin}${made.link}`);
       setEmail("");
     } catch (err) {
@@ -89,18 +97,43 @@ export default function Company() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{space.name}</h1>
           <p className="mt-1 text-sm text-dim">Your role: {ROLE_WORDS[role]}. Your personal projects are not part of this company.</p>
-          <Link to={`/company/${orgId}/overview`} className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Company overview: calls, tokens and cost</Link>
+          {role !== "member" && <Link to={`/company/${orgId}/overview`} className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Company overview: calls, tokens and cost</Link>}
+          {isAdmin && <Link to={`/company/${orgId}/teams`} className="mt-2 ml-4 inline-block text-sm font-semibold text-accent hover:underline">Teams and plan sizes</Link>}
         </div>
         {msg && <p role="status" className="rounded-[10px] border border-rule bg-surface-2 px-3 py-2 text-sm text-ink">{msg}</p>}
 
         {ask?.kind === "remove" && (
-          <InlineConfirm label={`Remove ${ask.email}`} confirmLabel="Remove" cancelLabel="Keep them" danger onCancel={() => setAsk(null)}
-            onConfirm={() => { const who = ask; setAsk(null); void run(async () => { await act.remove.mutateAsync(who.userId); setRemoved(who.email); }, "Removed."); }}>
-            {ask.email} will lose access to {space.name}&apos;s projects at once. They keep their own personal projects.
-          </InlineConfirm>
+          <DepartureDialog who={ask.email} onCancel={() => setAsk(null)}
+            onDepart={async (space) => { const who = ask; const out = await teamAct.depart.mutateAsync({ userId: who.userId, space }); setRemoved(who.email); return out; }} />
         )}
 
         <PrivacyNotice orgId={orgId} />
+
+        <Panel className="p-5" aria-label="Connect your own usage" data-testid="company-connect">
+          <h2 className="text-lg font-semibold">Connect your own usage</h2>
+          {isAdmin ? (
+            <>
+              <p className="mt-1 text-sm text-dim">
+                Make a project in this company, then connect it with the setup that fits how you pay.
+                There is no code to write: it is a few terminal commands, shown on the next page.
+              </p>
+              <Link to={`/projects/new?workspace=${orgId}`} className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Make a project in this company</Link>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-dim">
+                Only admins can make projects in a company. To connect your own usage, make a personal project, connect it with the setup that fits how you pay,
+                then switch on &quot;Count my usage toward my team&quot; further down this page. Only its totals count, never your text.
+                There is no code to write: it is a few terminal commands, shown on the next page.
+              </p>
+              <Link to="/projects/new" className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Make a personal project</Link>
+            </>
+          )}
+          <ul className="mt-3 flex flex-col gap-1 text-sm text-dim">
+            {SETUP_BY_USER.slice(0, 2).map((r) => <li key={r.who}><span className="font-semibold text-ink">{r.who}:</span> {r.what}</li>)}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Admins see totals by team. They cannot read your prompts or answers in the app, and never see your usage on its own. A team under five people stays hidden.</p>
+        </Panel>
 
         {removed && (
           <Panel className="p-4" aria-label="Rotate keys">
@@ -117,7 +150,8 @@ export default function Company() {
 
         <Panel className="p-5" aria-label="People">
           <h2 className="text-lg font-semibold">People</h2>
-          {members.isPending ? <Skeleton className="mt-3 h-16 w-full" /> : members.isError ? <ErrorState error={members.error} onRetry={() => members.refetch()} /> : (
+          {!isAdmin && <p className="mt-1 text-sm text-dim">Only company admins can change this.</p>}
+          {!isAdmin ? <p className="mt-3 text-sm text-dim">The list of people is for company admins. Your own use is on your own page.</p> : members.isPending ? <Skeleton className="mt-3 h-16 w-full" /> : members.isError ? <ErrorState error={members.error} onRetry={() => members.refetch()} /> : (
             <ul className="mt-3 divide-y divide-rule">
               {members.data.map((m) => {
                 const mine = m.user_id === me.data?.user_id;
@@ -127,6 +161,15 @@ export default function Company() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{m.name || m.email || "Member"}{mine && " (you)"}</p>
                       {m.email && <p className="truncate text-xs text-muted">{m.email}</p>}
+                      {isAdmin && teams.data && (
+                        <label className="mt-1 flex items-center gap-1 text-xs text-muted">Team
+                          <select aria-label={`Team for ${m.email ?? m.name}`} value={(m as typeof m & MemberTeam).team_id ?? ""} className="rounded-[10px] border border-rule bg-surface-2 px-2 py-0.5 text-xs text-ink"
+                            onChange={(e) => run(() => teamAct.place.mutateAsync({ userId: m.user_id, teamId: e.target.value || null }), "Team changed.")}>
+                            <option value="">No team</option>
+                            {teams.data.map((t) => <option key={t.team_id} value={t.team_id}>{t.name}</option>)}
+                          </select>
+                        </label>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       {canTouch ? (
@@ -160,6 +203,14 @@ export default function Company() {
                   <option value="viewer">viewer</option><option value="member">member</option>{role === "owner" && <option value="admin">admin</option>}
                 </select>
               </label>
+              {teams.data && teams.data.length > 0 && (
+                <label className="flex flex-col gap-1 text-sm font-semibold text-dim">Team
+                  <select value={inviteTeam} onChange={(e) => setInviteTeam(e.target.value)} className="rounded-[10px] border border-rule bg-surface-2 px-2 py-2 text-sm font-normal text-ink">
+                    <option value="">No team</option>
+                    {teams.data.map((t) => <option key={t.team_id} value={t.team_id}>{t.name}</option>)}
+                  </select>
+                </label>
+              )}
               <Button type="submit" variant="primary" disabled={act.invite.isPending}>Make link</Button>
             </form>
             {link && (
@@ -221,6 +272,7 @@ export default function Company() {
           </Panel>
         )}
 
+        <CountMyUsage orgId={orgId} />
         <YourJobRole orgId={orgId} />
         {isAdmin && <RoleRollup orgId={orgId} />}
 

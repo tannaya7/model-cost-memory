@@ -15,9 +15,9 @@ function tokens(usage = {}) {
 export async function recordAiCall(task, { prompt, answer, model, modelVersion, provider, usage, latencyMs, promptVersion }) {
   try {
     const [tokensIn, tokensOut, cacheRead, cacheWrite] = tokens(usage);
-    await fetch(`${process.env.MCM_API_URL.replace(/\/$/, "")}/v1/runs`, {
+    await fetch(`${process.env.TOKENHERON_API_URL.replace(/\/$/, "")}/v1/runs`, {
       method: "POST",
-      headers: { "X-API-Key": process.env.MCM_API_KEY, "Content-Type": "application/json" },
+      headers: { "X-API-Key": process.env.TOKENHERON_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         run_id: randomUUID(), // a new id for each call
         job: task, // the task name from the list

@@ -33,4 +33,12 @@ describe("demo data", () => {
     const jobs = await get<{ name: string; run_count: number }[]>("/v1/jobs");
     for (const j of jobs) expect(j.run_count, j.name).toBeGreaterThan(0);
   });
+
+  // The contract has no /v1/groups yet, so this checks the agreed shape by hand; compare with the contract once it exists.
+  it("lists the demo groups in the agreed shape, one without an example text", async () => {
+    const { items } = await get<{ items: { group_id: string; run_count: number; status: string; sample_preview: string | null }[] }>("/v1/groups?status=candidate");
+    expect(items.length).toBe(3);
+    expect(items.every((g) => g.status === "candidate" && typeof g.group_id === "string" && g.run_count > 0)).toBe(true);
+    expect(items.filter((g) => g.sample_preview === null).length).toBe(1);
+  });
 });

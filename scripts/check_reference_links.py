@@ -55,7 +55,7 @@ def main() -> int:
         print(*urls, sep="\n")
         return 0
     failures = 0
-    with httpx.Client(timeout=25.0, follow_redirects=True, headers={"User-Agent": "model-cost-memory-link-check", "Accept": "text/markdown, text/html"}) as client:
+    with httpx.Client(timeout=25.0, follow_redirects=True, headers={"User-Agent": "tokenheron-link-check", "Accept": "text/markdown, text/html"}) as client:
         for url in urls:
             try:
                 code = client.get(url).status_code

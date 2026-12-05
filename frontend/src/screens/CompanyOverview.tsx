@@ -10,6 +10,7 @@ import { count, pct, usd } from "../ui/format";
 import { ErrorState, Panel, Pill, Segmented, Skeleton } from "../ui/primitives";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { ExportButton } from "../features/exports/ExportButton";
+import { CompanySavingsPanel } from "../features/company/CompanySavings";
 
 const DAYS = [7, 14, 30, 90] as const;
 const MODE_WORDS = { per_use: "Pay per use", subscription: "Flat plan", both: "Mixed" } as const;
@@ -101,6 +102,8 @@ export default function CompanyOverviewScreen() {
                 <Trend days={o.trend} />
               </>
             )}
+
+            <CompanySavingsPanel orgId={orgId} />
 
             <Panel className="p-5" aria-label="Projects">
               <h2 className="text-lg font-semibold">By project</h2>

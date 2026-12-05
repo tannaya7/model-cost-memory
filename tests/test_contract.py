@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_memory.schemas import JobOut, ModelPage, RecommendationOut, RunPage, SpendOut
+from agent_memory.schemas import CallGroupList, JobOut, ModelPage, RecommendationOut, RunPage, SpendOut
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,7 +20,7 @@ def built():
 
 
 @pytest.mark.parametrize("name", ["openapi.json", "samples/jobs.json", "samples/runs.json", "samples/models.json",
-                                  "samples/recommendation.json", "samples/spend.json"])
+                                  "samples/recommendation.json", "samples/spend.json", "samples/groups.json"])
 def test_committed_contract_is_up_to_date(built, name):
     committed = (ROOT / "contract" / name).read_text(encoding="utf8")
     assert committed == built[name], "run `python scripts/export_openapi.py` and commit contract/"
@@ -34,6 +34,7 @@ def test_samples_validate_against_the_models(built):
     RecommendationOut.model_validate(json.loads(built["samples/recommendation.json"]))
     for item in json.loads(built["samples/spend.json"]):
         SpendOut.model_validate(item)
+    CallGroupList.model_validate(json.loads(built["samples/groups.json"]))
 
 
 def test_openapi_lists_the_week_two_endpoints(built):
@@ -72,3 +73,11 @@ def test_openapi_lists_the_week_eleven_endpoints(built):
 def test_openapi_lists_the_week_twelve_endpoints(built):
     paths = json.loads(built["openapi.json"])["paths"]
     assert {"/v1/flow", "/v1/flow/stream"} <= set(paths)
+
+
+def test_openapi_lists_the_call_group_endpoints_and_never_the_fingerprint(built):
+    spec = json.loads(built["openapi.json"])
+    assert {"/v1/groups", "/v1/groups/{group_id}/name", "/v1/groups/{group_id}/merge", "/v1/groups/{group_id}/ignore"} <= set(spec["paths"])
+    out = spec["components"]["schemas"]["CallGroupOut"]["properties"]
+    assert {"group_id", "call_site", "model", "run_count", "first_seen", "last_seen", "status", "job", "sample_preview"} == set(out)
+    assert "group_key" in spec["components"]["schemas"]["RunCreate"]["properties"]

@@ -19,7 +19,7 @@ function account(over: Partial<Project> = {}, failWith?: { status: number; detai
   const project = {
     project_id: "acme", name: "Acme", slug: "acme", content_retention_days: 90, monthly_budget_usd: 100, billing_mode: "per_use",
     webhook_url: null, webhook_secret: null, retest_allowed: true, retest_monthly_cap_usd: 10, store_tool_arguments: false,
-    key_prefix: "mcm_live_ab", created_at: "2026-11-01T00:00:00Z",
+    key_prefix: "th_live_ab", created_at: "2026-11-01T00:00:00Z",
     budget_timezone: "UTC", budget_alert_levels: [85, 95], budget_alert_projected: true, budget_alert_webhook: false, ...over,
   } as unknown as Project;
   const patches: Array<Record<string, unknown>> = [];

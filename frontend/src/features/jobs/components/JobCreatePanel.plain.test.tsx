@@ -43,6 +43,46 @@ describe("creating an AI task in your own words", () => {
     expect(messages[0]).not.toContain("RunRecorder"); // no code in the confirmation
   });
 
+  it("starts on the basic check, so nobody has to choose or set anything, and saves it as a rules task that the answer is not empty", async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        posts.push(body);
+        return json({ job_id: "j", name: body.name }, 201);
+      }
+      return json([]);
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<JobCreatePanel isOpen onClose={() => {}} onSuccess={() => {}} onCreated={() => {}} />);
+    expect(screen.getByRole("radio", { name: /Basic check/ })).toBeChecked();
+    expect(screen.getByTestId("basic-nothing-to-set")).toHaveTextContent("Nothing to set up");
+    await user.type(screen.getByLabelText(/Task name/), "Summarise notes");
+    await user.click(screen.getByRole("button", { name: /^Create/ }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].check_kind).toBe("RULES");
+    expect(posts[0].check_config).toEqual({ rules: [{ type: "non_empty" }] });
+  });
+
+  it("still lets anyone pick a different check, and sends exactly that one", async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        posts.push(body);
+        return json({ job_id: "j", name: body.name }, 201);
+      }
+      return json([]);
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<JobCreatePanel isOpen onClose={() => {}} onSuccess={() => {}} onCreated={() => {}} />);
+    await user.type(screen.getByLabelText(/Task name/), "Sort tickets");
+    await user.click(screen.getByRole("radio", { name: /person can judge|mark answers later|label/i }));
+    await user.click(screen.getByRole("button", { name: /^Create/ }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].check_kind).toBe("LATE_LABEL");
+  });
+
   it("refuses a name with no letters or numbers, in plain words", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json([])));
     const user = userEvent.setup();

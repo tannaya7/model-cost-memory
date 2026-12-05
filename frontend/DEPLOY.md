@@ -1,6 +1,6 @@
 # Frontend Deployment Guide
 
-This guide explains how to build, verify, and deploy the **Model & Cost Memory** frontend web application.
+This guide explains how to build, verify, and deploy the **TokenHeron** frontend web application.
 
 ---
 
@@ -117,11 +117,11 @@ Serve the static files from `frontend/dist` and proxy `/v1/` and `/auth/` to the
 ```nginx
 server {
     listen 80;
-    server_name mcm.example.com;
+    server_name tokenheron.example.com;
 
     # Static assets with long cache headers
     location /assets/ {
-        root /var/www/model-cost-memory/frontend/dist;
+        root /var/www/tokenheron/frontend/dist;
         expires 1y;
         add_header Cache-Control "public, immutable";
     }
@@ -146,7 +146,7 @@ server {
 
     # SPA fallback: any non-file route serves index.html
     location / {
-        root /var/www/model-cost-memory/frontend/dist;
+        root /var/www/tokenheron/frontend/dist;
         try_files $uri $uri/ /index.html;
     }
 }
@@ -154,8 +154,8 @@ server {
 
 #### Caddy Example
 ```caddy
-mcm.example.com {
-    root * /var/www/model-cost-memory/frontend/dist
+tokenheron.example.com {
+    root * /var/www/tokenheron/frontend/dist
 
     # Reverse proxy API and Auth routes
     reverse_proxy /v1/* 127.0.0.1:8000

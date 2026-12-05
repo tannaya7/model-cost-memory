@@ -3,7 +3,7 @@ import type { Alert } from "../../shared/api/types";
 import { IconAlert, IconBolt, IconClock, IconDollar } from "../../ui/icons";
 
 /** The alert kinds that are about use, spending and models, not answer quality. */
-export const NEW_KINDS = ["TOKEN_BURST", "BUDGET", "TRIAL_BUDGET", "MODEL_RETIRING", "MODEL_NOTICE"] as const;
+export const NEW_KINDS = ["TOKEN_BURST", "LIMIT_RISK", "CALL_OUTLIER", "BUDGET", "TRIAL_BUDGET", "MODEL_RETIRING", "MODEL_NOTICE"] as const;
 export type NewKind = (typeof NEW_KINDS)[number];
 
 export function isNewKind(kind: string): kind is NewKind {
@@ -62,6 +62,30 @@ export function newKindView(alert: Alert): NewKindView | null {
         numbers: now && usual ? `Last hour: ${now}. Usual hour: ${usual}.${rule}` : "",
         to: job ? `/jobs/${encodeURIComponent(job)}?tab=tokens` : "/jobs",
         linkLabel: job ? `See the tokens of ${job} →` : "See your AI tasks →",
+      };
+    }
+    case "CALL_OUTLIER": {
+      const tokens = num(d.tokens);
+      const times = num(d.times_usual);
+      return {
+        title: "One very large call",
+        tone: "warn",
+        icon: <IconBolt size={16} />,
+        numbers: tokens && times ? `One call used ${tokens.toLocaleString("en-US")} tokens, about ${times.toLocaleString("en-US")} times a usual call of this AI task. A pointer to look, not a verdict.` : "One call was far bigger than usual for its AI task.",
+        to: "/costs#biggest-calls",
+        linkLabel: "See your biggest calls →",
+      };
+    }
+    case "LIMIT_RISK": {
+      const message = str(d.message);
+      const name = str(d.limit_name) ?? "Your plan limit";
+      return {
+        title: d.state === "EXHAUSTED" ? "Plan limit used up" : "Plan limit running low",
+        tone: "bad",
+        icon: <IconClock size={16} />,
+        numbers: message ? `${message}. An estimate from your own recorded use.` : `${name} is running low.`,
+        to: "/settings#limits",
+        linkLabel: "See your usage limit →",
       };
     }
     case "BUDGET": {

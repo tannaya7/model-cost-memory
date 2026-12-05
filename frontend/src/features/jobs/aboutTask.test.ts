@@ -42,3 +42,25 @@ describe("month summary", () => {
     expect(monthLine(summarizeMonth([]))).toBe("No calls this month yet.");
   });
 });
+
+import { weightOf } from "./aboutTask";
+describe("how heavy the work looks", () => {
+  const base = { typical_tokens_in: 400, typical_tokens_out: 80, uses_tools: false, works_like_agent: null, multi_agent: false };
+  it("calls short, tool-free calls light, and says a small model is often enough only on the person's checks", () => {
+    const w = weightOf(base)!;
+    expect(w.weight).toBe("light");
+    expect(w.words).toMatch(/only when your own checks show it passes/);
+  });
+  it("calls long calls, agents, several agents and tool use heavier, and never suggests a dearer model", () => {
+    expect(weightOf({ ...base, typical_tokens_in: 9000 })!.weight).toBe("heavy");
+    expect(weightOf({ ...base, works_like_agent: "yes" })!.weight).toBe("heavy");
+    expect(weightOf({ ...base, multi_agent: true })!.weight).toBe("heavy");
+    expect(weightOf({ ...base, uses_tools: true })!.weight).toBe("medium");
+    for (const p of [base, { ...base, typical_tokens_in: 9000 }, { ...base, uses_tools: true }]) {
+      expect(weightOf(p)!.words).not.toMatch(/bigger model|higher model|more expensive|upgrade/i);
+    }
+  });
+  it("says nothing when the typical size is not known", () => {
+    expect(weightOf({ ...base, typical_tokens_in: null })).toBeNull();
+  });
+});

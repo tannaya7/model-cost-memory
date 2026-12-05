@@ -89,6 +89,8 @@ export default function NewProject() {
     setTaskText("");
   };
   const first = (projects.data ?? []).length === 0;
+  // The app sends its calls to the same address this dashboard is served from. It is not a secret.
+  const serverUrl = window.location.origin;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -127,7 +129,7 @@ export default function NewProject() {
     <div className="min-h-screen">
       <header className="border-b border-rule">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
-          <Link to="/projects" className="flex items-center gap-2.5"><IconLogo size={26} /><span className="font-semibold tracking-tight">Model &amp; Cost Memory</span></Link>
+          <Link to="/projects" className="flex items-center gap-2.5"><IconLogo size={26} /><span className="font-semibold tracking-tight">TokenHeron</span></Link>
           <div className="flex items-center gap-4">
             {!first && <Link to="/projects" className="text-sm text-dim hover:text-ink">Cancel</Link>}
             <ThemeToggle />
@@ -206,6 +208,8 @@ export default function NewProject() {
                 <h1 className="text-3xl font-semibold tracking-tight"><span className="text-gradient">{made.name}</span> is ready</h1>
                 <p className="mt-2 text-dim">Your app uses this key to send us its AI calls. <strong className="text-ink">It is shown only now</strong>, so copy it somewhere safe. You can make a new one in Settings.</p>
                 <div className="mt-6"><CopyBox value={made.key} label="Project key" /></div>
+                <p className="mt-5 text-sm text-dim">Your app also needs the address to send its calls to. It is not a secret, and you will see it again on the next step.</p>
+                <div className="mt-2"><CopyBox value={serverUrl} label="Server address" /></div>
                 <label className="mt-5 flex items-center gap-3 text-sm text-dim">
                   <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
                   I have saved the key
@@ -230,7 +234,11 @@ export default function NewProject() {
                 {failedTasks.length > 0 && (
                   <p role="alert" className="mt-2 text-sm text-bad">We could not add: {failedTasks.join(", ")}. You can add {failedTasks.length === 1 ? "it" : "them"} on the dashboard.</p>
                 )}
-                <div className="mt-6"><ConnectGuide tasks={madeTasks} projectName={made.name} level={2} /></div>
+                <div className="mt-6">
+                  <p className="mb-1 text-sm font-semibold text-dim">Server address (where your app sends its calls)</p>
+                  <CopyBox value={serverUrl} label="Server address" />
+                </div>
+                <div className="mt-6"><ConnectGuide tasks={madeTasks} projectName={made.name} level={2} billing={billing} apiUrl={serverUrl} apiKey={made.key} /></div>
                 <div className="mt-8 flex flex-wrap justify-end gap-2">
                   <Button variant="primary" onClick={() => navigate(projectPath(made.ref))}>
                     Open the dashboard <IconArrowRight size={16} />

@@ -7,7 +7,7 @@ import { renderWithProviders } from "../test/render";
 import { WithProject } from "../app/project";
 import { ToastProvider } from "../ui/Toast";
 import type { Project } from "../shared/api/types";
-import { AlertsSection, BudgetSection, PrivacySection, ProjectSection, RetestsSection } from "./Settings";
+import { AlertsSection, BudgetSection, KeyTextSection, PrivacySection, ProjectSection, RetestsSection } from "./Settings";
 import Settings from "./Settings";
 
 afterEach(() => {
@@ -127,7 +127,7 @@ describe("Settings: nothing applies until you press Apply", () => {
     expect(patches()).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Keep 90 days" }));
     expect(patches()).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "365" }));
+    await user.click(screen.getByRole("button", { name: "90" })); // the same as saved: nothing to delete
     expect(screen.queryByText(/What will be deleted/)).toBeNull();
   });
 
@@ -145,16 +145,41 @@ describe("Settings: nothing applies until you press Apply", () => {
   });
 
   it("webhook: a good address saves with a toast; emptying it first says alerts will only be in the app", async () => {
-    const { project, patches } = account({ webhook: "https://hooks.slack.com/x" });
+    const { project, patches } = account({ webhook: "hooks.slack.com/…ab12" });
     const user = userEvent.setup();
     renderWithProviders(<WithProject id="acme"><AlertsSection project={project} /></WithProject>);
-    await user.clear(screen.getByLabelText("Webhook URL"));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.getByText(/alerts only appear in the app/)).toBeInTheDocument();
     expect(patches()).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Remove address" }));
     const toast = (await screen.findByText("Alert address removed. Alerts now show only in the app.")).closest("[role=status]");
     expect(toast).not.toBeNull();
     expect(patches().map((c) => c.body)).toEqual([{ webhook_url: null }]);
+  });
+
+  it("webhook: a saved address is shown masked, never as an editable full address, and Replace opens an empty box", async () => {
+    const { project, patches } = account({ webhook: "hooks.slack.com/…ab12" });
+    const user = userEvent.setup();
+    renderWithProviders(<WithProject id="acme"><AlertsSection project={project} /></WithProject>);
+    expect(screen.getByText("hooks.slack.com/…ab12")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Webhook URL")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Replace" }));
+    expect(screen.getByLabelText("Webhook URL")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Save address" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Paste the new address");
+    expect(patches()).toHaveLength(0);
+  });
+
+  it("key text: turning it on says who can then read text, and nothing is sent until you confirm", async () => {
+    const { project, patches } = account();
+    const user = userEvent.setup();
+    renderWithProviders(<WithProject id="acme"><KeyTextSection project={project} /></WithProject>);
+    await user.click(screen.getByRole("checkbox", { name: /Let this project.s recording key read stored text/ }));
+    expect(screen.getByText(/including whoever replaces it/)).toBeInTheDocument();
+    expect(patches()).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Let the key read text" }));
+    expect(await screen.findByText("This project's recording key can now read stored text")).toBeInTheDocument();
+    expect(patches().map((c) => c.body)).toEqual([{ text_readable_by_key: true }]);
   });
 
   it("trials: turning ON allow-trials shows who gets the prompts and the budget; Keep trials off sends nothing", async () => {

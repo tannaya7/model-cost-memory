@@ -1,4 +1,4 @@
-/** Data coverage: how complete and reliable the records Model & Cost Memory RECEIVED are.
+/** Data coverage: how complete and reliable the records TokenHeron RECEIVED are.
  *  It describes received records only. Calls that never reached us cannot be seen, so no "100% complete" figure is shown. Every share names its
  *  denominator; unknown is never shown as zero; doubtful calls stay in every total and are listed under the reason. Read-only. */
 import { useState } from "react";
@@ -41,6 +41,7 @@ export default function DataCoverage() {
         </p>
       </div>
 
+
       <Panel className="p-4 md:p-5">
         <form className="flex flex-wrap items-end gap-4" aria-label="Coverage filters" onSubmit={(e) => e.preventDefault()}>
           <Segmented label="Period" value={days} options={DAYS.map((d) => ({ value: String(d), label: `${d} days` }))} onChange={setDays} />
@@ -66,6 +67,9 @@ export default function DataCoverage() {
           <Reveal>
             <Panel className="p-5 md:p-6" id="summary">
               <PanelHeader title="What we received" hint={q.data.scope} />
+              <p className="mt-3 text-sm text-ink" data-testid="coverage-plain">
+                In plain words: we could work out the cost of {q.data.priced.share === null ? "none of" : pct(q.data.priced.share, 0) + " of"} your calls, and {q.data.checked.share === null ? "none of them are" : pct(q.data.checked.share, 0) + " of them are"} checked as right or wrong. The higher these two numbers are, the more you can trust the totals and the advice. An "attempt" below means one call your app made; a task that retried counts each try.
+              </p>
               <p className="mt-3 text-sm text-dim" data-testid="coverage-counts">
                 <strong className="text-ink">{count(q.data.logical_tasks)}</strong> tasks and <strong className="text-ink">{count(q.data.attempts)}</strong> attempts, {shortDate(q.data.period_start)} to {shortDate(q.data.period_end)} ({q.data.timezone}).
                 {q.data.tasks_with_several_attempts > 0 && ` ${count(q.data.tasks_with_several_attempts)} task(s) made several attempts (${count(q.data.extra_attempts)} extra); they are shown, never merged into one.`}
@@ -75,10 +79,10 @@ export default function DataCoverage() {
               <div className="mt-3 overflow-x-auto" role="group" aria-label="Coverage figures" tabIndex={0}>
                 <table className="w-full min-w-[34rem] text-left text-sm">
                   <caption className="sr-only">How many received attempts have usage, a model, a price and a check result, each with the number it is a share of</caption>
-                  <thead><tr className="text-xs text-muted"><th scope="col" className="py-1 font-medium">Measure</th><th scope="col" className="text-right font-medium">Attempts</th><th scope="col" className="text-right font-medium">Share</th><th scope="col" className="text-right font-medium">Denominator</th></tr></thead>
+                  <thead><tr className="text-xs text-muted"><th scope="col" className="py-1 font-medium">Measure</th><th scope="col" className="text-right font-medium">Calls</th><th scope="col" className="text-right font-medium">Share</th><th scope="col" className="text-right font-medium">Out of</th></tr></thead>
                   <tbody className="divide-y divide-rule">
                     <Row label="Provider reported usage" share={q.data.usage_reported} of="attempts received" />
-                    <Row label="No usage block (tokens and cost unknown)" share={q.data.no_usage_block} of="attempts received" />
+                    <Row label="No token counts sent (tokens and cost unknown)" share={q.data.no_usage_block} of="attempts received" />
                     <Row label="Model name present" share={q.data.model_known} of="attempts received" />
                     <Row label="Cost calculated here from usage and a list price" share={q.data.priced} of="attempts received" />
                     <Row label="Cost sent by your app" share={q.data.caller_cost} of="attempts received" note="Used as sent; not recalculated" />

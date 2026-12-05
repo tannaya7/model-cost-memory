@@ -7,7 +7,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useP, useProject } from "./project";
 import { RouteErrorBoundary } from "../shared/components/RouteErrorBoundary";
 import { useAlertsCount } from "../features/alerts/hooks/useAlertsCount";
-import { useLogout, useMe } from "../features/auth/hooks/useAuth";
+import { useMe } from "../features/auth/hooks/useAuth";
+import { SignOutConfirm } from "../ui/SignOutConfirm";
 import { jobTitle } from "../features/jobs/jobTitle";
 import { useJobs } from "../features/jobs/hooks/useJobs";
 import { useProjects } from "../features/projects/hooks/useProjects";
@@ -39,9 +40,10 @@ import { useModalFocus } from "../ui/useModalFocus";
 import { TourHost } from "../features/guide/TourHost";
 import { cx, Skeleton } from "../ui/primitives";
 import { ToastProvider } from "../ui/Toast";
+import { PlanNotice } from "../features/plan/PlanNotice";
 
 /** Which part of the tour points at which item (the tour looks for data-tour="..."). */
-const TOUR_TARGET: Record<string, string> = { Overview: "overview", "AI tasks": "tasks", "Smart compare": "compare", "Smart budget": "budget", Activity: "activity", Settings: "settings" };
+const TOUR_TARGET: Record<string, string> = { Overview: "overview", "AI tasks": "tasks", Models: "models", "Smart compare": "compare", "Smart budget": "budget", Activity: "activity", "MCP & Agents": "agents", "Cost analysis": "costs", "Cost planner": "planner", "Data coverage": "coverage", "Model trials": "trials", Settings: "settings" };
 
 const NAV = [
   { to: "/", label: "Overview", icon: IconOverview, end: true },
@@ -176,8 +178,6 @@ function AccountMenu({ onTour }: { onTour: () => void }) {
   const { mode } = useProject();
   const role = useMyRole();
   const { data: user } = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
   const initials = (user?.name || user?.email || "?").slice(0, 1).toUpperCase();
@@ -234,21 +234,7 @@ function AccountMenu({ onTour }: { onTour: () => void }) {
             {user && (
               <>
                 <div className="my-1 h-px bg-rule" />
-                <button
-                  type="button"
-                  title="Signs you out on every device"
-                  onClick={async () => {
-                    try {
-                      await logout.mutateAsync();
-                    } catch {
-                      /* signed out either way */
-                    }
-                    navigate("/");
-                  }}
-                  className="block w-full rounded-[10px] px-3 py-2 text-left text-sm text-dim hover:bg-surface-3 hover:text-ink"
-                >
-                  Sign out
-                </button>
+                <SignOutConfirm triggerClassName="block w-full rounded-[10px] px-3 py-2 text-left text-sm text-dim hover:bg-surface-3 hover:text-ink" />
               </>
             )}
           </motion.div>
@@ -449,9 +435,9 @@ function Sidebar({ collapsed, onToggle, alerts }: { collapsed: boolean; onToggle
       aria-label="Sidebar"
     >
       <div className={cx("flex h-16 shrink-0 items-center gap-2.5 border-b border-rule px-4", collapsed && "justify-center px-0")}>
-        <Link to={user ? "/projects" : p("/")} className="flex min-w-0 items-center gap-2.5" aria-label={collapsed ? (user ? "All projects" : "Overview") : `Model & Cost Memory, ${user ? "all projects" : "overview"}`}>
+        <Link to={user ? "/projects" : p("/")} className="flex min-w-0 items-center gap-2.5" aria-label={collapsed ? (user ? "All projects" : "Overview") : `TokenHeron, ${user ? "all projects" : "overview"}`}>
           <IconLogo size={28} />
-          {!collapsed && <span className="truncate text-[15px] font-semibold tracking-tight">Model &amp; Cost Memory</span>}
+          {!collapsed && <span className="truncate text-[15px] font-semibold tracking-tight">TokenHeron</span>}
         </Link>
         {!collapsed && (
           <button type="button" onClick={onToggle} aria-label="Collapse the sidebar" className="ml-auto grid h-8 w-8 place-items-center rounded-[8px] text-muted hover:bg-surface-2 hover:text-ink">
@@ -703,6 +689,7 @@ export function Frame() {
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.22, ease: "easeOut" }}
                   >
+                    <PlanNotice />
                     <Outlet />
                   </motion.div>
                 </AnimatePresence>

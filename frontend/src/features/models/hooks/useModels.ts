@@ -7,8 +7,9 @@ export interface ModelsFiltersState {
   q?: string;
 }
 
-export function useModels(filters: ModelsFiltersState) {
+export function useModels(filters: ModelsFiltersState, options: { enabled?: boolean } = {}) {
   return useInfiniteQuery({
+    enabled: options.enabled ?? true,
     queryKey: ["models", filters],
     queryFn: ({ pageParam }) =>
       fetchModels({

@@ -502,7 +502,8 @@ async def test_the_opt_in_also_covers_the_older_retirement_alerts_and_leaves_oth
 # ---- the endpoint and the setting ---------------------------------------------------------------------------------
 
 async def test_the_notices_endpoint_returns_what_a_person_needs_to_check_it(client, session):
-    await ready(session)
+    # the endpoint judges freshness against the real clock, so the sources are read now (a fixed date would turn stale as days pass)
+    await sync_sources(session, now=datetime.now(UTC), fetch=fixtures_fetch())
     from agent_memory.projects import create_project
 
     project, key = await create_project(session, "viaapi")
@@ -547,6 +548,7 @@ async def test_a_burst_alert_is_a_usage_heads_up_with_its_rule_in_the_detail(ses
     assert (d["window_minutes"], d["baseline_windows"], d["factor"], d["floor_tokens"], d["heads_up"]) == (60, 24, 3.0, 50_000, True)
     assert d["summary"].startswith("Usage heads-up:") and "not a prediction that your provider will limit you" in d["summary"]
     assert "cannot see short provider-side limits" in d["summary"]
+    assert "times a usual hour" in d["summary"] and "MCP & Agents" in d["summary"] and d["times_usual"] >= 2  # how big the jump is and where to look
 
 
 async def test_a_spike_under_the_volume_floor_is_never_reported(session):

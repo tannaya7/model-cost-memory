@@ -9,6 +9,7 @@ import { fetchRuns } from "../../features/runs/api/runsApi";
 import { RunDetailPanel } from "../../features/runs/components/RunDetailPanel";
 import type { Run } from "../../shared/api/types";
 import { Help } from "../../ui/Help";
+import { HealthFlagPills } from "../../features/health/HealthFlagPills";
 import { ErrorState, ModelName, Panel, PanelHeader, Pill, Skeleton } from "../../ui/primitives";
 
 const REMOVED = "The text of this call was removed after your retention period (see Settings). Only the numbers are kept.";
@@ -29,6 +30,7 @@ function Example({ title, run, onOpen }: { title: string; run: Run; onOpen: (id:
             <Pill tone={run.outcome === "PASS" ? "good" : run.outcome === "FAIL" ? "bad" : "neutral"}>
               {run.outcome === "PASS" ? "Correct" : run.outcome === "FAIL" ? "Wrong" : "Not checked yet"}
             </Pill>
+            <HealthFlagPills run={run} />
           </span>
           <span>{new Date(run.created_at).toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
         </div>

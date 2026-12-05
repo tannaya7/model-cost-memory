@@ -28,13 +28,14 @@ from typing import Literal
 from .stats import Sample, difference, paired_difference
 
 State = Literal["enough", "not_enough", "not_comparable", "no_recommendation"]
-BasisKind = Literal["deterministic", "human_label"]
+BasisKind = Literal["deterministic", "human_label", "rule_check"]
 MIN_PAIRED_PROMPTS = 30  # fewer shared prompts than this and a paired interval says too little to show
 
 BASIS: dict[str, tuple[BasisKind, str, str]] = {
     "ANSWER_KEY": ("deterministic", "A saved correct answer", "Each answer was compared with a saved correct answer by a fixed rule."),
     "SCHEMA": ("deterministic", "A fixed format", "Each answer was checked against a fixed format. That shows the answer is well formed, not that it is right."),
     "TEST_COMMAND": ("deterministic", "Your test command", "A test command you set up decided pass or fail, the same way every time."),
+    "RULES": ("rule_check", "Rule check (format and basic quality, not correctness)", "Each answer was judged by rules you set (for example valid JSON with certain fields, not empty, not too long). That shows the shape and basic quality of the answer, not that it is right."),
     "LATE_LABEL": ("human_label", "Labels your app reports", "Pass or fail comes from labels your app reports later, for example a person's review. We cannot see how a label was made: if a model graded it, it is that model's opinion, not proof."),
 }
 UNKNOWN_BASIS = ("human_label", "Reported by your app", "Pass or fail was reported by your app. We cannot see how it was decided.")
@@ -125,13 +126,16 @@ def limitations(*, unpaired: bool, effective_n: float | None, n_runs: int, windo
     out.append("Ranges are statistical approximations at the stated confidence. They describe your past checked answers, not a promise about future ones.")
     if basis.kind == "deterministic" and basis.label == "A fixed format":
         out.append("A format check shows an answer is well formed, not that it is correct.")
+    if basis.kind == "rule_check":
+        out.append("Format-checked only: the answers passed rules about their shape and basic quality, which does not show they are correct. "
+                   "A cheaper model can pass these rules and still be wrong more often.")
     if basis.kind == "human_label":
         out.append("We cannot see how labels were made, and a model-graded label is an opinion, not ground truth.")
     return out
 
 
 def classify(verdict: str, *, current_known: bool, app_chosen: bool, reference_passes_none: bool,
-             open_questions: bool, not_comparable_reason: str | None) -> tuple[State, str]:
+             open_questions: bool, not_comparable_reason: str | None, rule_check: bool = False) -> tuple[State, str]:
     """The evidence state and a one-line reason. `open_questions` is True when something cheaper or better is
     still unsure or below the evidence floor."""
     if app_chosen:
@@ -145,7 +149,12 @@ def classify(verdict: str, *, current_known: bool, app_chosen: bool, reference_p
     if verdict == "INSUFFICIENT_EVIDENCE":
         return "not_enough", "Not enough checked answers yet to judge the models. This is a valid answer, not a failure."
     if verdict in ("DOWNGRADE", "SWITCH"):
+        if rule_check:  # a weaker kind of evidence: never worded as a proven, safe move
+            return "enough", ("Format-checked only: both models passed your rules at a similar rate, which is not proof the answers are right. "
+                              "Treat this move as worth trying and look at some answers yourself first.")
         return "enough", "The rule's evidence requirements are met for this move."
     if open_questions:
         return "not_enough", "Keep the current model. Another model may be cheaper or better, but there is not enough evidence to say."
+    if rule_check:
+        return "enough", "Keep the current model. No other model is cheaper at the same format-checked quality (format-checked only, not correctness)."
     return "enough", "Keep the current model. No other model is proven cheaper at the same quality."

@@ -12,12 +12,30 @@ import { LegacyRedirect, ProjectScope, RequireUser } from "./app/project";
 import { Skeleton } from "./ui/primitives";
 import { projectPath } from "./shared/projectPath";
 
+import { MotionRoot } from "./shared/motion/MotionRoot";
 const Landing = lazy(() => import("./screens/Landing"));
 const SignIn = lazy(() => import("./screens/SignIn"));
 const Projects = lazy(() => import("./screens/Projects"));
 const NewProject = lazy(() => import("./screens/NewProject"));
 const Company = lazy(() => import("./screens/Company"));
 const CompanyOverview = lazy(() => import("./screens/CompanyOverview"));
+const CompanyTeams = lazy(() => import("./screens/CompanyTeams"));
+const CompanySizing = lazy(() => import("./screens/CompanySizing"));
+// The company portal (new). Screens other than Home are stubs until later steps fill them in.
+const PortalFrame = lazy(() => import("./screens/portal/PortalFrame"));
+const PortalHome = lazy(() => import("./screens/portal/Home"));
+const PortalTree = lazy(() => import("./screens/portal/Tree"));
+const PortalBreakdown = lazy(() => import("./screens/portal/Breakdown"));
+const PortalAdvisor = lazy(() => import("./screens/portal/Advisor"));
+const PortalModels = lazy(() => import("./screens/portal/Models"));
+const PortalPeople = lazy(() => import("./screens/portal/People"));
+const PortalSettings = lazy(() => import("./screens/portal/Settings"));
+const PortalAlerts = lazy(() => import("./screens/portal/Alerts"));
+const PortalExports = lazy(() => import("./screens/portal/Exports"));
+const PortalMe = lazy(() => import("./screens/portal/Me"));
+const PortalManager = lazy(() => import("./screens/portal/Manager"));
+const PortalWizard = lazy(() => import("./screens/portal/Wizard"));
+const DemoLanding = lazy(() => import("./screens/portal/DemoLanding"));
 const Welcome = lazy(() => import("./screens/Welcome"));
 const JoinCompany = lazy(() => import("./screens/JoinCompany"));
 const UseKey = lazy(() => import("./screens/UseKey"));
@@ -35,6 +53,7 @@ const Activity = lazy(() => import("./screens/Activity"));
 const Settings = lazy(() => import("./screens/Settings"));
 const RetestStart = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestStart })));
 const RetestRun = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestRun })));
+const PageNotFound = lazy(() => import("./screens/PageNotFound"));
 const NotFound = lazy(() => import("./screens/Retest").then((m) => ({ default: m.NotFound })));
 
 function Loading() {
@@ -62,6 +81,21 @@ function InProject({ to }: { to: string }) {
   return <Navigate to={`${projectPath(projectRef)}${to}`} replace />;
 }
 
+/** The pages inside the company frame. Paths are written in full so the older company pages keep their addresses. */
+const portalPages = (root: string) => [
+  { path: `${root}/home`, element: <PortalHome /> },
+  { path: `${root}/tree`, element: <PortalTree /> },
+  { path: `${root}/breakdown`, element: <PortalBreakdown /> },
+  { path: `${root}/advisor`, element: <PortalAdvisor /> },
+  { path: `${root}/models`, element: <PortalModels /> },
+  { path: `${root}/people`, element: <PortalPeople /> },
+  { path: `${root}/settings`, element: <PortalSettings /> },
+  { path: `${root}/alerts`, element: <PortalAlerts /> },
+  { path: `${root}/exports`, element: <PortalExports /> },
+  { path: `${root}/me`, element: <PortalMe /> },
+  { path: `${root}/manager`, element: <PortalManager /> },
+];
+
 const router = createBrowserRouter([
   { path: "/", element: page(<Landing />) },
   { path: "/signin", element: page(<SignIn />) },
@@ -72,11 +106,20 @@ const router = createBrowserRouter([
       { path: "/projects", element: page(<Projects />) },
       { path: "/projects/new", element: page(<NewProject />) },
       { path: "/welcome", element: page(<Welcome />) },
+      { path: "/company/new", element: page(<PortalWizard />) },
       { path: "/company/:orgId", element: page(<Company />) },
       { path: "/company/:orgId/overview", element: page(<CompanyOverview />) },
+      { path: "/company/:orgId/teams", element: page(<CompanyTeams />) },
+      { path: "/company/:orgId/sizing", element: page(<CompanySizing />) },
       { path: "/join/:token", element: page(<JoinCompany />) },
+      // The new company pages, inside their own frame (menu, phone bar, privacy line).
+      { element: page(<PortalFrame />), children: portalPages("/company/:orgId") },
     ],
   },
+  // The sample company: open to anyone, same pages, no sign-in.
+  { path: "/demo", element: page(<DemoLanding />) },
+  { path: "/demo/company/:orgId", element: <Navigate to="home" replace /> },
+  { element: page(<PortalFrame />), children: portalPages("/demo/company/:orgId") },
   {
     path: "/p/:projectRef",
     element: <ProjectScope />,
@@ -118,7 +161,7 @@ const router = createBrowserRouter([
   { path: "/history", element: <LegacyRedirect to="/jobs" /> },
   { path: "/limits", element: <LegacyRedirect to="/settings#limits" /> },
   { path: "/projects/:projectRef", element: <ProjectSettingsRedirect /> },
-  { path: "*", element: <Navigate to="/" replace /> },
+  { path: "*", element: page(<PageNotFound />) },
 ]);
 
 function ProjectSettingsRedirect() {
@@ -127,5 +170,10 @@ function ProjectSettingsRedirect() {
 }
 
 export default function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <MotionRoot />
+      <RouterProvider router={router} />
+    </>
+  );
 }

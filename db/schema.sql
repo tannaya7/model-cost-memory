@@ -1,4 +1,4 @@
--- Model & Cost Memory: database schema (PostgreSQL 16+)
+-- TokenHeron: database schema (PostgreSQL 16+)
 -- Source of truth: docs/ARCHITECTURE.md. Migrations (Alembic) will be generated from this in Week 2.
 -- This file runs ONLY when the database volume is empty (first start). Editing it later changes
 -- nothing on an existing database; from Week 2 on, Alembic migrations are the only way to change
@@ -25,7 +25,82 @@ CREATE TABLE organisations (                        -- a company workspace (0030
     name        TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
     created_by  UUID REFERENCES users(user_id) ON DELETE SET NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    deleted_at  TIMESTAMPTZ
+    deleted_at  TIMESTAMPTZ,
+    privacy_mode TEXT NOT NULL DEFAULT 'protected' CONSTRAINT organisations_privacy_mode_check CHECK (privacy_mode IN ('protected','small')),  -- (0054)
+    min_group   SMALLINT NOT NULL DEFAULT 5 CONSTRAINT organisations_min_group_check CHECK (min_group >= 3),  -- smallest group whose figures show (0054)
+    small_mode_activated_at TIMESTAMPTZ,
+    small_mode_activated_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    small_mode_grace_days SMALLINT NOT NULL DEFAULT 0 CONSTRAINT organisations_grace_days_check CHECK (small_mode_grace_days BETWEEN 0 AND 14),  -- (0057)
+    is_synthetic BOOLEAN NOT NULL DEFAULT false         -- true only for the invented sample company (0054)
+);
+
+CREATE TABLE teams (                                -- a named group in a company, with the plan its members use (0044)
+    team_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL REFERENCES organisations(org_id),
+    name        TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 60),
+    plan_name   TEXT CHECK (plan_name IS NULL OR length(plan_name) <= 80),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at  TIMESTAMPTZ,
+    parent_id   UUID REFERENCES teams(team_id),         -- the group this one sits inside; NULL = directly under the company (0053)
+    kind        TEXT CONSTRAINT teams_kind_check CHECK (kind IS NULL OR length(btrim(kind)) BETWEEN 1 AND 40),  -- a display label (0053)
+    depth       SMALLINT NOT NULL DEFAULT 1 CONSTRAINT teams_depth_check CHECK (depth BETWEEN 1 AND 6),  -- 1 = directly under the company (0053)
+    position    INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT teams_no_self_parent CHECK (parent_id IS NULL OR parent_id <> team_id)
+);
+CREATE INDEX idx_teams_parent ON teams (parent_id) WHERE parent_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_teams_org_parent_name ON teams (org_id, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(name)) WHERE deleted_at IS NULL;
+
+CREATE TABLE org_node_closure (                      -- every group with every group above it, and itself at depth 0; written only by auth/tree.py (0053)
+    org_id        UUID NOT NULL REFERENCES organisations(org_id),
+    ancestor_id   UUID NOT NULL REFERENCES teams(team_id),
+    descendant_id UUID NOT NULL REFERENCES teams(team_id),
+    depth         SMALLINT NOT NULL CHECK (depth BETWEEN 0 AND 5),
+    PRIMARY KEY (ancestor_id, descendant_id)
+);
+CREATE INDEX idx_org_node_closure_descendant ON org_node_closure (descendant_id);
+CREATE INDEX idx_org_node_closure_org ON org_node_closure (org_id);
+
+CREATE FUNCTION mcm_team_self_closure() RETURNS trigger AS $fn$   -- a group made by any code path gets its own closure row; auth/tree.py adds the rows above it (0053)
+BEGIN
+    INSERT INTO org_node_closure (org_id, ancestor_id, descendant_id, depth) VALUES (NEW.org_id, NEW.team_id, NEW.team_id, 0)
+    ON CONFLICT DO NOTHING;
+    RETURN NEW;
+END
+$fn$ LANGUAGE plpgsql;
+CREATE TRIGGER mcm_team_self_closure_ins AFTER INSERT ON teams FOR EACH ROW EXECUTE FUNCTION mcm_team_self_closure();
+
+CREATE TABLE org_node_roles (                        -- a manager limited to one group and the groups inside it; one per person per company (0053)
+    org_id     UUID NOT NULL REFERENCES organisations(org_id),
+    user_id    UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    node_id    UUID NOT NULL REFERENCES teams(team_id),
+    role       TEXT NOT NULL CONSTRAINT org_node_roles_role_check CHECK (role IN ('manager')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    PRIMARY KEY (org_id, user_id)
+);
+CREATE INDEX idx_org_node_roles_node ON org_node_roles (node_id);
+
+CREATE TABLE team_limits (                          -- the plan limit a team works under, as the admin states it (0044)
+    limit_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    team_id       UUID NOT NULL REFERENCES teams(team_id),
+    window_hours  INTEGER NOT NULL CHECK (window_hours > 0),
+    resets_at     TIMESTAMPTZ NOT NULL,
+    measure       TEXT NOT NULL CHECK (measure IN ('USD','TOKENS','REQUESTS','PERCENT')),
+    size          NUMERIC(16,4),
+    reported_used NUMERIC(5,4) CHECK (reported_used IS NULL OR (reported_used >= 0 AND reported_used <= 1)),
+    reported_at   TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (measure = 'PERCENT' OR size > 0)
+);
+CREATE UNIQUE INDEX uq_team_limits_window ON team_limits (team_id, window_hours);
+
+CREATE TABLE team_usage_archive (                   -- weekly totals of people who left, nobody attached (0044)
+    team_id     UUID NOT NULL REFERENCES teams(team_id),
+    week_start  DATE NOT NULL,
+    requests    BIGINT NOT NULL DEFAULT 0 CHECK (requests >= 0),
+    tokens      BIGINT NOT NULL DEFAULT 0 CHECK (tokens >= 0),
+    cost_usd    NUMERIC(14,6) NOT NULL DEFAULT 0 CHECK (cost_usd >= 0),
+    PRIMARY KEY (team_id, week_start)
 );
 
 CREATE TABLE memberships (                          -- who is in which company; leaving or removal ends the row
@@ -38,10 +113,15 @@ CREATE TABLE memberships (                          -- who is in which company; 
     joined_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at      TIMESTAMPTZ,
     job_role      TEXT CONSTRAINT memberships_job_role_check CHECK (job_role IN ('engineering','product','data_science','operations','support','finance','legal','other')),
+    team_id       UUID REFERENCES teams(team_id),   -- the team the member is in (0044)
+    share_usage   BOOLEAN NOT NULL DEFAULT false,   -- counts personal-project totals toward the team (0044)
+    connected_at  TIMESTAMPTZ,                      -- (0054)
+    counted_via_join_at TIMESTAMPTZ,
     PRIMARY KEY (org_id, user_id),
     CHECK ((status = 'active') = (ended_at IS NULL))
 );
 CREATE INDEX idx_memberships_user ON memberships (user_id) WHERE status = 'active';
+CREATE INDEX idx_memberships_team ON memberships (team_id) WHERE team_id IS NOT NULL;
 
 CREATE TABLE org_notice_acks (                     -- a person was shown a version of a company's notice (0031); not a legal consent
     org_id           UUID NOT NULL REFERENCES organisations(org_id),
@@ -50,6 +130,22 @@ CREATE TABLE org_notice_acks (                     -- a person was shown a versi
     acknowledged_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, user_id, version)
 );
+
+CREATE TABLE org_privacy_changes (                  -- a request to change the privacy mode, and the wait for the new notice (0057)
+    change_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                  UUID NOT NULL REFERENCES organisations(org_id),
+    changed_by              UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    from_mode               TEXT NOT NULL CONSTRAINT org_privacy_changes_from_check CHECK (from_mode IN ('protected','small')),
+    to_mode                 TEXT NOT NULL CONSTRAINT org_privacy_changes_to_check CHECK (to_mode IN ('protected','small')),
+    min_group               SMALLINT NOT NULL CONSTRAINT org_privacy_changes_k_check CHECK (min_group >= 3),
+    grace_days              SMALLINT NOT NULL DEFAULT 0 CONSTRAINT org_privacy_changes_grace_check CHECK (grace_days BETWEEN 0 AND 14),
+    notice_version_required TEXT NOT NULL,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    effective_at            TIMESTAMPTZ,
+    status                  TEXT NOT NULL DEFAULT 'pending' CONSTRAINT org_privacy_changes_status_check CHECK (status IN ('pending','active','cancelled'))
+);
+CREATE UNIQUE INDEX uq_org_privacy_changes_pending ON org_privacy_changes (org_id) WHERE status = 'pending';
+CREATE INDEX idx_org_privacy_changes_org ON org_privacy_changes (org_id, created_at DESC);
 
 CREATE TABLE org_invites (                          -- single-use, expiring; only a hash of the token is stored
     invite_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -62,7 +158,8 @@ CREATE TABLE org_invites (                          -- single-use, expiring; onl
     expires_at  TIMESTAMPTZ NOT NULL,
     used_at     TIMESTAMPTZ,
     used_by     UUID REFERENCES users(user_id) ON DELETE SET NULL,
-    revoked_at  TIMESTAMPTZ
+    revoked_at  TIMESTAMPTZ,
+    team_id     UUID REFERENCES teams(team_id)      -- joins this team on accepting (0044)
 );
 CREATE INDEX idx_org_invites_org ON org_invites (org_id, created_at DESC);
 
@@ -85,6 +182,14 @@ CREATE TABLE projects (
     webhook_url   TEXT,                             -- regression alerts; optional
     billing_mode  TEXT NOT NULL DEFAULT 'per_use'   -- how the project pays for AI (0021)
         CONSTRAINT projects_billing_mode_check CHECK (billing_mode IN ('per_use','subscription','both')),
+    plan          TEXT NOT NULL DEFAULT 'pro'       -- free or pro; existing rows are pro, new projects get free in code (0042)
+        CONSTRAINT projects_plan_check CHECK (plan IN ('free','pro')),
+    plan_fee_usd_month NUMERIC(10,2)                -- what the owner pays a month; an input to an estimate (0041)
+        CONSTRAINT projects_plan_fee_check CHECK (plan_fee_usd_month >= 0 AND plan_fee_usd_month <= 100000),
+    plan_notice   TEXT                              -- 'pro' or 'free' until the owner has seen the plan change (0047)
+        CONSTRAINT projects_plan_notice_check CHECK (plan_notice IN ('pro','free')),
+    otlp_first_event_at TIMESTAMPTZ,                -- a flat-plan tool (Claude Code) first sent telemetry (0045)
+    otlp_last_event_at TIMESTAMPTZ,                 -- and most recently
     budget_timezone TEXT NOT NULL DEFAULT 'UTC',    -- IANA timezone the budget month and days are counted in (0025)
     budget_alert_levels INTEGER[] NOT NULL DEFAULT '{85,95}'  -- percent of the budget that raise an in-app alert (0025)
         CONSTRAINT projects_budget_levels_check CHECK (cardinality(budget_alert_levels) <= 6
@@ -95,26 +200,48 @@ CREATE TABLE projects (
     ai_summary_consent BOOLEAN NOT NULL DEFAULT FALSE,         -- figures may be sent to an outside AI for a summary: opt in (0027)
     store_tool_arguments BOOLEAN NOT NULL DEFAULT false,  -- opt in to keeping tool-call arguments
     retest_monthly_cap_usd NUMERIC(8,2) NOT NULL DEFAULT 10,
-    webhook_secret TEXT,                            -- signs webhook payloads (HMAC-SHA256)
+    webhook_secret TEXT,                            -- signs webhook payloads (HMAC-SHA256). Legacy plaintext; the app writes the encrypted column (0051)
+    webhook_url_encrypted TEXT,                     -- the webhook address, encrypted (0051)
+    webhook_secret_encrypted TEXT,                  -- the signing secret, encrypted (0051)
     retest_allowed BOOLEAN NOT NULL DEFAULT true,   -- project-wide switch, on top of each job's consent
     auto_retests BOOLEAN NOT NULL DEFAULT false,    -- automatic paid replays: opt in (0032)
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     owner_user_id UUID REFERENCES users(user_id),   -- NULL = created by the operator script
     organisation_id UUID REFERENCES organisations(org_id),  -- NULL = a personal project; set = a company project (0030)
+    team_id       UUID REFERENCES teams(team_id),   -- the one team a company project belongs to (0044)
+    contributes_to_team_id UUID REFERENCES teams(team_id),  -- a personal project whose TOTALS count toward its owner's team (0044)
     name          TEXT,                             -- display name chosen in the web app
     key_prefix    TEXT,                             -- first characters of the live key, for display
-    content_retention_days INTEGER NOT NULL DEFAULT 90  -- days runs keep their prompt and answer (0015)
+    content_retention_days INTEGER NOT NULL DEFAULT 30  -- days runs keep their prompt and answer (0015)
         CONSTRAINT projects_retention_check CHECK (content_retention_days BETWEEN 1 AND 3650),
     monthly_budget_usd NUMERIC(12,2)                -- optional soft budget; alerts only (0018)
         CONSTRAINT projects_budget_check CHECK (monthly_budget_usd IS NULL OR monthly_budget_usd > 0),
-    task_summary_consent BOOLEAN NOT NULL DEFAULT false  -- opt in to an AI-written task summary (0019)
+    task_summary_consent BOOLEAN NOT NULL DEFAULT false,  -- opt in to an AI-written task summary (0019)
+    text_readable_by_key BOOLEAN NOT NULL DEFAULT false,  -- a company project's key may read stored text: an audited setting (0052)
+    key_text_grandfathered BOOLEAN NOT NULL DEFAULT false, -- existing company projects: the current key still reads text until it is replaced (0052)
+    kind          TEXT NOT NULL DEFAULT 'normal' CONSTRAINT projects_kind_check CHECK (kind IN ('normal','seat'))  -- seat = a person's private project made by the join command (0054)
 );
+CREATE FUNCTION mcm_clear_encrypted_webhook() RETURNS trigger AS $fn$   -- a removal that only clears the plaintext also clears the encrypted copy (0051)
+BEGIN
+    IF NEW.webhook_url IS NULL AND NEW.webhook_secret IS NULL
+       AND NEW.webhook_url_encrypted IS NOT DISTINCT FROM OLD.webhook_url_encrypted
+       AND NEW.webhook_secret_encrypted IS NOT DISTINCT FROM OLD.webhook_secret_encrypted THEN
+        NEW.webhook_url_encrypted := NULL;
+        NEW.webhook_secret_encrypted := NULL;
+    END IF;
+    RETURN NEW;
+END
+$fn$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_projects_clear_encrypted_webhook BEFORE UPDATE OF webhook_url, webhook_secret ON projects
+    FOR EACH ROW EXECUTE FUNCTION mcm_clear_encrypted_webhook();
 CREATE INDEX idx_projects_owner ON projects(owner_user_id);
 CREATE INDEX idx_projects_key_hash ON projects(api_key_hash);   -- every key-carrying request looks the project up by this (0033)
 CREATE UNIQUE INDEX uq_projects_owner_slug ON projects(owner_user_id, slug) WHERE owner_user_id IS NOT NULL AND organisation_id IS NULL;
 CREATE UNIQUE INDEX uq_projects_ownerless_slug ON projects(slug) WHERE owner_user_id IS NULL AND organisation_id IS NULL;
 CREATE UNIQUE INDEX uq_projects_org_slug ON projects(organisation_id, slug) WHERE organisation_id IS NOT NULL;
 CREATE INDEX idx_projects_org ON projects(organisation_id) WHERE organisation_id IS NOT NULL;
+CREATE INDEX idx_projects_team ON projects(team_id) WHERE team_id IS NOT NULL;
+CREATE INDEX idx_projects_contributes ON projects(contributes_to_team_id) WHERE contributes_to_team_id IS NOT NULL;
 
 CREATE TABLE provider_keys (                        -- the customer's key for re-tests, asked for when first needed
     project_id   TEXT PRIMARY KEY REFERENCES projects(project_id),
@@ -131,8 +258,9 @@ CREATE TABLE jobs (
     name          TEXT NOT NULL,                    -- 'invoice-extract'
     description   TEXT,                             -- shown in the job list
     check_kind    TEXT NOT NULL CHECK (check_kind IN
-                    ('ANSWER_KEY','TEST_COMMAND','SCHEMA','LATE_LABEL')),
+                    ('ANSWER_KEY','TEST_COMMAND','SCHEMA','LATE_LABEL','RULES')),
     check_config  JSONB NOT NULL,
+    check_version INT NOT NULL DEFAULT 1,           -- raised on every edit of a RULES task's rules (0043)
     retest_consent BOOLEAN NOT NULL DEFAULT false, -- may prompts go to another provider?
     UNIQUE (project_id, name)
 );
@@ -168,10 +296,31 @@ CREATE TABLE retests (                              -- replaying sampled past ru
 CREATE INDEX idx_retests_queued ON retests(created_at) WHERE status = 'QUEUED';
 CREATE INDEX idx_retests_job ON retests(job_id, created_at DESC);
 
+CREATE TABLE call_groups (                           -- calls held until a person names them (0040)
+    group_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  TEXT NOT NULL REFERENCES projects(project_id),
+    group_key   TEXT,                                -- HMAC of the client's fingerprint under a per-project key; NULL once purged
+    key_id      TEXT NOT NULL DEFAULT 'v1',
+    call_site   TEXT,
+    model       TEXT,
+    first_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    run_count   INTEGER NOT NULL DEFAULT 0,
+    sample      TEXT,                                -- at most 500 characters, only when the app chose to send text
+    status      TEXT NOT NULL DEFAULT 'candidate' CONSTRAINT call_groups_status_check
+                CHECK (status IN ('candidate','named','ignored','merged')),
+    job_id      UUID REFERENCES jobs(job_id),
+    merged_into UUID REFERENCES call_groups(group_id),
+    UNIQUE (project_id, group_key)
+);
+CREATE INDEX idx_call_groups_project_status ON call_groups(project_id, status);
+
 CREATE TABLE runs (
     run_id            UUID PRIMARY KEY,                  -- supplied by the SDK, so a retried send
                                                          -- hits the same row (INSERT ... ON CONFLICT DO NOTHING)
-    job_id            UUID NOT NULL REFERENCES jobs(job_id),
+    job_id            UUID REFERENCES jobs(job_id),      -- NULL only while the call is held in an unnamed group (0040)
+    group_id          UUID REFERENCES call_groups(group_id),   -- (0040)
+    CONSTRAINT runs_job_or_group_check CHECK (job_id IS NOT NULL OR group_id IS NOT NULL),
     project_id        TEXT NOT NULL REFERENCES projects(project_id),
     prompt            TEXT,                         -- NULL once retention cleared it (0015)
     prompt_hash       TEXT NOT NULL,                -- dedupe + cache key: HMAC of the prompt's SHA-256 under a per-project key (0037)
@@ -191,6 +340,7 @@ CREATE TABLE runs (
     outcome           TEXT NOT NULL DEFAULT 'UNKNOWN'
                         CHECK (outcome IN ('PASS','FAIL','UNKNOWN')),
     outcome_reason    TEXT,                         -- why it passed, failed or is unknown
+    check_source      TEXT,                         -- CLIENT_RULES or SERVER_RULES for a rule-checked run, else NULL (0043)
     run_kind          TEXT NOT NULL DEFAULT 'PRODUCTION'
                         CHECK (run_kind IN ('PRODUCTION','RETEST')),   -- no SHADOW kind (0035)
     memory_type       TEXT NOT NULL DEFAULT 'EPISODIC'   -- one run
@@ -210,6 +360,7 @@ CREATE TABLE runs (
     content_removed_at TIMESTAMPTZ,                 -- when retention cleared prompt, output, tool calls, answer key, embedding (0015)
     agent             TEXT,                         -- which agent or role made the call (0017)
     feature           TEXT,                         -- the customer's own feature label: optional, not verified (0038)
+    health_flags      TEXT[] NOT NULL DEFAULT '{}',   -- 'something looks off' labels from a tool's own telemetry; never pass/fail (0046)
     data_flags        TEXT[],                       -- quality flags found when the call was recorded; NULL = none found (0039)
     trace_id          TEXT,                         -- shared by every call serving one user task (0017)
     span_id           TEXT,                         -- this call's own id, chosen by the app (0029)
@@ -230,6 +381,7 @@ CREATE TABLE runs (
         ('PRICED','PARTLY_PRICED','CALLER_COST','NO_USAGE','UNPRICED_UNKNOWN_MODEL','UNPRICED_NOT_YET_EFFECTIVE',
          'UNPRICED_EXPIRED'))
 );
+CREATE INDEX idx_runs_group ON runs(group_id) WHERE group_id IS NOT NULL;   -- (0040)
 CREATE INDEX idx_runs_content_kept ON runs(created_at) WHERE content_removed_at IS NULL;
 CREATE INDEX idx_runs_retest ON runs(retest_id) WHERE retest_id IS NOT NULL;
 CREATE INDEX idx_runs_job_model ON runs(job_id, model, model_version);
@@ -312,7 +464,7 @@ CREATE TABLE alerts (
     alert_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     job_id         UUID NOT NULL REFERENCES jobs(job_id),
     kind           TEXT NOT NULL CHECK (kind IN
-                     ('VERSION_REGRESSION','SILENT_DROP','MODEL_DEPRECATED','TOKEN_BURST','BUDGET','TRIAL_BUDGET','MODEL_RETIRING','MODEL_NOTICE')),
+                     ('VERSION_REGRESSION','SILENT_DROP','MODEL_DEPRECATED','TOKEN_BURST','BUDGET','TRIAL_BUDGET','MODEL_RETIRING','MODEL_NOTICE','LIMIT_RISK','CALL_OUTLIER')),
     detail         JSONB NOT NULL,                  -- rates before/after, p-value, run ids
     delivered_at   TIMESTAMPTZ,                     -- null until the webhook accepts it
     resolved_at    TIMESTAMPTZ,
@@ -532,3 +684,190 @@ CREATE TABLE ingest_duplicates (                     -- how often an already-rec
     duplicates INTEGER NOT NULL DEFAULT 0 CHECK (duplicates >= 0),
     PRIMARY KEY (project_id, day)
 );
+
+CREATE TABLE health_pending (                        -- a tool_result / api_error that arrived before its run; applied then deleted, purged after 10 minutes (0046)
+    project_id  TEXT NOT NULL REFERENCES projects(project_id) ON DELETE CASCADE,
+    request_id  TEXT NOT NULL,
+    flag        TEXT NOT NULL,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (project_id, request_id, flag)
+);
+
+CREATE TABLE health_daily (                          -- API errors / refusals that never got a run, per project, UTC day, source and flag (0046)
+    project_id TEXT NOT NULL REFERENCES projects(project_id) ON DELETE CASCADE,
+    day        DATE NOT NULL,
+    source     TEXT NOT NULL,
+    flag       TEXT NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+    PRIMARY KEY (project_id, day, source, flag)
+);
+
+CREATE TABLE plan_requests (                         -- a project owner asking for Pro; paid outside the app, switched by the server owner (0047)
+    request_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id   TEXT NOT NULL REFERENCES projects(project_id) ON DELETE CASCADE,
+    user_id      UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    status       TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT plan_requests_status_check CHECK (status IN ('pending','done','withdrawn')),
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolved_at  TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX uq_plan_requests_pending ON plan_requests (project_id) WHERE status = 'pending';
+
+CREATE TABLE email_outbox (                          -- emails waiting to be sent or already handled; sent rows purged after 30 days (0050)
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind            TEXT NOT NULL,
+    recipient_email TEXT NOT NULL,
+    subject         TEXT NOT NULL,
+    body_text       TEXT NOT NULL,
+    body_html       TEXT,
+    category        TEXT NOT NULL
+        CONSTRAINT email_outbox_category_check CHECK (category IN ('transactional','alert','digest')),
+    status          TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT email_outbox_status_check CHECK (status IN ('pending','sent','failed','given_up','suppressed')),
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_error      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    sent_at         TIMESTAMPTZ,
+    dedupe_key      TEXT UNIQUE,
+    project_id      TEXT REFERENCES projects(project_id) ON DELETE SET NULL,
+    org_id          UUID REFERENCES organisations(org_id) ON DELETE SET NULL
+);
+CREATE INDEX idx_email_outbox_due ON email_outbox (next_attempt_at) WHERE status IN ('pending','failed');
+CREATE INDEX idx_email_outbox_sent ON email_outbox (sent_at);
+
+CREATE TABLE email_suppressions (                    -- an address that gets no non-transactional mail of this category (unsubscribed or bounced); 'all' covers every category (0050)
+    email           TEXT NOT NULL,
+    category        TEXT NOT NULL,
+    unsubscribed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reason          TEXT NOT NULL DEFAULT 'unsubscribed',
+    PRIMARY KEY (email, category)
+);
+
+CREATE TABLE plan_catalog (                          -- a plan a provider sells, with its dated price; org_id NULL = global default row (0055)
+    catalog_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                UUID REFERENCES organisations(org_id),
+    plan_key              TEXT NOT NULL CHECK (length(plan_key) BETWEEN 1 AND 60),
+    provider              TEXT NOT NULL CHECK (length(provider) BETWEEN 1 AND 60),
+    name                  TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
+    seat_kind             TEXT NOT NULL CONSTRAINT plan_catalog_seat_kind_check
+                          CHECK (seat_kind IN ('individual','team_standard','team_premium','enterprise','api')),
+    fee_usd_month         NUMERIC(10,2) CHECK (fee_usd_month IS NULL OR fee_usd_month >= 0),
+    fee_note              TEXT,
+    multiple_of_reference NUMERIC(8,2),
+    allowance_usd_week    NUMERIC(12,4),
+    allowance_usd_month   NUMERIC(12,4),
+    allowance_source      TEXT NOT NULL DEFAULT 'unknown' CONSTRAINT plan_catalog_allowance_source_check
+                          CHECK (allowance_source IN ('published','typed','calibrated','unknown')),
+    min_seats             INTEGER,
+    max_seats             INTEGER,
+    source_label          TEXT,
+    source_url            TEXT,
+    as_of                 DATE,
+    label                 TEXT,
+    archived_at           TIMESTAMPTZ,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX uq_plan_catalog_key ON plan_catalog (COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid), plan_key);
+
+CREATE TABLE org_accounts (                          -- one thing a company pays a provider for: an API key or a group of seats; never a person's login (0055)
+    account_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                  UUID NOT NULL REFERENCES organisations(org_id),
+    name                    TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
+    provider                TEXT NOT NULL CHECK (length(provider) BETWEEN 1 AND 60),
+    kind                    TEXT NOT NULL CONSTRAINT org_accounts_kind_check CHECK (kind IN ('api_key','seat_group','other')),
+    plan_id                 UUID REFERENCES plan_catalog(catalog_id),
+    seats                   INTEGER CHECK (seats IS NULL OR seats >= 0),
+    fee_usd_month_override  NUMERIC(10,2) CHECK (fee_usd_month_override IS NULL OR fee_usd_month_override >= 0),
+    billing_cadence         TEXT NOT NULL DEFAULT 'monthly' CONSTRAINT org_accounts_cadence_check CHECK (billing_cadence IN ('monthly','annual')),
+    renewal_date            DATE,
+    home_node_id            UUID REFERENCES teams(team_id),
+    archived_at             TIMESTAMPTZ,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_org_accounts_org ON org_accounts (org_id) WHERE archived_at IS NULL;
+
+CREATE TABLE org_account_nodes (                     -- how many of an account's seats sit in which group; typed numbers, effective-dated (0055)
+    seat_group_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id     UUID NOT NULL REFERENCES org_accounts(account_id),
+    node_id        UUID NOT NULL REFERENCES teams(team_id),
+    seats          INTEGER NOT NULL CHECK (seats >= 0),
+    effective_from DATE NOT NULL DEFAULT CURRENT_DATE,
+    effective_to   DATE,
+    CHECK (effective_to IS NULL OR effective_to >= effective_from)
+);
+CREATE INDEX idx_org_account_nodes_node ON org_account_nodes (node_id);
+CREATE INDEX idx_org_account_nodes_account ON org_account_nodes (account_id);
+
+ALTER TABLE projects ADD COLUMN account_id UUID REFERENCES org_accounts(account_id);   -- the account a project bills under (0055)
+CREATE INDEX idx_projects_account ON projects (account_id) WHERE account_id IS NOT NULL;
+ALTER TABLE team_limits ADD COLUMN seat_group_id UUID REFERENCES org_account_nodes(seat_group_id);   -- (0055)
+
+CREATE TABLE team_extra_usage (                      -- extra usage a group paid beyond its plan in a month, as typed (0055)
+    team_id             UUID NOT NULL REFERENCES teams(team_id),
+    month               DATE NOT NULL,
+    extra_usage_usd     NUMERIC(12,2) NOT NULL CHECK (extra_usage_usd >= 0),
+    extra_price_vs_list NUMERIC(6,3),
+    PRIMARY KEY (team_id, month)
+);
+
+CREATE TABLE advisor_settings (                      -- the plan advisor's per-group knobs (0055)
+    org_id                    UUID NOT NULL REFERENCES organisations(org_id),
+    team_id                   UUID NOT NULL REFERENCES teams(team_id),
+    skew_k                    NUMERIC(5,2) NOT NULL DEFAULT 1.6 CHECK (skew_k >= 1),
+    growth_pct                NUMERIC(5,1) NOT NULL DEFAULT 25 CHECK (growth_pct >= 0),
+    all_use_tracked_confirmed BOOLEAN NOT NULL DEFAULT false,
+    PRIMARY KEY (org_id, team_id)
+);
+
+CREATE TABLE advisor_scenarios (                     -- an admin's saved plan choices per group (0055)
+    scenario_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL REFERENCES organisations(org_id),
+    name        TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
+    choices     JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_by  UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_advisor_scenarios_org ON advisor_scenarios (org_id);
+
+CREATE TABLE plan_advice_snapshots (                 -- what the advisor said about a group at a moment (0055)
+    snapshot_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id              UUID NOT NULL REFERENCES organisations(org_id),
+    team_id             UUID NOT NULL REFERENCES teams(team_id),
+    computed_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    seat_group_ids      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    recommended_plan_id UUID REFERENCES plan_catalog(catalog_id),
+    cost_now            NUMERIC(12,2),
+    cost_recommended    NUMERIC(12,2),
+    saving_low          NUMERIC(12,2),
+    saving_base         NUMERIC(12,2),
+    saving_high         NUMERIC(12,2),
+    confidence          TEXT,
+    reasons             JSONB NOT NULL DEFAULT '[]'::jsonb,
+    inputs_hash         TEXT,
+    rule_version        TEXT,
+    applied_at          TIMESTAMPTZ
+);
+CREATE INDEX idx_plan_advice_snapshots_team ON plan_advice_snapshots (team_id, computed_at);
+
+-- Join codes and the seat project's company link (0056)
+CREATE TABLE join_codes (                            -- a single-use code swapped in a terminal for a private seat project and key; only the hash is stored
+    code_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code_hash      TEXT NOT NULL UNIQUE,
+    org_id         UUID NOT NULL REFERENCES organisations(org_id),
+    team_id        UUID REFERENCES teams(team_id),
+    user_id        UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    role           TEXT NOT NULL CONSTRAINT join_codes_role_check CHECK (role IN ('owner','admin','member','viewer')),
+    made_by        UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    intended_email TEXT,
+    intended_name  TEXT,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at     TIMESTAMPTZ NOT NULL,
+    used_at        TIMESTAMPTZ,
+    withdrawn_at   TIMESTAMPTZ
+);
+CREATE INDEX idx_join_codes_person ON join_codes (org_id, user_id) WHERE used_at IS NULL AND withdrawn_at IS NULL;
+ALTER TABLE projects ADD COLUMN seat_org_id UUID REFERENCES organisations(org_id);   -- the company a seat project was made for; never returned to a company screen (0056)
+CREATE UNIQUE INDEX uq_projects_seat ON projects (owner_user_id, seat_org_id) WHERE kind = 'seat' AND seat_org_id IS NOT NULL;
+ALTER TABLE org_invites ADD COLUMN token_enc TEXT;          -- the invite token, encrypted, so the link can be shown again (0056)
+ALTER TABLE org_invites ADD COLUMN refreshed_at TIMESTAMPTZ;

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildPayload, cleanFeature, createRecorder, legacyColumns, readOutput, readUsage } from "../src/index.js";
+// A developer's own TOKENHERON_ settings must never reach these tests.
+for (const name of Object.keys(process.env)) if (name.startsWith("TOKENHERON_")) delete process.env[name];
 
 const cases = JSON.parse(readFileSync(fileURLToPath(new URL("../../fixtures/usage_cases.json", import.meta.url)), "utf8"));
 
@@ -79,11 +81,11 @@ function fakeFetch(statuses) {
 
 test("sends to /v1/runs with the key, once, and says it worked", async () => {
   const { send, calls } = fakeFetch([202]);
-  const mcm = createRecorder({ apiUrl: "https://mcm.example.com/", apiKey: "mcm_live_testkey", fetch: send });
-  assert.equal(await mcm.record("read-invoices", { prompt: "p", response: openai }), true);
+  const heron = createRecorder({ apiUrl: "https://mcm.example.com/", apiKey: "th_live_testkey", fetch: send });
+  assert.equal(await heron.record("read-invoices", { prompt: "p", response: openai }), true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://mcm.example.com/v1/runs");
-  assert.equal(calls[0].init.headers["X-API-Key"], "mcm_live_testkey");
+  assert.equal(calls[0].init.headers["X-API-Key"], "th_live_testkey");
   assert.equal(JSON.parse(calls[0].init.body).job, "read-invoices");
 });
 
@@ -99,28 +101,28 @@ test("retries a server error and then succeeds, but never retries a rejection", 
 test("never rejects or throws, even when the dashboard is down for good or the call is malformed", async () => {
   const errors = [];
   const down = fakeFetch(["throw"]);
-  const mcm = createRecorder({ apiUrl: "http://x", apiKey: "k", fetch: down.send, retries: 1, onError: (e) => errors.push(e) });
-  assert.equal(await mcm.record("t", { prompt: "p", response: openai }), false);
+  const heron = createRecorder({ apiUrl: "http://x", apiKey: "k", fetch: down.send, retries: 1, onError: (e) => errors.push(e) });
+  assert.equal(await heron.record("t", { prompt: "p", response: openai }), false);
   assert.equal(down.calls.length, 2);
   assert.ok(errors.length >= 1);
-  assert.equal(await mcm.record("t", undefined), false); // a malformed call is dropped quietly
+  assert.equal(await heron.record("t", undefined), false); // a malformed call is dropped quietly
 });
 
 test("a slow dashboard is cut off by the timeout instead of hanging the app", async () => {
   const slow = async (_url, init) => new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted"))));
-  const mcm = createRecorder({ apiUrl: "http://x", apiKey: "k", fetch: slow, timeoutMs: 30, retries: 0 });
+  const heron = createRecorder({ apiUrl: "http://x", apiKey: "k", fetch: slow, timeoutMs: 30, retries: 0 });
   const started = Date.now();
-  assert.equal(await mcm.record("t", { prompt: "p", response: openai }), false);
+  assert.equal(await heron.record("t", { prompt: "p", response: openai }), false);
   assert.ok(Date.now() - started < 1000);
 });
 
-test("reads MCM_API_URL and MCM_API_KEY from the environment", async () => {
-  process.env.MCM_API_URL = "https://env.example.com";
-  process.env.MCM_API_KEY = "mcm_live_fromenv";
+test("reads TOKENHERON_API_URL and TOKENHERON_API_KEY from the environment", async () => {
+  process.env.TOKENHERON_API_URL = "https://env.example.com";
+  process.env.TOKENHERON_API_KEY = "th_live_fromenv";
   const { send, calls } = fakeFetch([202]);
   await createRecorder({ fetch: send }).record("t", { prompt: "p", response: openai });
   assert.equal(calls[0].url, "https://env.example.com/v1/runs");
-  assert.equal(calls[0].init.headers["X-API-Key"], "mcm_live_fromenv");
+  assert.equal(calls[0].init.headers["X-API-Key"], "th_live_fromenv");
 });
 
 test("the feature label is optional, sent only when given, and made safe instead of getting the call refused", () => {

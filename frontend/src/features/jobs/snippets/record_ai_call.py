@@ -34,9 +34,9 @@ def record_ai_call(task, prompt, answer, model, model_version, provider, usage=N
                 "latency_ms": latency_ms, "prompt_version": prompt_version,
             }
             request = urllib.request.Request(
-                os.environ["MCM_API_URL"].rstrip("/") + "/v1/runs",
+                os.environ["TOKENHERON_API_URL"].rstrip("/") + "/v1/runs",
                 data=json.dumps({k: v for k, v in body.items() if v is not None}).encode(),
-                headers={"X-API-Key": os.environ["MCM_API_KEY"], "Content-Type": "application/json"},
+                headers={"X-API-Key": os.environ["TOKENHERON_API_KEY"], "Content-Type": "application/json"},
                 method="POST",
             )
             urllib.request.urlopen(request, timeout=5).close()

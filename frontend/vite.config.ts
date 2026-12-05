@@ -100,6 +100,7 @@ function mockApiPlugin(): Plugin {
 // and works from the same origin as the API in production.
 export default defineConfig(() => {
   const isMock = process.env.VITE_USE_MOCK === "true";
+  const api = process.env.VITE_API_TARGET || "http://127.0.0.1:8000";
   return {
     plugins: [react(), tailwindcss(), dropMockServiceWorker(isMock), isMock ? mockApiPlugin() : null],
     server: {
@@ -107,9 +108,9 @@ export default defineConfig(() => {
       proxy: isMock
         ? undefined
         : {
-            "/v1": "http://127.0.0.1:8000",
-            "/auth": "http://127.0.0.1:8000",
-            "/healthz": "http://127.0.0.1:8000",
+            "/v1": api,
+            "/auth": api,
+            "/healthz": api,
           },
     },
     test: {
