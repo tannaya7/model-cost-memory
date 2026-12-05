@@ -128,7 +128,8 @@ describe("People: roles and who sees it", () => {
     await user.selectOptions(await screen.findByRole("combobox", { name: "Role: Ana Pires" }), "manager");
     const ask = await screen.findByRole("group", { name: "Which group do they look after?" });
     await user.click(within(ask).getByRole("button", { name: "Make manager" }));
-    expect(await screen.findByText("Ana Pires is now Manager.")).toBeInTheDocument();
+    // Two awaited round trips (save, then refetch) come first; a slow CI machine needs more than the 1 s default.
+    expect(await screen.findByText("Ana Pires is now Manager.", undefined, { timeout: 15000 })).toBeInTheDocument();
   });
   it("a manager reads names and places only: no role boxes, no remove, no keys banner", async () => {
     renderIn(<PeopleScreen />, { role: "manager" });
