@@ -127,7 +127,10 @@ describe("People: roles and who sees it", () => {
     renderIn(<PeopleScreen />, { role: "owner" });
     await user.selectOptions(await screen.findByRole("combobox", { name: "Role: Ana Pires" }), "manager");
     const ask = await screen.findByRole("group", { name: "Which group do they look after?" });
-    await user.click(within(ask).getByRole("button", { name: "Make manager" }));
+    // The button stays disabled until the group list has arrived; a slow CI machine clicks before that and the click does nothing.
+    const make = within(ask).getByRole("button", { name: "Make manager" });
+    await waitFor(() => expect(make).toBeEnabled(), { timeout: 15000 });
+    await user.click(make);
     // Two awaited round trips (save, then refetch) come first; a slow CI machine needs more than the 1 s default.
     expect(await screen.findByText("Ana Pires is now Manager.", undefined, { timeout: 15000 })).toBeInTheDocument();
   });
