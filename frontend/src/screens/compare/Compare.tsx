@@ -17,6 +17,7 @@ import { ButtonLink, cx, EmptyState, Panel, Pill, Skeleton } from "../../ui/prim
 import { useProject as useAccountProject } from "../../features/projects/hooks/useProjects";
 import { CompareChart } from "./CompareChart";
 import { DifferenceChart } from "./DifferenceChart";
+import { ProviderFilter } from "./ProviderFilter";
 import { UntestedList } from "./UntestedList";
 import { CostIdeasList } from "./CostIdeasList";
 import { costIdeas } from "./costIdeas";
@@ -163,6 +164,7 @@ export default function Compare() {
 
   const all = (daily.data ?? []) as TokenPoint[];
   const mine = all.filter((d) => d.job === jobName);
+  const usedProviders = [...new Set(all.map((d) => catalog.find((c) => c.model === d.model || c.model.startsWith(d.model))?.provider).filter((p): p is string => !!p))];
   const account = summariseUsage(all);
   const jobUse = summariseUsage(mine);
   const actualTokens = Math.round(account.monthlyIn + account.monthlyOut);
@@ -260,18 +262,7 @@ export default function Compare() {
           </label>}
         </div>
         {providerNames.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Provider">
-            <span className="mr-1 text-xs font-semibold text-muted">Provider</span>
-            {providerNames.map((name) => (
-              <Chip
-                key={name}
-                on={providers.includes(name)}
-                onClick={() => set({ providers: (providers.includes(name) ? providers.filter((x) => x !== name) : [...providers, name]).join(",") })}
-              >
-                {name}
-              </Chip>
-            ))}
-          </div>
+          <ProviderFilter names={providerNames} selected={providers} used={usedProviders} onChange={(next) => set({ providers: next.join(",") })} />
         )}
       </Panel>
 

@@ -1,8 +1,10 @@
-/** The Home answer for the sample company, "Northwind Labs" (80 people, 6 departments, fictional).
- *  Numbers are built from a daily series so the tiles, chart and group list agree with each other.
+/** The Home answer for the sample company, "Northwind Labs" (80 people, fictional), in the REAL shape of the server's answer
+ *  (mocks/portal/real_samples/home.admin.json is a capture of it; values here are adapted, the shape is identical).
  *  Magic company ids make the other states easy to see by hand: "empty", "error", "forbidden", "slow". */
 import { delay, http, HttpResponse } from "msw";
-import type { BiggestGroup, HomeResponse, Period, SpendSeries } from "../../features/portal/api/types";
+import type { Period, SpendSeries } from "../../features/portal/api/types";
+import type { RealHome } from "../../features/portal/api/real";
+import sample from "./real_samples/home.admin.json";
 
 const GROUPS = [
   { key: "eng", name: "Engineering", base: 205, weekend: 0.35 },
@@ -11,7 +13,6 @@ const GROUPS = [
   { key: "sales", name: "Sales", base: 48, weekend: 0.1 },
   { key: "other", name: "Other", base: 38, weekend: 0.25 },
 ];
-const DESIGN_SHARE = 0.055; // Design (6 people) is hidden: it sits inside the company total with no line of its own.
 
 const DAYS: Record<Period, number> = { "7d": 7, "30d": 30, "90d": 90, this_month: 17, last_month: 30 };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -46,52 +47,25 @@ export function buildSeries(period: Period, now = new Date()): SpendSeries {
   return { granularity: "week", groups: GROUPS.map(({ key, name }) => ({ key, name })), points };
 }
 
-export function buildHome(orgId: string, period: Period): HomeResponse {
-  const series = buildSeries(period);
-  const totals: Record<string, number> = {};
-  for (const p of series.points) for (const [k, v] of Object.entries(p.values)) totals[k] = (totals[k] ?? 0) + v;
-  const listed = Object.values(totals).reduce((a, b) => a + b, 0);
-  const spend = Math.round(listed / (1 - DESIGN_SHARE));
-  const row = (key: string, id: string, name: string, merged = false): BiggestGroup => ({ id, name, status: "shown", spend_usd: Math.round(totals[key]), share: totals[key] / spend, includes_smaller_groups: merged });
-  const biggest: BiggestGroup[] = [
-    row("eng", "g-eng", "Engineering"),
-    row("support", "g-support", "Support"),
-    row("data", "g-data", "Data"),
-    row("sales", "g-sales", "Sales"),
-    { id: "g-design", name: "Design", status: "hidden", reason: "Hidden to protect privacy: fewer than 5 people." },
-  ];
+/** The real answer's shape with a few values adapted so every part of the screen has something to show. */
+export function buildRealHome(orgId: string, period: Period): RealHome {
+  const home = JSON.parse(JSON.stringify(sample)) as RealHome & { by_group: NonNullable<RealHome["by_group"]> };
+  home.period = period;
   if (empty(orgId)) {
-    return {
-      company_name: "Northwind Labs", period, state: "empty", data_through: null,
-      tiles: { spend: { usd: 0, includes_personal_usd: null }, vs_previous: { state: "no_earlier" }, saving: { state: "none" }, calls: { count: 0, priced_share: 0 } },
-      series: { granularity: "day", groups: [], points: [] }, biggest_groups: [], smaller_groups_usd: null, next_steps: [], alerts: { open_count: 0, items: [] }, models_in_use: 0, not_started_groups: [],
-    };
+    home.tiles = (home.tiles ?? []).map((t) => ({ ...t, value: t.key === "change" || t.key === "save" ? null : 0 }));
+    home.by_group = [];
+    home.next_steps = [];
+    home.alert_count = 0;
+    return home;
   }
-  return {
-    company_name: "Northwind Labs", period, state: "ok", data_through: new Date(Date.now() - 4 * 60_000).toISOString(),
-    tiles: {
-      spend: { usd: spend, includes_personal_usd: Math.round(spend * 0.012) },
-      vs_previous: { state: "ok", pct: 0.12 },
-      saving: { state: "found", low_usd: 920, high_usd: 1480, depends_on_unseen_usd: 310, per: "month" },
-      calls: { count: Math.round(spend * 8.6), priced_share: 0.94 },
-    },
-    series, biggest_groups: biggest, smaller_groups_usd: null,
-    next_steps: [
-      { id: "n1", kind: "plan_too_small", text: "Data's plan may be too small. It hit its limit on three days this week.", action_label: "Open the plan advisor", to: "/advisor" },
-      { id: "n2", kind: "invites_not_joined", text: "Invite or remind 4 people who have not joined yet.", action_label: "Open the invites", to: "/people?tab=invites" },
-      { id: "n3", kind: "no_cap", text: "No monthly cap is set. A cap lets us warn you before you pass it.", action_label: "Set a monthly cap", to: "/settings" },
-    ],
-    alerts: {
-      open_count: 3,
-      items: [
-        { id: "a1", kind: "limit_near", text: "Support used 87% of its weekly limit.", to: "/alerts" },
-        { id: "a2", kind: "spend_jump", text: "Engineering spent far more than usual on Tuesday.", to: "/alerts" },
-        { id: "a3", kind: "model_retiring", text: "One model you use will be shut down on 15 Jan.", to: "/alerts" },
-      ],
-    },
-    models_in_use: 5,
-    not_started_groups: [],
-  };
+  for (const t of home.tiles ?? []) if (t.key === "save") { t.value = 1200; t.low = 900; t.high = 1500; t.tag = "Estimate"; t.text = null; t.depends_on_unseen = 300; t.note = "Of which about $300 a month depends on use we cannot see."; }
+  home.next_steps = [
+    "Some people were invited but have not joined yet. Open People to send their links again.",
+    "A group may need a bigger plan: it hit its limit on three days this week.",
+    "No monthly cap is set. A cap lets us warn you before you pass it.",
+  ];
+  home.alert_count = 3;
+  return home;
 }
 const empty = (orgId: string) => orgId === "empty";
 
@@ -103,6 +77,6 @@ export const homeHandlers = [
     if (orgId === "forbidden") return HttpResponse.json({ detail: "Your role does not include this page." }, { status: 403 });
     const raw = new URL(request.url).searchParams.get("period") ?? "30d";
     const period = (raw in DAYS ? raw : "30d") as Period;
-    return HttpResponse.json(buildHome(orgId, period));
+    return HttpResponse.json(buildRealHome(orgId, period));
   }),
 ];

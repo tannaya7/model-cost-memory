@@ -389,9 +389,11 @@ test("Workers: the explicit wrap(client, { job }) label, the sdks option, and a 
   await tick();
   await tick();
   assert.equal(bodies.length, 2);
-  assert.ok(bodies[0].group_key && !bodies[0].job);
-  assert.equal(bodies[1].job, "weather");
-  assert.equal(bodies[1].group_key, undefined);
+  const plainBody = bodies.find((b) => !b.job);
+  const labelledBody = bodies.find((b) => b.job);
+  assert.ok(plainBody.group_key);
+  assert.equal(labelledBody.job, "weather");
+  assert.equal(labelledBody.group_key, undefined);
 
   const off = edgeInstrument({}, ctx, { fetch });
   assert.equal(off.active, false);

@@ -214,10 +214,12 @@ async def _choices(session: AsyncSession, org_id: uuid.UUID, choices) -> list[tu
     return out
 
 
-@router.post(O + "/advisor/whatif", response_model=WhatIfOut, summary="What if each group used this plan", description="Needs: advisor.view. The only POST a sample (demo) session may use: it only calculates and saves nothing.")
+@router.post(O + "/advisor/whatif", response_model=WhatIfOut, summary="What if each group used this plan", description="Needs: advisor.view. A manager may try plans only for groups in their own part. The only POST a sample (demo) session may use: it only calculates and saves nothing.")
 async def advisor_whatif(org_id: uuid.UUID, body: WhatIfIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)) -> WhatIfOut:
     role = await require_scoped(session, user, org_id, "advisor.view")
-    await _whole_company_only(session, user, org_id, role)  # its answer is a company-wide total
+    mine = await _branch(session, user, org_id, role)
+    if mine is not None and any(c.group_id not in mine for c in body.choices):  # a manager may try plans only for groups inside their part
+        raise HTTPException(404, "No such group in this company")
     chosen = await _choices(session, org_id, body.choices)
     return WhatIfOut(**data.what_if(await data.load(session, org_id), chosen))
 

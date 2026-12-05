@@ -228,3 +228,25 @@ async def test_a_project_added_without_a_retention_value_keeps_text_30_days(sess
     await session.flush()
     await session.refresh(project)
     assert project.content_retention_days == DEFAULT_RETENTION_DAYS
+
+
+async def test_deleting_a_project_with_queued_emails_and_outbox_rows_works(session, full_project):
+    """Queued emails for the project are kept (project link cleared) and queue rows of its calls are removed; no 500."""
+    from agent_memory.models import EmailOutbox
+    session.add(EmailOutbox(kind="alert", recipient_email="a@example.com", subject="s", body_text="b",
+                            category="alert", project_id="doomed", dedupe_key="doomed-1"))
+    await session.commit()
+    assert await delete_project(session, "doomed") is True
+    await session.commit()
+    mail = (await session.execute(select(EmailOutbox).where(EmailOutbox.dedupe_key == "doomed-1"))).scalar_one()
+    assert mail.project_id is None
+    assert (await session.execute(select(func.count()).select_from(OutboxRow))).scalar_one() == 0
+
+
+async def test_the_owner_deletes_a_project_that_still_has_queued_emails(client, owner, session):
+    from agent_memory.models import EmailOutbox
+    pid, _ = await owner(client, "ana@example.com")
+    session.add(EmailOutbox(kind="alert", recipient_email="ana@example.com", subject="s", body_text="b",
+                            category="alert", project_id=pid, dedupe_key=f"{pid}-x"))
+    await session.commit()
+    assert (await client.delete(f"/v1/projects/{pid}", params={"confirm": pid})).status_code == 204

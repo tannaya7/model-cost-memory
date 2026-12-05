@@ -1743,7 +1743,7 @@ export interface paths {
         put?: never;
         /**
          * What if each group used this plan
-         * @description Needs: advisor.view. The only POST a sample (demo) session may use: it only calculates and saves nothing.
+         * @description Needs: advisor.view. A manager may try plans only for groups in their own part. The only POST a sample (demo) session may use: it only calculates and saves nothing.
          */
         post: operations["advisor_whatif_v1_organisations__org_id__advisor_whatif_post"];
         delete?: never;
@@ -1879,7 +1879,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Invites */
+        /**
+         * List Invites
+         * @description Admins and owners: every invite. A manager: only the invites into their own part, without the address (read only).
+         */
         get: operations["list_invites_v1_organisations__org_id__invites_get"];
         put?: never;
         /**
@@ -2186,7 +2189,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Members */
+        /**
+         * List Members
+         * @description Admins and owners: everyone, with addresses and teams. A manager: only the people in their own part, names and roles (no address, and
+         *     a row key that is not the person's real id). A viewer or an employee: refused, the list of names is not theirs to read.
+         */
         get: operations["list_members_v1_organisations__org_id__members_get"];
         put?: never;
         post?: never;
@@ -5166,6 +5173,11 @@ export interface components {
              */
             by_group: components["schemas"]["ChildSummary"][];
             /**
+             * Groups Note
+             * @description Plain words when no people or projects are in groups yet, so the by-group part has nothing to show
+             */
+            groups_note?: string | null;
+            /**
              * Next Steps
              * @default []
              */
@@ -5177,12 +5189,42 @@ export interface components {
         };
         /** HomeTile */
         HomeTile: {
+            /**
+             * Depends On Unseen
+             * @description The part of a saving that depends on use we cannot see (the saving tile)
+             */
+            depends_on_unseen?: number | null;
             /** Explain */
             explain: string;
+            /**
+             * High
+             * @description The high end of a range (the saving tile)
+             */
+            high?: number | null;
             /** Key */
             key: string;
             /** Label */
             label: string;
+            /**
+             * Low
+             * @description The low end of a range (the saving tile)
+             */
+            low?: number | null;
+            /**
+             * Note
+             * @description A plain note under the figure
+             */
+            note?: string | null;
+            /**
+             * Tag
+             * @description A short label such as Estimate
+             */
+            tag?: string | null;
+            /**
+             * Text
+             * @description Shown instead of a figure when there is none, in plain words
+             */
+            text?: string | null;
             /** Value */
             value: number | null;
         };
@@ -7021,10 +7063,30 @@ export interface components {
             at: string;
             /** Group Id */
             group_id: string | null;
+            /**
+             * Group Name
+             * @description The group it is about (only a group that may be shown)
+             */
+            group_name?: string | null;
             /** Kind */
             kind: string;
             /** Message */
             message: string;
+            /**
+             * Severity
+             * @description act: worth doing something soon; look: worth a look
+             */
+            severity?: string | null;
+            /**
+             * Title
+             * @description The heads-up in a few plain words
+             */
+            title?: string | null;
+            /**
+             * Why
+             * @description One line on why it is raised
+             */
+            why?: string | null;
         };
         /** PreviewCost */
         PreviewCost: {
@@ -8582,6 +8644,11 @@ export interface components {
             call_site?: string | null;
             /** @description The package's own verdict from the task's rules (pass or fail and reason codes, no text). Trusted only for a RULES task, and only when rules_version is not older than the task's. Ignored for every other kind of task */
             check_result?: components["schemas"]["CheckResultIn"] | null;
+            /**
+             * Check Unavailable
+             * @description True when the package tried to fetch the task's rules in time and could not, so it sent no verdict. The server then judges from the answer's token count where the rules allow it (lower confidence)
+             */
+            check_unavailable?: boolean | null;
             /**
              * Cost Usd
              * @description Used only when the model catalog has no price; otherwise the server computes it

@@ -52,7 +52,7 @@ describe("company page", () => {
     open("owner");
     expect(await screen.findByRole("heading", { name: "Acme" })).toBeInTheDocument();
     expect(screen.getByText(/personal projects are not part of this company/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Role for bo@example.com")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Role for bo@example.com")).toBeInTheDocument();
     expect(screen.getByLabelText("Role for ad@example.com")).toBeInTheDocument();
     expect(screen.queryByLabelText("Role for ana@example.com")).toBeNull();
     expect(screen.getByRole("heading", { name: "Invite someone" })).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("company page", () => {
   it("gives an admin no power over another admin and no delete button", async () => {
     open("admin");
     await screen.findByRole("heading", { name: "Acme" });
-    expect(screen.getByLabelText("Role for bo@example.com")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Role for bo@example.com")).toBeInTheDocument();
     expect(screen.queryByLabelText("Role for ad@example.com")).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete company" })).toBeNull();
   });
@@ -119,7 +119,7 @@ describe("company page", () => {
   it("asks what happens to the counted totals, then shows the replaced keys once", async () => {
     const calls = open("owner");
     await screen.findByRole("heading", { name: "Acme" });
-    await userEvent.click(screen.getByRole("button", { name: "Remove bo@example.com" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Remove bo@example.com" }));
     // asked in the page, not by the browser: three plain choices, each with what it means
     const ask = screen.getByRole("group", { name: "Remove bo@example.com" });
     expect(ask).toHaveTextContent("They lose access to this company at once");

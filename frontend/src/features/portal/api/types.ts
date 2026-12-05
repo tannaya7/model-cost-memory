@@ -12,12 +12,12 @@ export type Hidable<T> = (T & { status: "shown" }) | { status: "hidden"; reason:
 export type GroupRef = { id: string; name: string };
 
 // ---- GET /v1/organisations/{id}/home?period= -------------------------------------------------
-export type SpendTile = { usd: number; includes_personal_usd: number | null };
+export type SpendTile = { usd: number | null; includes_personal_usd: number | null; text?: string };
 export type VsPreviousTile = { state: "ok"; pct: number } | { state: "no_earlier" };
 export type SavingTile =
-  | { state: "found"; low_usd: number; high_usd: number; depends_on_unseen_usd: number; per: "month" }
-  | { state: "none" };
-export type CallsTile = { count: number; priced_share: number };
+  | { state: "found"; low_usd: number; high_usd: number; depends_on_unseen_usd: number; per: "month"; tag?: string }
+  | { state: "none"; text?: string };
+export type CallsTile = { count: number | null; priced_share: number | null; text?: string };
 
 export type SeriesGroup = { key: string; name: string };
 export type SeriesPoint = { date: string; values: Record<string, number> };
@@ -32,7 +32,7 @@ export type BiggestGroupShown = GroupRef & { spend_usd: number; share: number; i
 export type BiggestGroup = GroupRef & Hidable<Omit<BiggestGroupShown, "id" | "name">>;
 
 export type NextStepKind = "invites_not_joined" | "plan_too_small" | "plan_too_big" | "no_cap" | "group_not_connected" | "notice_not_read";
-export type NextStep = { id: string; kind: NextStepKind; text: string; action_label: string; to: string };
+export type NextStep = { id: string; kind: NextStepKind; text: string; action_label: string; to: string }; // an empty label means no button
 
 export type AlertKind = "limit_near" | "spend_jump" | "model_retiring" | "group_not_connected" | "quality_drop";
 export type AlertLine = { id: string; kind: AlertKind; text: string; to: string };
@@ -43,6 +43,7 @@ export type HomeResponse = {
   /** "empty" means no AI call has arrived yet. */
   state: "ok" | "empty";
   data_through: string | null;
+  groups_note?: string | null;
   tiles: { spend: SpendTile; vs_previous: VsPreviousTile; saving: SavingTile; calls: CallsTile };
   series: SpendSeries;
   biggest_groups: BiggestGroup[];
@@ -50,7 +51,7 @@ export type HomeResponse = {
   smaller_groups_usd: number | null;
   next_steps: NextStep[];
   alerts: { open_count: number; items: AlertLine[] };
-  models_in_use: number;
+  models_in_use: number | null;
   /** Names of groups that have not made a call yet (the yellow strip). */
   not_started_groups: string[];
 };

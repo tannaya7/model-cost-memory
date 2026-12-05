@@ -47,6 +47,8 @@ class Sink:
 def isolated(monkeypatch, tmp_path):
     for key in ("TOKENHERON_API_URL", "TOKENHERON_API_KEY", "TOKENHERON_SEND_TEXT", "TOKENHERON_NORMALISE"):
         monkeypatch.delenv(key, raising=False)
+        monkeypatch.delenv(key.replace("TOKENHERON_", "MCM_", 1), raising=False)  # the older names still count, and a .env loaded by another test can set them
+    monkeypatch.chdir(tmp_path)  # no ./.tokenheron/config from the repo folder
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
     saved = (ac._S.sender, ac._S.config)

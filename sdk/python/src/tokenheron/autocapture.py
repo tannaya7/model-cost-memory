@@ -281,10 +281,16 @@ def _finish(ctx: _Ctx, response: Any, *, streamed_chars: int = 0) -> None:
             payload["group_key"] = ctx.group_key or sha256_hex("call_site:" + (ctx.call_site or "unknown"))
         rules = _S.rules
         if rules is not None and isinstance(output, str):
-            verdict = rules.judge("job" if ctx.task else "group", ctx.task or payload.get("group_key"), output,
-                                  None if ctx.streaming else was_cut_off(response))
+            kind, key = ("job", ctx.task) if ctx.task else ("group", payload.get("group_key"))
+            try:  # first call of a new process: fetch the rules before recording (at most 1.5 s, after the app's own AI call returned)
+                rules.wait_ready(kind, key)
+            except Exception:
+                pass
+            verdict = rules.judge(kind, key, output, None if ctx.streaming else was_cut_off(response))
             if verdict is not None:
                 payload["check_result"] = verdict  # pass or fail and short codes only: the answer text is not part of it
+            else:
+                payload["check_unavailable"] = True  # no verdict could be made here: the server may fall back to what it can judge without the text
         if cfg.send_text:
             user = _user_text(ctx.flavour, ctx.params)
             if user:

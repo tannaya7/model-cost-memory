@@ -16,7 +16,7 @@ describe("the menu by role", () => {
   });
   it("leaves out what a role cannot open", () => {
     expect(labels("owner")).toEqual(labels("admin"));
-    expect(labels("manager")).toEqual(["Home", "Company layout", "Breakdown", "Models", "Alerts", "People", "Your own view"]);
+    expect(labels("manager")).toEqual(["Home", "Company layout", "Breakdown", "Models", "Plan advisor", "Alerts", "People", "Your own view"]);
     expect(labels("viewer")).toEqual(["Home", "Company layout", "Breakdown", "Models", "Plan advisor", "Alerts", "Your own view"]);
     expect(labels("employee")).toEqual(["Your own view"]);
   });

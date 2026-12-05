@@ -35,7 +35,7 @@ export default function Company() {
   const space = spaces.data?.find((w) => w.org_id === orgId);
   const role = (space?.role ?? "viewer") as CompanyRole;
   const isAdmin = RANK[role] >= RANK.admin;
-  const members = useMembers(orgId);
+  const members = useMembers(orgId, isAdmin); // the list of people (and the figures page) is for admins: the server refuses it for everyone else
   const invites = useInvites(orgId, isAdmin);
   const events = useEvents(orgId, isAdmin);
   const perms = usePermissions();
@@ -97,7 +97,7 @@ export default function Company() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{space.name}</h1>
           <p className="mt-1 text-sm text-dim">Your role: {ROLE_WORDS[role]}. Your personal projects are not part of this company.</p>
-          <Link to={`/company/${orgId}/overview`} className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Company overview: calls, tokens and cost</Link>
+          {role !== "member" && <Link to={`/company/${orgId}/overview`} className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">Company overview: calls, tokens and cost</Link>}
           {isAdmin && <Link to={`/company/${orgId}/teams`} className="mt-2 ml-4 inline-block text-sm font-semibold text-accent hover:underline">Teams and plan sizes</Link>}
         </div>
         {msg && <p role="status" className="rounded-[10px] border border-rule bg-surface-2 px-3 py-2 text-sm text-ink">{msg}</p>}
@@ -151,7 +151,7 @@ export default function Company() {
         <Panel className="p-5" aria-label="People">
           <h2 className="text-lg font-semibold">People</h2>
           {!isAdmin && <p className="mt-1 text-sm text-dim">Only company admins can change this.</p>}
-          {members.isPending ? <Skeleton className="mt-3 h-16 w-full" /> : members.isError ? <ErrorState error={members.error} onRetry={() => members.refetch()} /> : (
+          {!isAdmin ? <p className="mt-3 text-sm text-dim">The list of people is for company admins. Your own use is on your own page.</p> : members.isPending ? <Skeleton className="mt-3 h-16 w-full" /> : members.isError ? <ErrorState error={members.error} onRetry={() => members.refetch()} /> : (
             <ul className="mt-3 divide-y divide-rule">
               {members.data.map((m) => {
                 const mine = m.user_id === me.data?.user_id;

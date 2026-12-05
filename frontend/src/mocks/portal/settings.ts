@@ -2,18 +2,45 @@
  *  Magic company ids: "notready" (privacy and email choices answer "not built yet"), "error", "forbidden", "emptyhistory". */
 import { delay, http, HttpResponse } from "msw";
 
-type Mode = { mode: "protected" | "small"; min_group: number; notice_version: string; reaccept_needed: boolean; activated_at: string | null };
+import { isMockMode, storedPersona } from "../../features/portal/demo/persona";
+
+type Mode = {
+  mode: "protected" | "small"; min_group: number; notice_version: string; reaccept_needed: boolean; activated_at: string | null;
+  pending_mode: "protected" | "small" | null; pending_min_group: number | null; still_to_accept: number | null;
+  grace_days: number; starts_by: string | null; explanation: string; pending_note: string | null;
+};
+const EXPLAIN_PROTECTED = "Protected groups is on. A group's figures show only when 5 or more people count toward it. Figures are hidden when one person makes up more than 60 in 100, and held back for 14 days after anyone joins, leaves or moves.";
 const modes = new Map<string, Mode>();
-const modeFor = (org: string): Mode => {
-  if (!modes.has(org)) modes.set(org, { mode: "protected", min_group: 5, notice_version: "company-notice-4", reaccept_needed: false, activated_at: null });
+const accepted = new Set<string>();
+/** Magic company ids: "mustaccept" asks every member to accept a new notice. In the no-server sample, "northwind" is waiting too. */
+const waiting = (org: string) => org === "mustaccept" || (isMockMode() && org === "northwind");
+const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+export const modeFor = (org: string): Mode => {
+  if (!modes.has(org)) {
+    const w = waiting(org);
+    modes.set(org, {
+      mode: "protected", min_group: 5, notice_version: w ? "company-notice-4-small" : "company-notice-4", reaccept_needed: false, activated_at: null,
+      pending_mode: w ? "small" : null, pending_min_group: w ? 3 : null, still_to_accept: w ? 4 : null, grace_days: w ? 7 : 0, starts_by: w ? daysFromNow(6) : null,
+      explanation: EXPLAIN_PROTECTED, pending_note: w ? "Protected groups keeps deciding every number until then." : null,
+    });
+  }
   return modes.get(org) as Mode;
 };
+export const noticeVersionFor = (org: string) => (modeFor(org).pending_mode === "small" ? "company-notice-4-small" : "company-notice-4");
+/** Does this member still have to accept? In the no-server sample only the Employee persona is asked. */
+export const mustAccept = (org: string): boolean => {
+  if (!modeFor(org).pending_mode || accepted.has(org)) return false;
+  if (org === "mustaccept") return true;
+  const as = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("as") ?? storedPersona();
+  return isMockMode() && org === "northwind" && as === "employee";
+};
+export const acceptNotice = (org: string) => { accepted.add(org); const m = modeFor(org); if (m.still_to_accept) m.still_to_accept -= 1; };
 const notifs = new Map<string, { email_alerts: boolean; weekly_summary: boolean; limit_warnings: boolean }>();
 const notifFor = (org: string) => {
   if (!notifs.has(org)) notifs.set(org, { email_alerts: true, weekly_summary: true, limit_warnings: true });
   return notifs.get(org) as { email_alerts: boolean; weekly_summary: boolean; limit_warnings: boolean };
 };
-export const resetSettingsMock = () => (modes.clear(), notifs.clear());
+export const resetSettingsMock = () => (modes.clear(), notifs.clear(), accepted.clear());
 
 const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const EVENTS = [
@@ -37,12 +64,14 @@ export const settingsHandlers = [
     const org = String(params.org);
     const blocked = await gate(org);
     if (blocked) return blocked;
-    const b = (await request.json()) as { mode: "protected" | "small"; min_group?: number };
+    const b = (await request.json()) as { mode: "protected" | "small"; min_group?: number; grace_days?: number };
     const m = modeFor(org);
-    m.mode = b.mode;
-    m.min_group = b.mode === "small" ? b.min_group ?? 3 : 5;
-    m.reaccept_needed = b.mode === "small";
-    m.activated_at = new Date().toISOString();
+    if (b.mode === "protected") {
+      Object.assign(m, { mode: "protected", min_group: 5, pending_mode: null, pending_min_group: null, still_to_accept: null, starts_by: null, pending_note: null, grace_days: 0, activated_at: new Date().toISOString(), explanation: EXPLAIN_PROTECTED });
+    } else {
+      const grace = b.grace_days ?? 0;
+      Object.assign(m, { pending_mode: "small", pending_min_group: b.min_group ?? 3, still_to_accept: 4, grace_days: grace, starts_by: grace > 0 ? daysFromNow(grace) : null, pending_note: "Protected groups keeps deciding every number until then.", notice_version: "company-notice-4-small" });
+    }
     return HttpResponse.json(m);
   }),
   http.get("*/v1/organisations/:org/notifications", async ({ params }) => (await gate(String(params.org))) ?? HttpResponse.json(notifFor(String(params.org)))),

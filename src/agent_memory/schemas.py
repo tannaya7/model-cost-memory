@@ -433,6 +433,12 @@ class RunCreate(Model):
                     "RULES task, and only when rules_version is not older than the task's. Ignored for every other kind of task",
     )
 
+    check_unavailable: bool | None = Field(
+        default=None,
+        description="True when the package tried to fetch the task's rules in time and could not, so it sent no verdict. "
+                    "The server then judges from the answer's token count where the rules allow it (lower confidence)",
+    )
+
     @model_validator(mode="after")
     def _job_or_group(self) -> RunCreate:
         if not self.job and not self.group_key:

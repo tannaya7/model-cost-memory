@@ -8,18 +8,18 @@ const day = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
 
 const MEMBERS: Member[] = [
-  { user_id: "u-priya", name: "Priya Shah", email: "priya@northwind.example.invalid", role: "owner", joined_at: iso(-200), team_id: null, team_name: null, connected: true },
-  { user_id: "u-ana", name: "Ana Pires", email: "ana@northwind.example.invalid", role: "member", joined_at: iso(-90), team_id: "g-platform", team_name: "Platform", connected: true },
-  { user_id: "u-ben", name: "Ben Ito", email: "ben@northwind.example.invalid", role: "member", joined_at: iso(-60), team_id: "g-support", team_name: "Support", connected: false },
-  { user_id: "u-cleo", name: null, email: "cleo@northwind.example.invalid", role: "member", joined_at: iso(-30), team_id: null, team_name: null, connected: false },
-  { user_id: "u-dan", name: "Dan Okafor", email: "dan@northwind.example.invalid", role: "admin", joined_at: iso(-120), team_id: null, team_name: null, connected: true },
-  { user_id: "u-eva", name: "Eva Lind", email: "eva@northwind.example.invalid", role: "viewer", joined_at: iso(-10), team_id: null, team_name: null, connected: false },
+  { user_id: "u-priya", name: "Priya Shah", email: "priya@northwind.example.invalid", role: "owner", joined_at: iso(-200), team_id: null, team_name: null },
+  { user_id: "u-ana", name: "Ana Pires", email: "ana@northwind.example.invalid", role: "member", joined_at: iso(-90), team_id: "g-platform", team_name: "Platform" },
+  { user_id: "u-ben", name: "Ben Ito", email: "ben@northwind.example.invalid", role: "member", joined_at: iso(-60), team_id: "g-support", team_name: "Support" },
+  { user_id: "u-cleo", name: null, email: "cleo@northwind.example.invalid", role: "member", joined_at: iso(-30), team_id: null, team_name: null },
+  { user_id: "u-dan", name: "Dan Okafor", email: "dan@northwind.example.invalid", role: "admin", joined_at: iso(-120), team_id: null, team_name: null },
+  { user_id: "u-eva", name: "Eva Lind", email: "eva@northwind.example.invalid", role: "viewer", joined_at: iso(-10), team_id: null, team_name: null },
 ];
 const INVITES: InviteRow[] = [
-  { invite_id: "i-zoe", email: "zoe@northwind.example.invalid", role: "member", state: "pending", created_at: iso(-2), expires_at: iso(5), group_name: "Design" },
-  { invite_id: "i-old", email: "old@northwind.example.invalid", role: "member", state: "expired", created_at: iso(-9), expires_at: iso(-2), group_name: "Sales" },
-  { invite_id: "i-sam", email: "sam@northwind.example.invalid", role: "member", state: "used", created_at: iso(-3), expires_at: iso(4), group_name: "Platform" },
-  { invite_id: "i-lost", email: "lost@northwind.example.invalid", role: "viewer", state: "pending", created_at: iso(-4), expires_at: iso(3), group_name: null },
+  { invite_id: "i-zoe", email: "zoe@northwind.example.invalid", role: "member", state: "pending", created_at: iso(-2), expires_at: iso(5) },
+  { invite_id: "i-old", email: "old@northwind.example.invalid", role: "member", state: "expired", created_at: iso(-9), expires_at: iso(-2) },
+  { invite_id: "i-sam", email: "sam@northwind.example.invalid", role: "member", state: "used", created_at: iso(-3), expires_at: iso(4) },
+  { invite_id: "i-lost", email: "lost@northwind.example.invalid", role: "viewer", state: "pending", created_at: iso(-4), expires_at: iso(3) },
 ];
 const MANAGERS: ManagerRow[] = [{ user_id: "u-ben", name: "Ben Ito", group_id: "g-support", group_name: "Support" }];
 const KEYS: KeysToReview[] = [{ event_id: "k1", at: iso(-3), reason: "removed", person: "Mo Larsen", projects: [{ project_id: "p-chatbot", name: "Support chatbot" }, { project_id: "p-batch", name: "Nightly batch" }] }];
@@ -109,7 +109,7 @@ export const peopleHandlers = [
       if (result === "invited" && !dry) {
         counter += 1;
         const id = `i-new-${counter}`;
-        invites.push({ invite_id: id, email, role: r.role as InviteRow["role"], state: "pending", created_at: iso(0), expires_at: iso(7), group_name: r.group_id });
+        invites.push({ invite_id: id, email, role: r.role as InviteRow["role"], state: "pending", created_at: iso(0), expires_at: iso(7) });
         out.invite_id = id;
         out.link = link(id);
       }

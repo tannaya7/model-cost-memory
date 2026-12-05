@@ -15,7 +15,7 @@ What a sample request can never do (deny by default, one place: the two middlewa
 - See another company: a path naming any company except the sample company answers 404.
 - Use a real person's session, or a project key.
 - Be indexed (X-Robots-Tag: noindex) or cached.
-- Flood the server: sample requests have their own, stricter bucket (60 a minute per address, 30 sample starts an hour) and sit in a
+- Flood the server: sample requests have their own, stricter bucket (300 a minute per address, 30 sample starts an hour) and sit in a
   separate bucket of the general limiter, so they cannot use up a real user's allowance.
 No prompt or answer is stored in the sample company (the loader writes none), so none can be returned.
 
@@ -58,7 +58,7 @@ NOTHING_SAVED = "This is sample data, so nothing can be saved here."
 NOT_SWITCHED_ON = "The sample company is not switched on here."
 SWITCHED_OFF = "The sample company is switched off because its data did not pass a safety check."
 NO_SUCH_COMPANY = "No such company"
-REQUESTS_PER_MINUTE = 60
+REQUESTS_PER_MINUTE = 300
 STARTS_PER_HOUR = 30
 RECHECK_SECONDS = 300
 SAMPLE_ADDRESS_END = "@example.invalid"

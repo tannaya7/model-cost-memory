@@ -13,6 +13,7 @@ import { Sidebar } from "../../features/portal/shell/Sidebar";
 import { BottomBar } from "../../features/portal/shell/BottomBar";
 import { SampleBanner } from "../../features/portal/shell/SampleBanner";
 import { PrivacyFooter } from "../../features/portal/shell/PrivacyFooter";
+import { NoticeBanner } from "../../features/portal/notice/NoticeBanner";
 import { LoadingPanel } from "../../features/portal/shared/StatePanels";
 
 export default function PortalFrame() {
@@ -35,6 +36,7 @@ export default function PortalFrame() {
             </div>
           </div>
           <main id="portal-main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 md:pt-8">
+            {ready && <NoticeBanner />}
             <RouteErrorBoundary>
               {ready ? (
                 <Suspense fallback={<LoadingPanel />}>

@@ -173,6 +173,12 @@ class HomeTile(Model):
     label: str
     value: float | None
     explain: str
+    low: float | None = Field(default=None, description="The low end of a range (the saving tile)")
+    high: float | None = Field(default=None, description="The high end of a range (the saving tile)")
+    tag: str | None = Field(default=None, description="A short label such as Estimate")
+    note: str | None = Field(default=None, description="A plain note under the figure")
+    text: str | None = Field(default=None, description="Shown instead of a figure when there is none, in plain words")
+    depends_on_unseen: float | None = Field(default=None, description="The part of a saving that depends on use we cannot see (the saving tile)")
 
 
 class HomeOut(Model):
@@ -181,6 +187,7 @@ class HomeOut(Model):
     by_group: list[ChildSummary] = Field(description="Stacked series by top-level group")
     next_steps: list[str] = []
     alert_count: int = 0
+    groups_note: str | None = Field(default=None, description="Plain words when no people or projects are in groups yet, so the by-group part has nothing to show")
 
 
 class BreakdownRow(Model):
@@ -226,6 +233,10 @@ class PortalAlert(Model):
     group_id: uuid.UUID | None
     message: str
     at: datetime
+    title: str | None = Field(default=None, description="The heads-up in a few plain words")
+    why: str | None = Field(default=None, description="One line on why it is raised")
+    group_name: str | None = Field(default=None, description="The group it is about (only a group that may be shown)")
+    severity: str | None = Field(default=None, description="act: worth doing something soon; look: worth a look")
 
 
 class AlertsOut(Model):

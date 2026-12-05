@@ -121,10 +121,10 @@ describe("the wizard (a real company)", () => {
 });
 
 describe("step 6: waiting for the first call", () => {
-  it("shows numbers only for groups where 5 or more were invited, yes or no for small ones", async () => {
+  it("shows the real server's words (none, some, all) with no numbers, and never a number for a small group", async () => {
     renderIn(<Step6FirstCalls orgId="northwind" demo={false} command="npx tokenheron join <code>" />);
     const eng = (await screen.findByText("Engineering")).closest("li") as HTMLElement;
-    expect(eng).toHaveTextContent("8");
+    expect(eng).toHaveTextContent("Connected: All");
     expect(within(eng).getByText("received")).toBeInTheDocument();
     const design = screen.getByText("Design").closest("li") as HTMLElement;
     expect(design.textContent).not.toMatch(/\d/);

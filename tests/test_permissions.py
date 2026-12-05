@@ -250,7 +250,10 @@ async def test_a_project_key_cannot_do_what_only_people_can(client, world):
 # ---- people: members, invites, roles, audit ----------------------------------------------------------------------
 
 async def test_member_lists_hide_addresses_from_everyone_below_admin(client, dev_login, world):
-    for who, sees in (("viewer", False), ("member", False), ("admin", True), ("owner", True)):
+    for who in ("viewer", "member"):  # decided 2026-12-04: a viewer and an employee do not get the list of names at all
+        await dev_login(client, f"{who}@example.com")
+        assert (await client.get(f"/v1/organisations/{world['org']}/members")).status_code == 403, who
+    for who, sees in (("admin", True), ("owner", True)):
         await dev_login(client, f"{who}@example.com")
         rows = (await client.get(f"/v1/organisations/{world['org']}/members")).json()
         assert len(rows) == 4

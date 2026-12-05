@@ -276,10 +276,10 @@ describe("the blocked-write message", () => {
 });
 
 describe("the tour", () => {
-  it("has five steps for an admin, four for a manager and two for an employee, ending on the persona switch", () => {
+  it("has five steps for an admin, five for a manager and two for an employee, ending on the persona switch", () => {
     const ids = (r: PortalRole) => tourSteps(r, BASE).map((s) => s.id);
     expect(ids("admin")).toEqual(["home", "tree", "breakdown", "advisor", "switch"]);
-    expect(ids("manager")).toEqual(["home", "tree", "breakdown", "switch"]);
+    expect(ids("manager")).toEqual(["home", "tree", "breakdown", "advisor", "switch"]);
     expect(ids("employee")).toEqual(["me", "switch"]);
   });
 

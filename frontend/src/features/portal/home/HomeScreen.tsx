@@ -57,7 +57,11 @@ export function HomeScreen() {
           <Tiles tiles={d.tiles} canSeeAdvisor={role !== "manager"} />
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-4">
-              <Panel className="p-4"><SpendOverTime series={d.series} /></Panel>
+              <Panel className="p-4">
+                {d.series.points.length === 0 ? (
+                  <p role="note" className="text-sm text-dim" data-testid="no-series">{d.groups_note ?? "There is no spend to draw for this period yet."}</p>
+                ) : <SpendOverTime series={d.series} />}
+              </Panel>
               <div className="grid min-w-0 gap-4 md:grid-cols-2">
                 <BiggestGroups groups={d.biggest_groups} smallerUsd={d.smaller_groups_usd} />
                 <HeadsUp alerts={d.alerts} />
@@ -67,7 +71,7 @@ export function HomeScreen() {
               {canChange && <NextSteps steps={d.next_steps} />}
               <Panel className="p-4" aria-label={HOME.models.title}>
                 <PanelHeader title={<span className="flex items-center gap-2">{HOME.models.title}<Explain id="home.models" about={HOME.models.title} /></span>} />
-                <p className="mt-2 text-2xl font-semibold text-ink">{HOME.models.inUse(d.models_in_use)}</p>
+                {d.models_in_use !== null && <p className="mt-2 text-2xl font-semibold text-ink">{HOME.models.inUse(d.models_in_use)}</p>}
                 <div className="mt-3"><ButtonLink to={`${base}/models`} size="sm">{HOME.models.open}</ButtonLink></div>
               </Panel>
             </div>

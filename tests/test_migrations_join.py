@@ -37,12 +37,15 @@ async def has_table(conn, name):
     return (await conn.execute(text("SELECT to_regclass(:n)"), {"n": name})).scalar_one() is not None
 
 
-def test_there_is_exactly_one_head_and_it_is_0056():
+def test_there_is_exactly_one_head_and_0056_is_behind_it():
     from alembic.script import ScriptDirectory
 
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0056"]
+    script = ScriptDirectory.from_config(cfg)
+    heads = script.get_heads()
+    assert len(heads) == 1  # later migrations may move the head on; 0056 must stay in its history
+    assert "0056" in {rev.revision for rev in script.iterate_revisions(heads[0], "base")}
 
 
 async def test_a_populated_database_keeps_its_invites_and_seat_projects_through_down_and_up(client, session, engine, alembic_run):

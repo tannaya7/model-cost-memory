@@ -13,7 +13,7 @@ export function Tiles({ tiles, canSeeAdvisor }: { tiles: HomeResponse["tiles"]; 
   const { spend, vs_previous: vs, saving, calls } = tiles;
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="home-tiles">
-      <StatTile label={HOME.tiles.spent} value={usd(spend.usd)} includes={SHARED.atListPrice} hint="home.spent">
+      <StatTile label={HOME.tiles.spent} value={spend.usd === null && spend.text ? <span className="text-sm font-medium text-dim">{spend.text}</span> : usd(spend.usd)} includes={SHARED.atListPrice} hint="home.spent">
         {spend.includes_personal_usd ? (
           <p className="flex items-start gap-1 text-[12px] text-dim">
             <span>{HOME.tiles.personal(usd(spend.includes_personal_usd))}</span>
@@ -32,8 +32,8 @@ export function Tiles({ tiles, canSeeAdvisor }: { tiles: HomeResponse["tiles"]; 
       <StatTile
         tone="save"
         label={HOME.tiles.save}
-        value={saving.state === "found" ? `${usdRange(saving.low_usd, saving.high_usd)} a month` : <span className="text-base font-medium">{HOME.tiles.saveNone}</span>}
-        includes={saving.state === "found" ? HOME.tiles.saveSub : undefined}
+        value={saving.state === "found" ? `${usdRange(saving.low_usd, saving.high_usd)} a month` : <span className="text-base font-medium">{saving.state === "none" && saving.text ? saving.text : HOME.tiles.saveNone}</span>}
+        includes={saving.state === "found" ? `${saving.tag ?? "Estimate"}. ${HOME.tiles.saveSub}` : undefined}
         hint="home.save"
       >
         {saving.state === "found" && (
@@ -49,7 +49,7 @@ export function Tiles({ tiles, canSeeAdvisor }: { tiles: HomeResponse["tiles"]; 
         )}
       </StatTile>
 
-      <StatTile label={HOME.tiles.calls} value={calls.count.toLocaleString("en")} includes={HOME.tiles.callsPriced(wholePct(calls.priced_share))} hint="home.calls" />
+      <StatTile label={HOME.tiles.calls} value={calls.count === null ? (calls.text ? <span className="text-sm font-medium text-dim">{calls.text}</span> : "–") : calls.count.toLocaleString("en")} includes={calls.priced_share === null ? undefined : HOME.tiles.callsPriced(wholePct(calls.priced_share))} hint="home.calls" />
     </div>
   );
 }

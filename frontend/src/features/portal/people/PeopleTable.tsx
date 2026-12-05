@@ -19,7 +19,7 @@ const COLS = "md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_6re
 const who = (m: Member) => m.name || m.email || PEOPLE.noName;
 
 /** G1: who is here and where they sit. Never how much anyone used AI. Owners and admins change things; a manager only reads. */
-export function PeopleTable({ orgId, canEdit, canMakeAdmin, onInvite }: { orgId: string; canEdit: boolean; canMakeAdmin: boolean; onInvite: () => void }) {
+export function PeopleTable({ orgId, canEdit, canMakeAdmin, onInvite, showEmails = true }: { orgId: string; canEdit: boolean; canMakeAdmin: boolean; onInvite: () => void; showEmails?: boolean }) {
   const people = usePeople(orgId);
   const groups = useGroups(orgId);
   const managers = useManagers(orgId, canEdit);
@@ -37,7 +37,8 @@ export function PeopleTable({ orgId, canEdit, canMakeAdmin, onInvite }: { orgId:
 
   const options = groups.data?.options ?? [];
   const managerOf = useMemo(() => new Map((Array.isArray(managers.data) ? managers.data : []).map((m) => [m.user_id, m])), [managers.data]);
-  const list = Array.isArray(people.data) ? people.data : [];
+  // email addresses are for admins and owners: a manager's list never shows one, whatever an answer holds
+  const list = (Array.isArray(people.data) ? people.data : []).map((m) => (showEmails ? m : { ...m, email: null }));
   const rows = list.filter((m) => {
     const q = search.trim().toLowerCase();
     return !q || `${m.name ?? ""} ${m.email ?? ""} ${m.team_name ?? ""}`.toLowerCase().includes(q);
@@ -135,7 +136,7 @@ export function PeopleTable({ orgId, canEdit, canMakeAdmin, onInvite }: { orgId:
                     <option value="">{PEOPLE.noGroup}</option>
                     {options.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
                   </select>
-                ) : <span className="text-dim">{m.team_name ?? PEOPLE.noGroup}</span>}
+                ) : <span className="text-dim">{m.team_name ?? (m.team_id ? PEOPLE.noGroup : "–")}</span>}
                 {editable ? (
                   <select aria-label={`${PEOPLE.roleCol}: ${who(m)}`} value={r} onChange={(e) => onRole(m, e.target.value as RoleChoice)} className="min-w-0 rounded-[10px] border border-rule bg-surface px-2 py-1.5">
                     {ROLE_ORDER.map((x) => <option key={x} value={x} disabled={x === "admin" && r !== "admin" && !canMakeAdmin} title={x === "admin" && !canMakeAdmin ? PEOPLE.onlyOwnerAdmin : undefined}>{PEOPLE.roleNames[x]}</option>)}

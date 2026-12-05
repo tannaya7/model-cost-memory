@@ -4596,6 +4596,18 @@
             "title": "By Group",
             "type": "array"
           },
+          "groups_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain words when no people or projects are in groups yet, so the by-group part has nothing to show",
+            "title": "Groups Note"
+          },
           "next_steps": {
             "default": [],
             "items": {
@@ -4626,9 +4638,33 @@
       },
       "HomeTile": {
         "properties": {
+          "depends_on_unseen": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of a saving that depends on use we cannot see (the saving tile)",
+            "title": "Depends On Unseen"
+          },
           "explain": {
             "title": "Explain",
             "type": "string"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The high end of a range (the saving tile)",
+            "title": "High"
           },
           "key": {
             "title": "Key",
@@ -4637,6 +4673,54 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The low end of a range (the saving tile)",
+            "title": "Low"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plain note under the figure",
+            "title": "Note"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short label such as Estimate",
+            "title": "Tag"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown instead of a figure when there is none, in plain words",
+            "title": "Text"
           },
           "value": {
             "anyOf": [
@@ -8880,6 +8964,18 @@
             ],
             "title": "Group Id"
           },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it is about (only a group that may be shown)",
+            "title": "Group Name"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -8887,6 +8983,42 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "act: worth doing something soon; look: worth a look",
+            "title": "Severity"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The heads-up in a few plain words",
+            "title": "Title"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line on why it is raised",
+            "title": "Why"
           }
         },
         "required": [
@@ -12397,6 +12529,18 @@
               }
             ],
             "description": "The package's own verdict from the task's rules (pass or fail and reason codes, no text). Trusted only for a RULES task, and only when rules_version is not older than the task's. Ignored for every other kind of task"
+          },
+          "check_unavailable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when the package tried to fetch the task's rules in time and could not, so it sent no verdict. The server then judges from the answer's token count where the rules allow it (lower confidence)",
+            "title": "Check Unavailable"
           },
           "cost_usd": {
             "anyOf": [
@@ -24731,7 +24875,7 @@
     },
     "/v1/organisations/{org_id}/advisor/whatif": {
       "post": {
-        "description": "Needs: advisor.view. The only POST a sample (demo) session may use: it only calculates and saves nothing.",
+        "description": "Needs: advisor.view. A manager may try plans only for groups in their own part. The only POST a sample (demo) session may use: it only calculates and saves nothing.",
         "operationId": "advisor_whatif_v1_organisations__org_id__advisor_whatif_post",
         "parameters": [
           {
@@ -25197,6 +25341,7 @@
     },
     "/v1/organisations/{org_id}/invites": {
       "get": {
+        "description": "Admins and owners: every invite. A manager: only the invites into their own part, without the address (read only).",
         "operationId": "list_invites_v1_organisations__org_id__invites_get",
         "parameters": [
           {
@@ -26218,6 +26363,7 @@
     },
     "/v1/organisations/{org_id}/members": {
       "get": {
+        "description": "Admins and owners: everyone, with addresses and teams. A manager: only the people in their own part, names and roles (no address, and\na row key that is not the person's real id). A viewer or an employee: refused, the list of names is not theirs to read.",
         "operationId": "list_members_v1_organisations__org_id__members_get",
         "parameters": [
           {

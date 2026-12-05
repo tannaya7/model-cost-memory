@@ -20,9 +20,14 @@ PROJECT_OR_ADMIN_SETTINGS = "PPFFFFFU"
 ADMIN_ONLY = "PPFFFFHU"
 # DECIDED 2026-12-02: a manager may READ the plan advice and the accounts of their own branch (rows outside it are left out, no company-wide
 # figure); a manager asking for a group outside their part gets 404 like a made-up id. Writes stay admin and owner.
-ADVISOR_READ = "PPPPPPHU"
-# the what-if and saved scenarios answer with company-wide totals, so a manager is refused
-ADVISOR_COMPANY_READ = "PPFFPPHU"
+# DECIDED 2026-12-04: an employee (a member who manages no group) is refused everything outside their own pages; a viewer reads as before.
+ADVISOR_READ = "PPPPPFHU"
+# the what-if and saved scenarios answer with company-wide totals, so a manager is refused (and an employee)
+ADVISOR_COMPANY_READ = "PPFFPFHU"
+# the people list: admin and owner (with emails); a manager (their own part, names and roles); a viewer and an employee are refused
+PEOPLE_LIST = "PPPPFFHU"
+# the overview and savings pages: everyone but an employee (a manager's figures are already only their own part's projects and people)
+COMPANY_WIDE = "PPPPPFHU"
 # project admin export: a key is refused
 PROJECT_EXPORT_KEY_REFUSED = "PPFHFFHF"
 # project admin tool: a project key is accepted (key permissions), a manager outside the branch gets 404
@@ -75,7 +80,7 @@ TABLE: dict[tuple[str, str], str] = {
     ('DELETE', '/v1/organisations/{org_id}/members/{user_id}'): ADMIN_ONLY,
     ('DELETE', '/v1/organisations/{org_id}/teams/{team_id}'): ADMIN_ONLY,
     ('GET', '/v1/organisations/{org_id}/events'): ADMIN_ONLY,
-    ('GET', '/v1/organisations/{org_id}/invites'): ADMIN_ONLY,
+    ('GET', '/v1/organisations/{org_id}/invites'): PEOPLE_LIST,
     ('GET', '/v1/organisations/{org_id}/keys-to-review'): ADMIN_ONLY,
     ('GET', '/v1/organisations/{org_id}/managers'): ADMIN_ONLY,
     ('GET', '/v1/organisations/{org_id}/overview/export.csv'): ADMIN_ONLY,
@@ -104,10 +109,10 @@ TABLE: dict[tuple[str, str], str] = {
     ('PUT', '/v1/organisations/{org_id}/teams/{team_id}/limits'): ADMIN_ONLY,
     ('GET', '/v1/organisations/{org_id}/accounts'): ADVISOR_READ,
     ('GET', '/v1/organisations/{org_id}/advisor'): ADVISOR_READ,
-    ('GET', '/v1/organisations/{org_id}/advisor/readings'): "PPPHPPHU",
+    ('GET', '/v1/organisations/{org_id}/advisor/readings'): GROUP_FIGURES,
     ('GET', '/v1/organisations/{org_id}/advisor/scenarios'): ADVISOR_COMPANY_READ,
     ('GET', '/v1/organisations/{org_id}/advisor/snapshots'): ADVISOR_READ,
-    ('POST', '/v1/organisations/{org_id}/advisor/whatif'): ADVISOR_COMPANY_READ,
+    ('POST', '/v1/organisations/{org_id}/advisor/whatif'): ADVISOR_READ,
     ('GET', '/v1/insights/export.csv'): PROJECT_EXPORT_KEY_REFUSED,
     ('GET', '/v1/insights/features/export.csv'): PROJECT_EXPORT_KEY_REFUSED,
     ('GET', '/v1/insights/planner/export.csv'): PROJECT_EXPORT_KEY_REFUSED,
@@ -205,11 +210,11 @@ TABLE: dict[tuple[str, str], str] = {
     ('GET', '/v1/organisations/{org_id}/me'): ANY_MEMBER,
     ('GET', '/v1/organisations/{org_id}/me/team'): ANY_MEMBER,
     ('GET', '/v1/organisations/{org_id}/me/usage'): ANY_MEMBER,
-    ('GET', '/v1/organisations/{org_id}/members'): ANY_MEMBER,
+    ('GET', '/v1/organisations/{org_id}/members'): PEOPLE_LIST,
     ('GET', '/v1/organisations/{org_id}/notice'): ANY_MEMBER,
-    ('GET', '/v1/organisations/{org_id}/overview'): ANY_MEMBER,
-    ('GET', '/v1/organisations/{org_id}/savings'): ANY_MEMBER,
-    ('GET', '/v1/organisations/{org_id}/tree'): ANY_MEMBER,
+    ('GET', '/v1/organisations/{org_id}/overview'): COMPANY_WIDE,
+    ('GET', '/v1/organisations/{org_id}/savings'): COMPANY_WIDE,
+    ('GET', '/v1/organisations/{org_id}/tree'): FIGURES,
     ('POST', '/v1/organisations/{org_id}/join/code'): ANY_MEMBER,
     ('POST', '/v1/organisations/{org_id}/notice/ack'): ANY_MEMBER,
     ('PUT', '/v1/organisations/{org_id}/me/job-role'): ANY_MEMBER,
@@ -232,9 +237,5 @@ DEMO_ROUTES = {("GET", "/v1/demo/company"), ("GET", "/v1/demo/personas"), ("POST
 
 # Where today's behaviour is not what docs/company_portal/06_master_plan.md says. Encoded as it is; changing a permission means changing the row above.
 PLAN_DIFFS = {
-    "DIFF-1 people list": "GET /members answers every member, viewer and manager the whole company's names (plan C8: admin and scoped manager only)",
-    "DIFF-2 company overview": "GET /overview and /savings answer an employee and a manager (a manager only for projects in their part, but `members` is the whole company's head count)",
-    "DIFF-3 advisor and accounts for employees": "GET /advisor, /accounts, /advisor/scenarios, /advisor/snapshots, /advisor/whatif answer a viewer and an employee (advisor.view is viewer-level in the plan table)",
-    "DIFF-4 tree for employees": "GET /tree answers an employee (tree.view is viewer-level in the plan table; no counts, no usage)",
     "DIFF-5 not built": "notifications answers 501 for everyone",
 }

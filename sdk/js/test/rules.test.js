@@ -154,7 +154,7 @@ test("end to end: the verdict is sent, the answer text is not, and a cut-off ans
   await tick();
   stop();
   assert.equal(runs.length, 3);
-  assert.equal(runs[0].check_result, undefined, "rules not fetched yet: nothing sent, the run stays unknown");
+  assert.deepEqual(runs[0].check_result, { passed: true, reasons: [], rules_version: "2" }, "cold cache: the rules are fetched before the record is sent");
   assert.deepEqual(runs[1].check_result, { passed: true, reasons: [], rules_version: "2" });
   assert.deepEqual(runs[2].check_result, { passed: false, reasons: ["not_json", "cut_off"], rules_version: "2" });
   for (const run of runs) {

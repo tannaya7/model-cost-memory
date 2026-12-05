@@ -53,6 +53,7 @@ const Activity = lazy(() => import("./screens/Activity"));
 const Settings = lazy(() => import("./screens/Settings"));
 const RetestStart = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestStart })));
 const RetestRun = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestRun })));
+const PageNotFound = lazy(() => import("./screens/PageNotFound"));
 const NotFound = lazy(() => import("./screens/Retest").then((m) => ({ default: m.NotFound })));
 
 function Loading() {
@@ -160,7 +161,7 @@ const router = createBrowserRouter([
   { path: "/history", element: <LegacyRedirect to="/jobs" /> },
   { path: "/limits", element: <LegacyRedirect to="/settings#limits" /> },
   { path: "/projects/:projectRef", element: <ProjectSettingsRedirect /> },
-  { path: "*", element: <Navigate to="/" replace /> },
+  { path: "*", element: page(<PageNotFound />) },
 ]);
 
 function ProjectSettingsRedirect() {

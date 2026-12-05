@@ -3,7 +3,7 @@
 from agent_memory.models import Base
 
 
-def test_the_thirty_three_tables_exist():
+def test_the_forty_eight_tables_exist():
     assert set(Base.metadata.tables) == {
         "projects", "jobs", "runs", "recommendations", "outbox", "model_catalog", "alerts", "retests", "provider_keys",
         "users", "flow_events", "model_prices", "usage_limits", "recommendation_summaries", "scheduler_heartbeats",
@@ -11,6 +11,10 @@ def test_the_thirty_three_tables_exist():
         "organisations", "memberships", "org_invites", "org_events", "org_notice_acks", "ingest_duplicates",
         "call_groups", "teams", "team_limits", "team_usage_archive",
         "health_pending", "health_daily", "plan_requests",
+        # migrations 0050-0057: email, the company tree and privacy, accounts and the plan advisor, join codes
+        "email_outbox", "email_suppressions", "org_node_closure", "org_node_roles", "org_privacy_changes", "team_extra_usage",
+        "org_accounts", "org_account_nodes", "plan_catalog", "plan_advice_snapshots", "advisor_settings", "advisor_scenarios",
+        "join_codes",
     }
 
 

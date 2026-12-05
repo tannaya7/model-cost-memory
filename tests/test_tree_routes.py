@@ -42,7 +42,8 @@ async def test_the_owner_builds_and_reads_the_company_layout(client, session):
     assert tree["caps"] == {"max_depth": 6, "max_inside_one_group": 200, "max_groups": 2000}
     by = {n["name"]: n for n in tree["groups"]}
     assert set(by) == {"Tech", "Platform", "Sales"} and by["Platform"]["parent_id"] == g["tech"] and by["Platform"]["depth"] == 2
-    assert all(n["status"] == "unknown" for n in tree["groups"])
+    # the figures lane filled `status` from the disclosure engine: only a word, never a number (a group with nobody in it is hidden or rolled up)
+    assert all(n["status"] in ("shown", "hidden_few", "hidden_dominant", "hidden_hold", "rolled_up", "unknown") for n in tree["groups"])
     assert "member_count" not in by["Tech"] and "members" not in str(by["Tech"]).lower().replace("member_", "")  # never a head count
     assert "as it is now" in tree["note"]
 
@@ -88,7 +89,7 @@ async def test_permission_matrix_for_every_kind_of_caller(client, session):
         "owner": (200, 201, 200, 200, 204),
         "admin": (200, 201, 200, 200, 204),
         "manager": (200, 403, 403, 404, 404),
-        "member": (200, 403, 403, 403, 403),
+        "member": (403, 403, 403, 403, 403),  # an employee does not read the company layout (decided 2026-12-04)
         "viewer": (200, 403, 403, 403, 403),
     }
     for who, (read, add, rename_in, rename_out, delete_out) in expect.items():
@@ -192,9 +193,15 @@ def _fill(value, o, g):
     return value
 
 
+# The routes that still answer 501 (every other entry in STUBS was filled by its lane and is covered by that lane's own tests).
+STILL_STUBS = {("GET", "/v1/organisations/{o}/notifications"), ("PUT", "/v1/organisations/{o}/notifications")}
+
+
 async def test_every_stub_route_answers_501_in_plain_words(client):
     o = g = str(uuid.uuid4())
-    for method, path, body, lane in STUBS:
+    still = [row for row in STUBS if (row[0], row[1]) in STILL_STUBS]
+    assert len(still) == len(STILL_STUBS)
+    for method, path, body, lane in still:
         r = await client.request(method, _fill(path, o, g), json=_fill(body, o, g) if body is not None else None)
         assert r.status_code == 501, (method, path, r.status_code, r.text)
         assert r.json() == {"detail": NOT_BUILT} and NOT_BUILT == "This part is not built yet.", (method, path)

@@ -73,10 +73,58 @@ async def test_no_figures_route_names_a_person(client, session):
 
 async def test_the_member_list_gives_emails_only_to_those_who_may_see_them(client, session):
     w = await scope_world(client, session)
-    for who, emails in (("owner", True), ("admin", True), ("manager", False), ("viewer", False), ("member", False)):
+    everyone = None
+    for who, emails in (("owner", True), ("admin", True), ("manager", False)):
         await sign_in(client, EMAILS[who])
         rows = (await client.get(f"{w['base']}/members")).json()
         assert rows and all((r["email"] is not None) == emails for r in rows), who
+        if who == "admin":
+            everyone = rows
+        if who == "manager":  # their own part only, and a row key that is not anyone's real id
+            assert len(rows) < len(everyone)
+            assert not ({r["user_id"] for r in rows} & {r["user_id"] for r in everyone})
+    for who in ("viewer", "member"):  # a viewer and an employee do not get the list of names at all
+        await sign_in(client, EMAILS[who])
+        assert (await client.get(f"{w['base']}/members")).status_code == 403, who
+
+
+async def test_manager_and_employee_answers_carry_no_person_fields(client, session):
+    """Every company read as a manager (the people routes included) and as an employee: no real user id, email, seat project id, and an employee gets
+    nothing outside their own pages (so no other person at all)."""
+    w = await scope_world(client, session)
+    people_ids = [uid for uid, _ in w["people"]] + list(w["ids"].values())
+    people_mail = [e for _, e in w["people"]] + [e for k, e in EMAILS.items() if k not in ("manager", "member")]
+    seat = [p for p in w["projects"]]
+    own = {"manager": EMAILS["manager"], "member": EMAILS["member"]}
+    reads = {"manager": 0, "member": 0}
+    for who in ("manager", "member"):
+        await sign_in(client, EMAILS[who])
+        gets = [(m, p) for m, p in routes() if m == "GET" and p.startswith("/v1/organisations/{org_id}") and "export.csv" not in p]
+        for method, path in gets:
+            r = await call(client, session, w, "manager" if who == "manager" else "employee", method, path)
+            if r.status_code != 200:
+                continue
+            reads[who] += 1
+            body = r.json()
+            blob = json.dumps(body)
+            if path != "/v1/organisations/{org_id}/me":  # a person's own record may name them
+                for needle in people_ids + seat:
+                    assert needle not in blob or needle == w["ids"].get(who), (who, path, needle)
+                for needle in people_mail:
+                    assert needle not in blob, (who, path, needle)
+            if who == "member":
+                assert path in ALLOWED_FOR_EMPLOYEE, (path, "an employee got a 200 outside their own pages")
+            elif path in ("/v1/organisations/{org_id}/members", "/v1/organisations/{org_id}/invites"):
+                assert "email" not in keys_in(body) or all(i.get("email") in (None, "An invited person") for i in body), (who, path)
+    assert reads["manager"] > 8 and reads["member"] >= 4
+    assert own  # (silences "unused" while documenting whose address may appear: only their own, in /me)
+
+
+ALLOWED_FOR_EMPLOYEE = {
+    "/v1/organisations/{org_id}/me", "/v1/organisations/{org_id}/me/usage", "/v1/organisations/{org_id}/me/team",
+    "/v1/organisations/{org_id}/privacy", "/v1/organisations/{org_id}/privacy/acknowledgement-status", "/v1/organisations/{org_id}/notice",
+    "/v1/organisations/{org_id}/connect-line",
+}
 
 
 async def test_a_group_too_small_to_show_gives_no_figures_to_anyone(client, session):

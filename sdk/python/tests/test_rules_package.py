@@ -158,6 +158,7 @@ class Sink:
 def isolated(monkeypatch, tmp_path):
     for key in ("TOKENHERON_API_URL", "TOKENHERON_API_KEY", "TOKENHERON_SEND_TEXT", "TOKENHERON_NORMALISE"):
         monkeypatch.delenv(key, raising=False)
+        monkeypatch.delenv(key.replace("TOKENHERON_", "MCM_", 1), raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
     saved = (ac._S.sender, ac._S.config, ac._S.rules)
@@ -199,7 +200,8 @@ def test_end_to_end_the_verdict_is_sent_the_answer_text_is_not_and_a_cut_off_ans
     call('{"secret_answer": 1}')
     call('{"secret_answer": 1', "length")
     first, good, cut = sink.runs
-    assert "check_result" not in first  # not fetched yet: nothing is sent, the run stays unknown
+    # a cold cache no longer leaves the first call unknown: the package fetches the rules (at most 1.5 s) before it records
+    assert first["check_result"] == {"passed": True, "reasons": [], "rules_version": "2"}
     assert good["check_result"] == {"passed": True, "reasons": [], "rules_version": "2"}
     assert cut["check_result"] == {"passed": False, "reasons": ["not_json", "cut_off"], "rules_version": "2"}
     for run in sink.runs:

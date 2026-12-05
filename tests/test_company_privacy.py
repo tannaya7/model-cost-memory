@@ -101,7 +101,7 @@ async def test_acknowledging_records_the_version_once_and_never_gates_access(cli
     before = (await client.get(f"/v1/organisations/{org}/notice")).json()
     assert before["acknowledged"] is False and before["acknowledged_at"] is None and before["status_counts"] is None
     assert (await client.get("/v1/workspaces")).status_code == 200  # no acknowledgment needed to use the product
-    assert (await client.get(f"/v1/organisations/{org}/members")).status_code == 200
+    assert (await client.get(f"/v1/organisations/{org}/members")).status_code == 403  # an employee does not get the list of names
     r = await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})
     assert r.status_code == 200 and r.json()["acknowledged"] is True and r.json()["acknowledged_at"]
     again = await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})

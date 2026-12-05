@@ -18,10 +18,10 @@ async def test_who_can_read_and_who_can_write(client, session):
     base = w["base"]
     pid = await plan_ids(client, w["org"])
     body = {"name": "Seats", "provider": "anthropic", "kind": "seat_group", "plan_id": pid["claude_pro"], "seats": 2}
-    # (read accounts, add an account, save a scenario). A manager may READ accounts and advice of their own branch (owner decision 2026-12-02), never write, and never the what-if (company-wide totals).
+    # (read accounts, add an account, save a scenario). A manager may READ accounts and advice of their own branch (owner decision 2026-12-02), never write, and the what-if only for groups inside their part. An employee gets none of it.
     expect = {
         "owner@example.com": (200, 201, 201), "admin@example.com": (200, 201, 201),
-        "manager@example.com": (200, 403, 403), "member@example.com": (200, 403, 403),
+        "manager@example.com": (200, 403, 403), "member@example.com": (403, 403, 403),
         "viewer@example.com": (200, 403, 403), "owner2@example.com": (404, 404, 404),
     }
     for who in CALLERS:
@@ -33,7 +33,7 @@ async def test_who_can_read_and_who_can_write(client, session):
         )
         assert got == expect[who], who
         assert (await client.get(base + "/advisor")).status_code == expect[who][0], who
-        assert (await client.post(base + "/advisor/whatif", json={"choices": []})).status_code == (403 if who.startswith("manager") else expect[who][0]), who
+        assert (await client.post(base + "/advisor/whatif", json={"choices": []})).status_code == expect[who][0], who
 
 
 async def test_changing_and_archiving_need_accounts_manage_and_the_plan_catalog_follows_the_same_rule(client, session):

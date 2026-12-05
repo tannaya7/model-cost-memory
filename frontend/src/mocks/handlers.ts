@@ -1967,7 +1967,7 @@ export const handlers = [
       { heading: "Your acknowledgment", body: ["If you acknowledge this notice we record which version you were shown and when. It is not your consent."] },
     ],
   })),
-  http.get("/v1/organisations/:org/me", () => HttpResponse.json({ role: "owner", job_role: null, job_roles: { engineering: "Engineering", product: "Product", finance: "Finance" }, notice_version: "company-notice-2", notice_acknowledged: false })),
+  http.get("*/v1/organisations/:org/me", () => HttpResponse.json({ role: "owner", job_role: null, job_roles: { engineering: "Engineering", product: "Product", data_science: "Data science", operations: "Operations", support: "Support", finance: "Finance", legal: "Legal", other: "Other" }, notice_version: "company-notice-2", notice_acknowledged: false })),
   http.get("/v1/organisations/:org/rollups", () => HttpResponse.json({ min_group_size: 5, members: 2, shown: false, groups: [], not_shown: 2, reason: "A breakdown appears once the company has at least 5 members, so that no one can be picked out. 5 is our own design choice, not a standard.", usage_by_role: null, usage_by_role_note: "Usage or cost by role is not available. It would need each AI call attributed to a person, which this product does not collect." })),
   http.get("/v1/insights/export.csv", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days") ?? "30";

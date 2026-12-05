@@ -9,8 +9,8 @@ import { peopleHandlers } from "./people";
 let calls = 0;
 /** Northwind's setup progress: Tech all connected, Product partly, Design (a small group) only yes or no. */
 export const ONBOARDING: OnboardingOutRow[] = [
-  { group_id: "g-eng", group_name: "Engineering", invited: "all", joined: "all", connected: "all", invited_count: 8, joined_count: 8, connected_count: 7 },
-  { group_id: "g-support", group_name: "Support", invited: "all", joined: "some", connected: "some", invited_count: 5, joined_count: 4, connected_count: 2 },
+  { group_id: "g-eng", group_name: "Engineering", invited: "all", joined: "all", connected: "all" },
+  { group_id: "g-support", group_name: "Support", invited: "all", joined: "some", connected: "some" },
   { group_id: "g-design", group_name: "Design", invited: "some", joined: "none", connected: "none" },
 ];
 

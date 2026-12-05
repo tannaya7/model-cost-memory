@@ -231,7 +231,7 @@ async def test_per_recipient_limit_moves_the_rest_to_tomorrow(session):
     await session.commit()
     assert await deliver_pending_emails(session, settings=settings, now=NOW) == (3, 0)  # two to a, one to b
     waiting = (await session.execute(select(EmailOutbox).where(EmailOutbox.status == "pending"))).scalar_one()
-    assert waiting.recipient_email == "a@example.com" and waiting.next_attempt_at == datetime(2026, 12, 3, tzinfo=UTC)
+    assert waiting.recipient_email == "a@example.com" and waiting.next_attempt_at == datetime.combine(NOW.date() + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
 
 
 async def test_digest_is_suppressed_for_an_unsubscribed_address_but_transactional_is_not(session):

@@ -22,6 +22,8 @@ log = logging.getLogger("agent_memory.rules_sync")
 REFRESH_SECONDS = 300.0
 MISS_SECONDS = 10.0
 MAX_ASKED = 50
+FAILED_BACKOFF_SECONDS = 30.0
+COLD_WAIT_SECONDS = 1.5
 
 
 def was_cut_off(response: Any) -> bool:
@@ -64,6 +66,8 @@ class RulesClient:
         self._thread: threading.Thread | None = None
         self._asked: set[str] = set()
         self._wanted: list[str] = []
+        self._failed_at: float | None = None
+        self._loaded = False
 
     # ------------------------------------------------------------------ fetching (background thread)
 
@@ -89,14 +93,17 @@ class RulesClient:
                     self._asked.update(groups)
                 return
             if reply.status_code >= 300:
+                self._failed_at = self._now()
                 return
             data = reply.json()
             if isinstance(data, dict) and isinstance(data.get("by_group"), dict) and isinstance(data.get("by_job"), dict):
                 with self._lock:
                     self._by_group, self._by_job = data["by_group"], data["by_job"]
                     self._etag = reply.headers.get("etag")
+                    self._loaded = True
                     self._asked.update(groups)
         except Exception:  # offline, a bad reply: keep the last good copy
+            self._failed_at = self._now()
             log.debug("could not fetch the task rules", exc_info=True)
 
     def wait_idle(self, timeout: float = 3.0) -> None:
@@ -104,6 +111,34 @@ class RulesClient:
         thread = self._thread
         if thread is not None:
             thread.join(timeout)
+
+    def is_cold(self, kind: str, key: str | None) -> bool:
+        """True when judging this key now would find no rules only because none were fetched yet (a first call in a new process)."""
+        try:
+            if not key:
+                return False
+            with self._lock:
+                if self._failed_at is not None and self._now() - self._failed_at < FAILED_BACKOFF_SECONDS:
+                    return False  # the server was just unreachable: do not wait again and again
+                if (self._by_job if kind == "job" else self._by_group).get(key) is not None:
+                    return False
+                return (not self._loaded) or (kind == "group" and key not in self._asked)
+        except Exception:
+            return False
+
+    def wait_ready(self, kind: str, key: str | None, timeout: float = COLD_WAIT_SECONDS) -> bool:
+        """When the rules cache is cold, start the fetch and wait for it, at most `timeout` seconds. Never raises. True when the rules are there."""
+        try:
+            if not self.is_cold(kind, key):
+                return self._loaded
+            with self._lock:
+                if kind == "group" and key not in self._wanted:
+                    self._wanted.append(key)
+                self._start()
+            self.wait_idle(timeout)
+            return self._loaded and not self.is_cold(kind, key)
+        except Exception:
+            return False
 
     # ------------------------------------------------------------------ judging (no network)
 

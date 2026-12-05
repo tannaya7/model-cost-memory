@@ -17,7 +17,7 @@ export function NextSteps({ steps }: { steps: NextStep[] }) {
           {steps.slice(0, 3).map((s, i) => (
             <li key={s.id} className="flex flex-col gap-2 rounded-[10px] border border-rule p-3">
               <p className="text-sm text-ink"><span className="mr-2 font-semibold text-accent">{i + 1}</span>{s.text}</p>
-              <div><ButtonLink to={`${base}${s.to}`} size="sm" variant="secondary">{s.action_label}</ButtonLink></div>
+              {s.to && s.action_label ? <div><ButtonLink to={`${base}${s.to}`} size="sm" variant="secondary">{s.action_label}</ButtonLink></div> : null}
             </li>
           ))}
         </ol>

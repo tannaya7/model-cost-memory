@@ -206,9 +206,9 @@ export function wasCutOff(response) {
  * Keeps the rules for this project in memory. `judge(kind, key, text, truncated)`: kind is "group" (key = the group_key the package
  * sends) or "job" (a task name). Returns `{ passed, reasons, rules_version }`, or undefined when there is nothing to send.
  */
-export function createRulesClient({ apiUrl, apiKey, fetch: fetchImpl, now = Date.now, refreshMs = 300000, missRefreshMs = 10000, timeoutMs = 3000, keepAlive, onError = () => {} } = {}) {
+export function createRulesClient({ apiUrl, apiKey, fetch: fetchImpl, now = Date.now, refreshMs = 300000, missRefreshMs = 10000, timeoutMs = 3000, keepAlive, onError = () => {}, failedBackoffMs = 30000 } = {}) {
   const base = String(apiUrl ?? "").replace(/\/+$/, "");
-  const state = { byGroup: {}, byJob: {}, etag: null, last: -Infinity, inflight: null, asked: new Set(), wanted: new Set() };
+  const state = { byGroup: {}, byJob: {}, etag: null, last: -Infinity, inflight: null, asked: new Set(), wanted: new Set(), failedAt: -Infinity, loaded: false };
 
   async function fetchRules() {
     const f = fetchImpl ?? globalThis.fetch;
@@ -224,12 +224,13 @@ export function createRulesClient({ apiUrl, apiKey, fetch: fetchImpl, now = Date
         for (const g of groups) state.asked.add(g);
         return;
       }
-      if (!reply.ok) return;
+      if (!reply.ok) { state.failedAt = now(); return; }
       const data = await reply.json();
       if (data && typeof data === "object" && data.by_group && data.by_job) {
         state.byGroup = data.by_group;
         state.byJob = data.by_job;
         state.etag = reply.headers?.get?.("etag") ?? null;
+        state.loaded = true;
         for (const g of groups) state.asked.add(g);
       }
     } finally {
@@ -241,7 +242,7 @@ export function createRulesClient({ apiUrl, apiKey, fetch: fetchImpl, now = Date
     if (state.inflight || !apiKey || !base) return;
     state.last = now();
     state.inflight = fetchRules()
-      .catch((error) => { try { onError(error); } catch { /* ignore */ } })
+      .catch((error) => { state.failedAt = now(); try { onError(error); } catch { /* ignore */ } })
       .finally(() => { state.inflight = null; });
     try { keepAlive?.(state.inflight); } catch { /* ignore */ }
   }
@@ -262,5 +263,40 @@ export function createRulesClient({ apiUrl, apiKey, fetch: fetchImpl, now = Date
     }
   }
 
-  return { judge, refresh, whenIdle: () => state.inflight ?? Promise.resolve() };
+  /** True when judging this key now would find no rules because none were fetched yet (a cold start: a fresh Worker isolate, a new process). */
+  function isCold(kind, key) {
+    try {
+      if (!apiKey || !base || !key) return false;
+      if (now() - state.failedAt < failedBackoffMs) return false; // the server was just unreachable: do not wait again and again
+      const known = (kind === "job" ? state.byJob : state.byGroup)[key];
+      if (known) return false;
+      return !state.loaded || (kind === "group" && !state.asked.has(key));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Resolves (never rejects) once the rules for this key are in memory or after `ms` milliseconds, whichever is first. It only waits
+   * when the cache is cold, and starts the fetch itself. Resolves true when the rules are now there.
+   */
+  async function whenReady(kind, key, ms = 1500) {
+    try {
+      if (!isCold(kind, key)) return state.loaded;
+      if (kind === "group") state.wanted.add(key);
+      refresh();
+      const pending = state.inflight;
+      if (pending) {
+        let timer;
+        const limit = new Promise((resolve) => { timer = setTimeout(resolve, ms); });
+        await Promise.race([pending, limit]);
+        clearTimeout(timer);
+      }
+      return state.loaded && !isCold(kind, key);
+    } catch {
+      return false;
+    }
+  }
+
+  return { judge, refresh, isCold, whenReady, whenIdle: () => state.inflight ?? Promise.resolve() };
 }

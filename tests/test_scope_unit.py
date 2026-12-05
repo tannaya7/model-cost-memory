@@ -34,10 +34,10 @@ def test_content_view_is_never_granted_to_admin_owner_or_manager():
     # a manager-style call never reaches it either (see test_a_manager_is_never_given_content_view below)
 
 
-def test_manager_allow_list_is_small_and_has_no_edit_or_advisor_key():
-    assert MANAGER_PERMISSIONS == {"tree.view", "analytics.view", "people.view_scoped", "invites.manage", "me.view"}
+def test_manager_allow_list_is_small_and_has_no_edit_or_write_key():
+    assert MANAGER_PERMISSIONS == {"tree.view", "analytics.view", "advisor.view", "people.view_scoped", "invites.manage", "me.view"}  # owner decision: read-only advice and accounts for their own part
     assert MANAGER_PERMISSIONS <= PORTAL_PERMISSIONS
-    for key in ("tree.edit", "advisor.view", "advisor.edit", "accounts.manage", "managers.assign", "privacy.mode.set", "export.analytics"):
+    for key in ("tree.edit", "advisor.edit", "accounts.manage", "managers.assign", "privacy.mode.set", "export.analytics"):
         assert key not in MANAGER_PERMISSIONS
 
 
@@ -93,9 +93,12 @@ async def test_a_manager_is_denied_everything_not_on_their_list_even_if_their_ro
     o, u, g = await _company(session)
     m = u["manager"]  # a company member
     assert role_can("member", "advisor.view") and role_can("member", "analytics.view")  # the rank alone would say yes
-    for perm in ("advisor.view", "advisor.edit", "tree.edit", "accounts.manage", "managers.assign", "privacy.mode.set", "export.analytics"):
+    for perm in ("advisor.edit", "tree.edit", "accounts.manage", "managers.assign", "privacy.mode.set", "export.analytics"):
         assert not await scope.scoped_can(session, m, o, perm, g["platform"]), perm
         assert not await scope.scoped_can(session, m, o, perm), perm
+    # the one read the owner allowed: their own part only, never the parent or a sibling (routes answer 404 there)
+    assert await scope.scoped_can(session, m, o, "advisor.view", g["platform"]) and await scope.scoped_can(session, m, o, "advisor.view", g["api"])
+    assert not await scope.scoped_can(session, m, o, "advisor.view", g["tech"]) and not await scope.scoped_can(session, m, o, "advisor.view", g["sales"])
 
 
 async def test_a_manager_is_never_given_content_view(session):
@@ -122,7 +125,7 @@ async def test_people_who_are_not_managers_follow_the_company_role_only(session)
                         "people.view_scoped", "invites.manage", "privacy.mode.set", "export.analytics", "me.view"},
               "admin": {"tree.view", "tree.edit", "analytics.view", "advisor.view", "advisor.edit", "accounts.manage", "managers.assign",
                         "people.view_scoped", "invites.manage", "export.analytics", "me.view"},
-              "member": {"tree.view", "analytics.view", "advisor.view", "me.view"},
+              "member": {"me.view"},  # an employee: only their own pages (decided 2026-12-04)
               "viewer": {"tree.view", "analytics.view", "advisor.view", "me.view"}}
     for who, allowed in expect.items():
         got = {p for p in NEW_KEYS if await scope.scoped_can(session, u[who], o, p, g["sales"])}

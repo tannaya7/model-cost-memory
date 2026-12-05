@@ -12,6 +12,7 @@ import { HintButton } from "./HintButton";
 import { useInviteRows, usePeopleActions } from "./hooks";
 import type { InviteRow } from "./types";
 
+import { usePortal } from "../shell/context";
 const I = PEOPLE.invites;
 const days = (iso: string, now = Date.now()) => Math.floor((new Date(iso).getTime() - now) / 86_400_000);
 const TONE = { pending: "info", used: "good", expired: "warn", withdrawn: "neutral" } as const;
@@ -19,7 +20,9 @@ const TONE = { pending: "info", used: "good", expired: "warn", withdrawn: "neutr
 /** Invites and the lost-link fix: Copy link always works (the server keeps the link), Make a new link replaces a lost or expired one,
  *  Withdraw cancels. A refusal by the browser to copy never loses the link: it is shown to copy by hand. */
 export function InvitesPanel({ orgId }: { orgId: string }) {
-  const q = useInviteRows(orgId);
+  const { role } = usePortal();
+  const listAllowed = role !== "manager"; // the server keeps the invite list for owners and admins
+  const q = useInviteRows(orgId, listAllowed);
   const act = usePeopleActions(orgId);
   const guard = useDemoGuard();
   const toast = useToast();
@@ -29,6 +32,7 @@ export function InvitesPanel({ orgId }: { orgId: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  if (!listAllowed) return <EmptyPanel title="The invite list is for admins" why="Ask an admin to send or resend invites. You can still see the people in your group on the People tab." />;
   if (q.isPending) return <LoadingPanel shape="list" />;
   if (q.isError) return <ErrorPanel error={q.error} onRetry={() => void q.refetch()} />;
   const rows: InviteRow[] = Array.isArray(q.data) ? q.data : [];

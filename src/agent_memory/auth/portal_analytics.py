@@ -22,6 +22,7 @@ from ..db import get_session
 from ..insights.company import MIN_CELL
 from ..insights.disclosure import HIDDEN_REMAINDER, window_allowed
 from ..insights.disclosure_params import SMALL_COMPANY_PARAMS
+from ..insights import portal_story
 from ..insights.portal_adapter import OTHER_NAME, Combined, combine, figures, load_snapshot
 from ..models import Alert, Job, Membership, OrgEvent, OrgInvite, Organisation, Project, Run, Team, User
 from .access import current_user
@@ -205,23 +206,29 @@ async def home(org_id: uuid.UUID, period: str = "30d", user: User = Depends(curr
     change = None
     if r.shown and prev is not None and prev.shown and prev.totals["usd"] > 0:
         change = round((r.totals["usd"] - prev.totals["usd"]) / prev.totals["usd"] * 100, 1)
-    saving = await _model_hint_saving(session, org_id) if (mine is None and r.shown) else None
+    story = await portal_story.build(session, org_id, done, now)
+    sv = portal_story.saving_tile(story, visible)
+    save_tile = HomeTile(
+        key="save", label="We could save", value=sv["value"], low=sv["low"], high=sv["high"], text=sv["text"], tag="Estimate" if sv["value"] is not None else None, depends_on_unseen=sv["depends_on_unseen"],
+        note=(f"Of which about ${sv['depends_on_unseen']:,.0f} a month depends on use we cannot see." if sv["depends_on_unseen"] else None),
+        explain="Money a month you could keep by moving groups to the plan that fits their use, with a low and a high guess. Only groups with enough people "
+                "to show are counted. An estimate from the plan advisor, not a promise.")
+    why_hidden = None if r.shown else (done.reason(top) or "Hidden for privacy.")
     tiles = [
-        HomeTile(key="spent", label="We spent", value=r.totals["usd"] if r.shown else None,
+        HomeTile(key="spent", label="We spent", value=r.totals["usd"] if r.shown else None, text=why_hidden,
                  explain="What these calls would cost at the AI company's public price. Not your invoice."
                          + ("" if r.shown else " " + (done.reason(top) or ""))),
         HomeTile(key="change", label="Compared to the period before", value=change,
                  explain="How much this changed, in percent, compared with the same number of days just before. Empty when there is nothing to compare."),
-        HomeTile(key="save", label="We could save", value=saving,
-                 explain="Money you could keep each month by following our cheaper-model suggestions. A hint, not a promise. Empty when there is nothing to suggest."),
-        HomeTile(key="calls", label="AI calls", value=r.totals["calls"] if r.shown else None,
+        save_tile,
+        HomeTile(key="calls", label="AI calls", value=r.totals["calls"] if r.shown else None, text=why_hidden,
                  explain="How many times your tools asked an AI. " + COVERS_SHORT),
     ]
     kids, other = _children_for(done, top)
     by_group = [c for c in kids if c.group_id in set(_direct_children(done, top)) | set(r.shown_children)]
     if other is not None:
         by_group.append(ChildSummary(group_id=uuid.uuid5(uuid.NAMESPACE_URL, f"other-small-groups:{top}"), name=OTHER_NAME, published=other))
-    alerts_out = await _alerts(session, org_id, done, visible, mine)
+    alerts_out = await _alerts(session, org_id, done, visible, mine, story)
     steps: list[str] = []
     if mine is None:
         pending = (await session.execute(select(OrgInvite.invite_id).where(OrgInvite.org_id == org_id, OrgInvite.used_at.is_(None),
@@ -232,7 +239,14 @@ async def home(org_id: uuid.UUID, period: str = "30d", user: User = Depends(curr
         steps.append(f"Look at the {len(alerts_out)} heads-up{'s' if len(alerts_out) != 1 else ''} waiting for you.")
     if not r.shown:
         steps.append("This group is hidden for privacy. Its use is still counted. It shows once enough people use AI here.")
-    return HomeOut(period=period, tiles=tiles, by_group=by_group, next_steps=steps[:3], alert_count=len(alerts_out))
+    snap = done.snap
+    grouped = any(n != snap.root and snap.unit_counts.get(u) for u, n in snap.unit_node.items()) or any(
+        n != snap.root and not snap.unit_counts.get(u) and not u.startswith("a:") for u, n in snap.unit_node.items())
+    groups_note = None
+    if mine is None and not grouped:
+        groups_note = "Groups are not set up yet. Put your people and projects into groups to see them here."
+        steps.insert(0, "Put your people and projects into groups to see them here. Open Company layout, then People.")
+    return HomeOut(period=period, tiles=tiles, by_group=by_group, next_steps=steps[:3], alert_count=len(alerts_out), groups_note=groups_note)
 
 
 COVERS_SHORT = "Only company projects and people who chose to count their use are included."
@@ -437,9 +451,31 @@ async def my_usage(org_id: uuid.UUID, request: Request, period: str = "30d", use
     return MyUsageOut(period=period, series=series, models=models, tips=tips, group_average_band=band)
 
 
-async def _alerts(session: AsyncSession, org_id: uuid.UUID, done: Combined, visible: set | None, mine) -> list[PortalAlert]:
+def _alert_why(a: Alert, task: str) -> str:
+    """One line from the alert's own stored figures, so the words always match the data."""
+    d = a.detail or {}
+    try:
+        if a.kind == "CALL_OUTLIER" and d.get("tokens") and d.get("usual_tokens"):
+            return (f"In the task {task}, one call used {int(d['tokens']):,} tokens, about {float(d.get('times_usual') or int(d['tokens']) / int(d['usual_tokens'])):.0f} "
+                    f"times the usual {int(d['usual_tokens']):,}.")
+    except (TypeError, ValueError, ZeroDivisionError):
+        pass
+    if isinstance(d.get("message"), str) and d["message"]:
+        return d["message"][:240]
+    return f"Raised from the usage recorded for the task {task}."
+
+
+async def _alerts(session: AsyncSession, org_id: uuid.UUID, done: Combined, visible: set | None, mine, story: portal_story.Story | None = None) -> list[PortalAlert]:
     out: list[PortalAlert] = []
     now = datetime.now(UTC)
+    story = story or await portal_story.build(session, org_id, done, now)
+    for a in story.alerts:
+        if visible is not None and a.group_id not in visible:
+            continue
+        if a.group_id in done.results and not done.results[a.group_id].shown:
+            continue  # the story is cached across periods: this period's privacy decision has the last word
+        out.append(PortalAlert(kind=a.kind, group_id=a.group_id, message=f"{a.title}. {a.why}", at=a.at, title=a.title, why=a.why, group_name=a.group_name,
+                               severity=a.severity))
     for g in done.snap.groups.values():
         if visible is not None and g.group_id not in visible:
             continue
@@ -451,19 +487,25 @@ async def _alerts(session: AsyncSession, org_id: uuid.UUID, done: Combined, visi
             continue
         st = await window_state(session, tl, g.group_id, await team_project_ids(session, team), now)
         if st["state"] == "EXHAUSTED":
-            out.append(PortalAlert(kind="limit_used_up", group_id=g.group_id, message=f"Plan limit used up: {g.name} has used all of its weekly limit.", at=now))
+            out.append(PortalAlert(kind="limit_used_up", group_id=g.group_id, message=f"Plan limit used up: {g.name} has used all of its weekly limit.", at=now,
+                                   title=f"{g.name} has used all of its weekly limit", why="It resets at the start of its next week.", group_name=g.name, severity="act"))
         elif st["state"] == "AT_RISK":
-            out.append(PortalAlert(kind="limit_running_low", group_id=g.group_id, message=f"Plan limit running low: {g.name} may use up its weekly limit before it resets.", at=now))
+            out.append(PortalAlert(kind="limit_running_low", group_id=g.group_id, message=f"Plan limit running low: {g.name} may use up its weekly limit before it resets.", at=now,
+                                   title=f"{g.name} may use up its weekly limit", why="At this pace it runs out before the week resets.", group_name=g.name, severity="look"))
     titles = {"BUDGET": "Spending limit warning", "TOKEN_BURST": "Use is rising fast", "CALL_OUTLIER": "One very large call", "LIMIT_RISK": "Plan limit running low",
               "MODEL_RETIRING": "A model is being shut down", "MODEL_DEPRECATED": "A model is being shut down"}
-    rows = (await session.execute(select(Alert, Project.team_id).join(Job, Job.job_id == Alert.job_id).join(Project, Project.project_id == Job.project_id)
+    rows = (await session.execute(select(Alert, Project.team_id, Job.name).join(Job, Job.job_id == Alert.job_id).join(Project, Project.project_id == Job.project_id)
                                   .where(Project.organisation_id == org_id, Alert.resolved_at.is_(None), Alert.kind.in_(list(titles))))).all()
-    for a, team_id in rows:
+    for a, team_id, task in rows:
         if visible is not None and team_id not in visible:
             continue
+        if team_id in done.snap.groups and not done.results[team_id].shown:
+            continue  # an alert about a hidden group is never listed
         where = done.snap.groups[team_id].name if team_id in done.snap.groups else "a company project"
-        out.append(PortalAlert(kind=a.kind.lower(), group_id=team_id if team_id in done.snap.groups else None, message=f"{titles[a.kind]} in {where}.", at=a.created_at))
-    return sorted(out, key=lambda x: x.at, reverse=True)
+        out.append(PortalAlert(kind=a.kind.lower(), group_id=team_id if team_id in done.snap.groups else None, message=f"{titles[a.kind]} in {where}.", at=a.created_at,
+                               title=f"{titles[a.kind]} in {where}", why=_alert_why(a, task), group_name=where if team_id in done.snap.groups else None,
+                               severity="look"))
+    return sorted(out, key=lambda x: (x.severity != "act", -x.at.timestamp()))
 
 
 @router.get(O + "/alerts", response_model=AlertsOut, summary="Heads-ups for the company", description="Needs: analytics.view (a manager: own part only).")

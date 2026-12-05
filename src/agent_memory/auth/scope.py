@@ -5,7 +5,7 @@ A manager is a company member with one row in org_node_roles: their group and ev
 - The company role is the ceiling. An admin or owner is never narrowed. A manager row on a viewer or member adds only what is listed in
   permissions.MANAGER_PERMISSIONS, and only inside their part of the company.
 - A group outside the manager's part answers 404 (not 403), so the existence of sibling groups is not revealed.
-- A manager never gets content.view, never the plan advisor, never tree edits, never a parent group's totals (the parent is not in scope).
+- A manager never gets content.view, never an advisor or account write, never tree edits, never a parent group's totals (the parent is not in scope).
 - Every portal permission not on the manager list is refused for a manager even if their company role alone would allow it.
 
 This module only answers questions. The routes call `require_scoped` (or `scoped_can`) and `visible_group_ids`.
@@ -25,6 +25,14 @@ from .permissions import MANAGER_PERMISSIONS, NEVER_FOR_ADMINS, ORG_PERMISSIONS,
 
 NEVER_FOR_MANAGERS = NEVER_FOR_ADMINS  # content.view: a manager reads no one's text
 NO_SUCH_GROUP = "No such group in this company"
+# An employee (a member with no group to manage) may use only me.view of the portal permissions. Everything else is for viewers up.
+EMPLOYEE_NEVER = PORTAL_PERMISSIONS - {"me.view"}
+EMPLOYEE_MESSAGE = "This page is for admins and managers. Your own numbers are on your own page."
+
+
+async def is_employee(session: AsyncSession, user_id: uuid.UUID, org_id: uuid.UUID, role: str | None) -> bool:
+    """A member who manages no group."""
+    return role == "member" and await manager_group(session, user_id, org_id, role) is None
 
 
 async def manager_group(session: AsyncSession, user_id: uuid.UUID, org_id: uuid.UUID, role: str | None = None) -> uuid.UUID | None:
@@ -62,6 +70,8 @@ async def scoped_can(session: AsyncSession, user: User, org_id: uuid.UUID, permi
         return False
     root = await manager_group(session, user.user_id, org_id, role)
     if root is None:  # not a manager: the company role decides, exactly as before
+        if role == "member" and permission in EMPLOYEE_NEVER:
+            return False  # an employee sees only their own pages: the rank ladder alone would let a member into the portal
         return role_can(role, permission)
     # a manager (a member or viewer limited to one part of the company)
     if permission in NEVER_FOR_MANAGERS:

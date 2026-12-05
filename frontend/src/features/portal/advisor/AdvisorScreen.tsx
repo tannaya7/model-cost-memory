@@ -21,7 +21,8 @@ import type { ScenarioOut, WhatIfChoice } from "./types";
 /** Screen E: which plan each group needs, what you would save, and a calculator to try plans by hand. */
 export function AdvisorScreen() {
   const { orgId, role } = usePortal();
-  const allowed = role === "owner" || role === "admin" || role === "viewer";
+  const allowed = role === "owner" || role === "admin" || role === "viewer" || role === "manager";
+  const isManager = role === "manager"; // reads the advice and accounts of their own part, and can try plans; saves and writes are for admins
   const canEdit = role === "owner" || role === "admin";
   const [period, setPeriod] = usePeriod();
   const advice = useAdvisor(orgId, period, allowed);
@@ -154,7 +155,7 @@ export function AdvisorScreen() {
                 </p>
               </Panel>
 
-              <Scenarios orgId={orgId} choices={changed} canEdit={canEdit} onLoad={load} />
+              {!isManager && <Scenarios orgId={orgId} choices={changed} canEdit={canEdit} onLoad={load} />}
             </>
           )}
 

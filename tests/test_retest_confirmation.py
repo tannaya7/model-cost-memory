@@ -54,7 +54,7 @@ async def test_the_preview_shows_what_is_sent_where_the_cost_range_and_what_stay
     assert len(sent) == 1 and "10 past prompts" in sent[0]["what"] and "acme.example" in sent[0]["where"]
     kinds = {d["kind"]: d for d in got["data"]}
     assert "Not sent" in kinds["stays"]["where"] and kinds["never"]["where"] == "Never sent."
-    assert "retention" in kinds["received"]["where"] and "90 days" in kinds["received"]["where"]
+    assert "retention" in kinds["received"]["where"] and "30 days" in kinds["received"]["where"]
     cost = got["cost"]
     assert 0 < cost["low_usd"] <= cost["high_usd"] <= BODY["budget_usd"] and cost["worst_case_usd"] >= cost["high_usd"]
     assert cost["low_usd"] == pytest.approx(10 * 0.0012 * 100 / 100 * (1000 * 1 + 100 * 2) / 1200, rel=0.01)  # 10 prompts at list price

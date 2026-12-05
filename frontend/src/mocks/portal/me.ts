@@ -2,6 +2,7 @@
  *  Magic company ids: "empty" (no calls yet), "small" (team too small for the band), "nogroup", "error", "forbidden". */
 import { delay, http, HttpResponse } from "msw";
 import type { MyTeamAnswer, MyUsage } from "../../features/portal/me/types";
+import { acceptNotice, modeFor, mustAccept, noticeVersionFor } from "./settings";
 
 const DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, this_month: 17, last_month: 30 };
 const wobble = (i: number) => {
@@ -63,8 +64,20 @@ export const meHandlers = [
     t.share_usage = t.projects.some((p) => p.counted);
     return HttpResponse.json(t);
   }),
-  http.get("*/v1/organisations/:org/notice", async () =>
-    HttpResponse.json({ version: "company-notice-4", sections: [
+  http.get("*/v1/organisations/:org/privacy/acknowledgement-status", async ({ params }) => {
+    const org = String(params.org);
+    const must = mustAccept(org);
+    return HttpResponse.json({ must_accept: must, notice_version: noticeVersionFor(org), change_pending: Boolean(modeFor(org).pending_mode), starts_by: modeFor(org).starts_by,
+      message: must ? "Your company asked to change its privacy rules. Read the new notice and accept it." : "Nothing to accept right now." });
+  }),
+  http.post("*/v1/organisations/:org/notice/ack", async ({ params }) => {
+    acceptNotice(String(params.org));
+    return HttpResponse.json({ ok: true });
+  }),
+  http.get("*/v1/organisations/:org/notice", async ({ params }) =>
+    HttpResponse.json({ version: noticeVersionFor(String(params.org)), min_group_size: modeFor(String(params.org)).min_group, acknowledged: !mustAccept(String(params.org)),
+      acknowledged_at: mustAccept(String(params.org)) ? null : new Date(Date.now() - 86_400_000).toISOString(), required_for_access: mustAccept(String(params.org)),
+      status_counts: { acknowledged: 76, members: 80 }, sections: [
       { heading: "What is counted", body: ["How many AI calls were made, which model, and the price at list."] },
       { heading: "What is never seen", body: ["What people type and what the AI answers. Your own numbers are shown only to you."] },
     ] })),

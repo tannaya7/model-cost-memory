@@ -9,7 +9,7 @@ const invitesKey = (id: string) => ["workspaces", id, "invites"] as const;
 export function useWorkspaces(enabled = true) {
   return useQuery({ queryKey: workspacesKey, queryFn: api.fetchWorkspaces, enabled, retry: false });
 }
-export const useMembers = (id: string) => useQuery({ queryKey: membersKey(id), queryFn: () => api.fetchMembers(id), retry: false });
+export const useMembers = (id: string, enabled = true) => useQuery({ queryKey: membersKey(id), queryFn: () => api.fetchMembers(id), enabled, retry: false });
 export const useInvites = (id: string, enabled: boolean) =>
   useQuery({ queryKey: invitesKey(id), queryFn: () => api.fetchInvites(id), enabled, retry: false });
 

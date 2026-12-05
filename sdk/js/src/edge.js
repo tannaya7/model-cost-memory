@@ -58,6 +58,7 @@ function makeEngine(getTask) {
   return createEngine({
     get rules() { return state.rules; },
     getConfig: () => state.config,
+    keepAlive: (promise) => state.ctx?.waitUntil?.(promise),
     submit: (payload) => {
       const promise = state.sender.send(payload);
       try { state.ctx?.waitUntil?.(promise); } catch { /* the request has ended: the send still runs best-effort */ }

@@ -107,7 +107,7 @@ describe("People: roles and who sees it", () => {
     expect(row).toBeInTheDocument();
     expect(screen.getByText("cleo@northwind.example.invalid", { selector: "span.block" })).toBeInTheDocument();
     expect(screen.getByText("For admins: who is in the company and where they sit. Never how much anyone used AI.")).toBeInTheDocument();
-    expect(screen.getAllByText("Connected").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Joined").length).toBeGreaterThan(0);
     expect(screen.getByText("This page shows who is here and where they sit. It never shows how much anyone used AI.")).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
@@ -137,6 +137,7 @@ describe("People: roles and who sees it", () => {
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
     expect(screen.queryByTestId("keys-banner")).toBeNull();
     expect(screen.getByText("You see the people in your group and the groups inside it. Names and places only.")).toBeInTheDocument();
+    expect(screen.queryByText(/@/)).toBeNull(); // no email address, even when an answer carries one
   });
   it("an employee and a viewer do not get this screen", () => {
     renderIn(<PeopleScreen />, { role: "employee" });

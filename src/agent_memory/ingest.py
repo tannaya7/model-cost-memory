@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .checks import CheckResult, Outcome, check_run
-from .checks.rules import rules_reason
+from .checks.rules import TOKEN_COUNT_SOURCE, rules_reason, token_count_verdict
 from .config import get_settings
 from .data_quality import flags_for
 from .costing import Price, compute_cost
@@ -162,7 +162,8 @@ async def find_price(
 def rules_outcome(job: Job, body: RunCreate) -> tuple[CheckResult, str | None]:
     """The outcome of a call to a task judged by rules. The package's own verdict is trusted (it saw the real answer; only the
     verdict travels), unless it was reached with older rules than the task has now. With no verdict, rules are applied to the stored
-    (possibly redacted or capped) text as a fallback, marked SERVER_RULES; with neither, the run stays unknown."""
+    (possibly redacted or capped) text as a fallback, marked SERVER_RULES; with no text either, a task whose rules are all `non_empty` is judged from the token count (SERVER_TOKEN_COUNT);
+    otherwise the run stays unknown."""
     sent = body.check_result
     if sent is not None:
         if int(sent.rules_version) < (job.check_version or 1):
@@ -172,6 +173,10 @@ def rules_outcome(job: Job, body: RunCreate) -> tuple[CheckResult, str | None]:
     if body.output and body.output.strip() and body.output != "[withheld]":
         result = check_run(job.check_kind, job.check_config, body.output, None)
         return result, (None if result.outcome is Outcome.UNKNOWN else "SERVER_RULES")
+    decided = token_count_verdict(job.check_config, tokens_out=body.tokens_out, usage_shape=body.usage_shape,
+                                  tool_call_count=len(body.tool_calls) if body.tool_calls else 0)
+    if decided is not None:  # only `non_empty` rules, no text to read: the token count decides, marked lower confidence
+        return decided, TOKEN_COUNT_SOURCE
     return CheckResult(Outcome.UNKNOWN, "waiting for the package to judge this answer"), None
 
 

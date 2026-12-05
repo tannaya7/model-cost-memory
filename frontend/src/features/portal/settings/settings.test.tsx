@@ -17,24 +17,71 @@ const show = (role: PortalRole = "owner", orgId = "northwind") => renderIn(<Sett
 const tab = (name: string) => userEvent.click(screen.getByRole("tab", { name }));
 
 describe("Settings", () => {
-  it("owner: Protected groups by default, switches to Small company mode after a plain question", async () => {
+  it("owner: Protected groups by default, asks for Small company mode after a plain review, then waits", async () => {
     show("owner");
     expect(await screen.findByTestId("mode-now")).toHaveTextContent("Now on: Protected groups.");
     expect(screen.getByText("Every person in the company sees a new privacy notice and must accept it first.")).toBeInTheDocument();
+    expect(screen.queryByTestId("pending")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Switch to Small company mode" }));
-    expect(screen.getByRole("group", { name: "Privacy mode" })).toHaveTextContent("Every person must accept the new notice first.");
+    expect(screen.getByRole("group", { name: "Privacy mode" })).toHaveTextContent("Every person is asked to accept a new notice first.");
+    expect(screen.getByRole("group", { name: "Privacy mode" })).toHaveTextContent("only when everyone has accepted");
+    await userEvent.click(screen.getByRole("button", { name: "Yes, ask everyone to accept" }));
+    expect(await screen.findByTestId("pending")).toBeInTheDocument();
+    expect(screen.getByTestId("mode-now")).toHaveTextContent("Now on: Protected groups.");
+    expect(screen.getByTestId("still-count")).toHaveTextContent("Still to accept: 4");
+  });
+  it("the pickers keep to 3 to 5 people and 0 to 14 days, and 0 days says everyone must accept first", async () => {
+    show("owner");
+    await screen.findByTestId("owner-switch");
+    const min = screen.getByRole("combobox", { name: /Fewest people a group needs/ }) as HTMLSelectElement;
+    expect([...min.options].map((o) => o.value)).toEqual(["3", "4", "5"]);
+    const wait = screen.getByRole("combobox", { name: /Days to wait for people to accept/ }) as HTMLSelectElement;
+    expect([...wait.options].map((o) => o.value)).toEqual(Array.from({ length: 15 }, (_, i) => String(i)));
+    expect(screen.getByTestId("wait-note")).toHaveTextContent("0 means everyone must accept the new notice first.");
+    await userEvent.selectOptions(wait, "7");
+    expect(screen.getByTestId("wait-note")).toHaveTextContent("after 7 days");
+  });
+  it("sends the chosen minimum and wait days", async () => {
+    let body: unknown = null;
+    server.events.on("request:start", async ({ request }) => { if (request.method === "PUT" && request.url.endsWith("/privacy")) body = await request.clone().json(); });
+    show("owner");
+    await screen.findByTestId("owner-switch");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Fewest people a group needs/ }), "4");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Days to wait for people to accept/ }), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to Small company mode" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, ask everyone to accept" }));
+    await screen.findByTestId("pending");
+    expect(body).toEqual({ mode: "small", min_group: 4, grace_days: 3 });
+  });
+  it("a company already waiting shows the counter as a number only and the day it starts by, never names", async () => {
+    show("owner", "mustaccept");
+    const pending = await screen.findByTestId("pending");
+    expect(screen.getByTestId("still-count")).toHaveTextContent(/^Still to accept: 4/);
+    expect(screen.getByTestId("starts-by")).toHaveTextContent(/^Starts by /);
+    expect(pending.textContent).not.toMatch(/@|Priya|Sam|Zoe/);
+    expect(screen.getByTestId("mode-now")).toHaveTextContent("Now on: Protected groups.");
+  });
+  it("owner can go back to Protected groups from a waiting request", async () => {
+    show("owner", "mustaccept");
+    await screen.findByTestId("pending");
+    await userEvent.click(screen.getByRole("radio", { name: "Protected groups" }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch back to Protected groups" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, switch" }));
-    await waitFor(() => expect(screen.getByTestId("mode-now")).toHaveTextContent("Now on: Small company mode."));
+    await waitFor(() => expect(screen.queryByTestId("pending")).toBeNull());
   });
-  it("admin: the switch is off with the owner-only reason", async () => {
-    show("admin");
+  it("admin: reads the mode and the waiting state, has no switch, and is told why", async () => {
+    show("admin", "mustaccept");
     expect(await screen.findByTestId("privacy-why")).toHaveTextContent("Only the owner can change the privacy mode.");
-    expect(screen.getByRole("button", { name: "Switch to Small company mode" })).toBeDisabled();
+    expect(screen.getByTestId("still-count")).toHaveTextContent("Still to accept: 4");
+    expect(screen.getByTestId("mode-explanation")).toHaveTextContent("Protected groups is on.");
+    expect(screen.queryByRole("button", { name: /Switch to Small company mode/ })).toBeNull();
+    expect(screen.queryByTestId("owner-switch")).toBeNull();
   });
-  it("owner, server not ready: the switch is off and says why", async () => {
+  it("owner, server not ready: no pickers, and it says why", async () => {
     show("owner", "notready");
     expect(await screen.findByTestId("privacy-why")).toHaveTextContent("This switch is not ready yet");
     expect(screen.getByRole("button", { name: "Switch to Small company mode" })).toBeDisabled();
+    expect(screen.queryByTestId("owner-switch")).toBeNull();
   });
   it("notifications: email shown as not set up yet with the reason", async () => {
     show("admin");
@@ -87,7 +134,7 @@ describe("Settings: the sample company saves nothing", () => {
     showDemo("owner");
     await screen.findByTestId("mode-now");
     await userEvent.click(screen.getByRole("button", { name: "Switch to Small company mode" }));
-    await userEvent.click(screen.getByRole("button", { name: "Yes, switch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, ask everyone to accept" }));
     expect(w.blocked).toEqual([SAMPLE]);
     expect(w.writes).toEqual([]);
     expect(screen.getByTestId("mode-now")).toHaveTextContent("Now on: Protected groups.");

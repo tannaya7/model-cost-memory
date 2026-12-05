@@ -144,7 +144,7 @@ async def test_a_real_sign_in_cannot_act_as_the_sample_and_the_sample_drops_it(w
     spaces = (await web.get("/v1/workspaces")).json()
     assert [w["org_id"] for w in spaces if w["kind"] == "company"] == [ORG]  # the made-up person's own empty personal space may also be listed
     assert (await web.post("/v1/projects", json={"name": "mine"})).status_code == 403
-    me = await web.get(f"/v1/organisations/{ORG}/overview")
+    me = await web.get(f"/v1/organisations/{ORG}/me")  # an employee reads only their own pages (the overview is refused them)
     assert me.status_code == 200 and "mcm_session" not in me.headers.get("set-cookie", "")
     # the made-up person is a fixed one, not the real person
     assert persona_user_id(ORG, "employee") != persona_user_id(ORG, "admin")
@@ -157,7 +157,8 @@ async def test_a_project_key_is_ignored_during_a_sample(web):
     assert (await web.post("/v1/runs", headers={"X-API-Key": "tk_x"}, json={})).status_code == 403
 
 
-async def test_the_sample_has_its_own_limits(web):
+async def test_the_sample_has_its_own_limits(web, monkeypatch):
+    monkeypatch.setattr(portal_demo, "REQUESTS_PER_MINUTE", 3)  # a tiny limit, so a slow refill during the loop cannot hide the 429s
     await start(web, "admin")
     portal_demo.REQUESTS.clear()
     codes = []

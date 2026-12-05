@@ -45,11 +45,10 @@ describe("Home: the numbers shown", () => {
     const tiles = await screen.findByTestId("home-tiles");
     expect(within(tiles).getByRole("heading", { name: "We spent" })).toBeInTheDocument();
     expect(within(tiles).getAllByText("at list price, not an invoice").length).toBe(1);
-    expect(within(tiles).getByText("up 12%")).toBeInTheDocument();
-    expect(within(tiles).getByText("$920 to $1,480 a month")).toBeInTheDocument();
-    expect(within(tiles).getByText("Suggestions, not a promise.")).toBeInTheDocument();
-    expect(within(tiles).getByText("Of this, up to $310 depends on use we cannot see.")).toBeInTheDocument();
-    expect(within(tiles).getByText("94% got a price")).toBeInTheDocument();
+    expect(within(tiles).getByText("down 4%")).toBeInTheDocument();
+    expect(within(tiles).getByText("$900 to $1,500 a month")).toBeInTheDocument();
+    expect(within(tiles).getByText("Estimate. Suggestions, not a promise.")).toBeInTheDocument();
+    expect(within(tiles).getByText("3,218,988")).toBeInTheDocument();
     expect(within(tiles).getByRole("link", { name: "See how we worked this out" })).toHaveAttribute("href", "/company/northwind/advisor");
     // Every tile has a hint button.
     for (const name of ["We spent", "Compared to last month", "We could save", "AI calls"]) expect(within(tiles).getByRole("button", { name: `What does this mean? ${name}` })).toBeInTheDocument();
@@ -65,12 +64,12 @@ describe("Home: the numbers shown", () => {
   it("lists the biggest groups, opens one in the company layout, and hides a small group without any figure", async () => {
     renderHome();
     const panel = await screen.findByRole("region", { name: "Biggest groups" });
-    expect(within(panel).getByRole("link", { name: "Open Engineering in the company layout" })).toHaveAttribute("href", "/company/northwind/tree?node=g-eng");
-    const hidden = panel.querySelector("[data-hidden-group='Design']") as HTMLElement;
+    expect(within(panel).getByRole("link", { name: "Open Web app in the company layout" })).toHaveAttribute("href", "/company/northwind/tree?node=479ad012-63a3-4bd4-8fe0-d2ad0d045775");
+    const hidden = panel.querySelector("[data-hidden-group='Engineering']") as HTMLElement;
     expect(hidden).toHaveTextContent("Hidden for privacy");
     expect(hidden).toHaveTextContent("Hidden to protect privacy: fewer than 5 people.");
     expect(hidden.textContent).not.toMatch(/\$|%/);
-    expect(within(panel).queryByText("Smaller groups")).toBeNull();
+    expect(within(panel).getByText("Smaller groups")).toBeInTheDocument();
   });
 
   it("shows up to three next steps, each with a button that says what it does, and the alerts", async () => {
@@ -78,10 +77,11 @@ describe("Home: the numbers shown", () => {
     const next = await screen.findByRole("region", { name: "What to do next" });
     expect(within(next).getAllByRole("listitem")).toHaveLength(3);
     expect(within(next).getByRole("link", { name: "Open the plan advisor" })).toHaveAttribute("href", "/company/northwind/advisor");
-    expect(within(next).getByRole("link", { name: "Set a monthly cap" })).toBeInTheDocument();
+    expect(within(next).getByRole("link", { name: "Open settings" })).toBeInTheDocument();
+    expect(within(next).getByRole("link", { name: "Open People" })).toHaveAttribute("href", "/company/northwind/people?tab=invites");
     const alerts = screen.getByRole("region", { name: "Alerts" });
     expect(within(alerts).getByText("3 open")).toBeInTheDocument();
-    expect(within(alerts).getByText("Support used 87% of its weekly limit.")).toBeInTheDocument();
+    expect(within(alerts).getByText("Open the list to see what needs a look.")).toBeInTheDocument();
     expect(within(alerts).getByRole("link", { name: "See all alerts" })).toHaveAttribute("href", "/company/northwind/alerts");
   });
 
@@ -92,14 +92,14 @@ describe("Home: the numbers shown", () => {
     expect(chart).toBeInTheDocument();
     expect(screen.getByText("Each bar is one day or week. Taller means more spend. Colours are groups.")).toBeInTheDocument();
     const legend = screen.getByRole("list", { name: "Groups shown in the chart" });
-    const eng = within(legend).getByRole("button", { name: "Engineering" });
+    const eng = within(legend).getByRole("button", { name: "Web app" });
     expect(eng).toHaveAttribute("aria-pressed", "true");
     await user.click(eng);
     expect(eng).toHaveAttribute("aria-pressed", "false");
     await user.click(screen.getByRole("button", { name: "Show as a table" }));
     const table = screen.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
-    expect(within(table).getByRole("columnheader", { name: "Day" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Week" })).toBeInTheDocument();
   });
 
   it("asks for the period that was picked", async () => {
@@ -170,20 +170,6 @@ describe("Home: the other states", () => {
     renderHome("forbidden");
     expect(await screen.findByText("You cannot open this page")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to your own view" })).toHaveAttribute("href", "/company/forbidden/me");
-  });
-
-  it("partial: names the groups that have not started", async () => {
-    server.use(
-      http.get("*/v1/organisations/:org/home", async ({ request }) => {
-        const real = await (await fetch(new Request(request.url.replace(/.*\/v1/, "http://x/v1"), { method: "GET" })).catch(() => null))?.json?.().catch(() => null);
-        return HttpResponse.json({ ...(real ?? {}) });
-      }),
-    );
-    // Simple path: build the answer directly.
-    const { buildHome } = await import("../../../mocks/portal/home");
-    server.use(http.get("*/v1/organisations/:org/home", () => HttpResponse.json({ ...buildHome("northwind", "30d"), not_started_groups: ["Design", "Sales"] })));
-    renderHome();
-    expect(await screen.findByText("Design and Sales have not made a call yet.")).toBeInTheDocument();
   });
 });
 

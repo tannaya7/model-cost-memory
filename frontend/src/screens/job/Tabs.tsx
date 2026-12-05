@@ -48,8 +48,13 @@ export function QualityTab({ job, rec }: { job: string; rec: Recommendation | nu
       <Panel className="p-5 md:p-6">
         {daily.isPending ? (
           <Skeleton className="h-72" />
+        ) : daily.isError ? (
+          <ErrorState error={daily.error} onRetry={() => daily.refetch()} />
         ) : names.length === 0 ? (
-          <EmptyState title="No checked AI calls in the last 90 days" hint="Correct answers show here once calls on this AI task have been checked." />
+          <EmptyState
+            title="No checked answers in the last 90 days, so there is no line to draw yet"
+            hint="This chart shows the share of answers that passed their check, and it can only count calls that were checked. None of this task's calls has been checked in these 90 days. Do this: open the AI calls tab and look at the 'Checked' column; to start checking, set a check in the 'How answers are judged' box above (a basic check just asks for a non-empty answer), or label a few calls yourself."
+          />
         ) : (
           <ChartFrame
             title="Is it still working? Correct answers over time"
@@ -116,8 +121,13 @@ export function SpendTab({ job }: { job: string }) {
       <Panel className="p-5 md:p-6 lg:col-span-2">
         {daily.isPending ? (
           <Skeleton className="h-72" />
+        ) : daily.isError ? (
+          <ErrorState error={daily.error} onRetry={() => daily.refetch()} />
         ) : names.length === 0 ? (
-          <EmptyState title={sub ? "No usage in the last 60 days" : "No spend in the last 60 days"} />
+          <EmptyState
+            title={sub ? "No usage recorded in the last 60 days" : "No spend recorded in the last 60 days"}
+            hint={`${sub ? "Usage" : "Spend"} comes from the AI calls we received for this task in the last 60 days. Either no call arrived in that time, or the calls were recorded without any token counts. Do this: open the AI calls tab to see whether calls arrived; if they did not, check that your app is still sending them (Settings shows your key and how to connect).`}
+          />
         ) : (
           <ChartFrame
             title={sub ? "Tokens this AI task used, per day" : mode === "both" ? "What this AI task costs, per day, at list prices" : "What this AI task costs, per day"}
@@ -191,7 +201,12 @@ export function EvidenceTab({ job, rec }: { job: string; rec: Recommendation | n
             rows: chosen.map((b) => [b.group, b.model, b.runs.toLocaleString("en"), pct(b.pass_rate), `${pct(b.pass_rate_low)} – ${pct(b.pass_rate_high)}`, usd(b.cost_per_success_usd)]),
           }}
         >
-          {rows.length === 0 ? <EmptyState title="Not enough AI calls to break down yet" /> : <GroupBars rows={rows} names={names} colors={colors} />}
+          {rows.length === 0 ? (
+            <EmptyState
+              title="Nothing to break down yet: no checked answers in this period"
+              hint={`This chart splits the share of correct answers by ${by === "size" ? "input size" : "prompt version"}, and it only counts calls that were checked. None was checked in the last ${data.days} days. Do this: pick a longer period above, or set a check in the 'How answers are judged' box so calls start being checked.`}
+            />
+          ) : <GroupBars rows={rows} names={names} colors={colors} />}
         </ChartFrame>
       </Panel>
       <Panel className="p-5">

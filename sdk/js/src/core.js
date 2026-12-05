@@ -171,6 +171,8 @@ function safeLength(params) {
  * deps: { getConfig(): {sendText, normalise} | null, submit(payload): any (may return a promise), getTask(): string|undefined, cwd?: string,
  *         rules?: a client from rules.js (rule checks run locally; only pass/fail and reason codes are sent) }
  */
+const RULES_WAIT_MS = 1500;
+
 export function createEngine(deps) {
   const seen = new WeakSet();
 
@@ -223,18 +225,36 @@ export function createEngine(deps) {
       if (ctx.task) body.job = ctx.task; // an explicit label: the only way a job name is ever sent
       else body.group_key = ctx.group ?? sha256Hex(`call_site:${ctx.site ?? "unknown"}`);
       const text = extra.text || (response ? readOutput(response) : undefined);
-      if (deps.rules && typeof text === "string") { // rule checks run here, on the text already in memory; only the verdict is sent
-        const verdict = deps.rules.judge(ctx.task ? "job" : "group", ctx.task ?? body.group_key, text, extra.chars === undefined ? wasCutOff(response) : null);
-        if (verdict) body.check_result = verdict;
+      const kind = ctx.task ? "job" : "group";
+      const key = ctx.task ?? body.group_key;
+      const truncated = extra.chars === undefined ? wasCutOff(response) : null;
+      const complete = () => {
+        try {
+          if (deps.rules && typeof text === "string") { // rule checks run here, on the text already in memory; only the verdict is sent
+            const verdict = deps.rules.judge(kind, key, text, truncated);
+            if (verdict) body.check_result = verdict;
+            else body.check_unavailable = true; // no verdict could be made here: the server may fall back to what it can judge without the text
+          }
+          if (ctx.cfg.sendText) {
+            const user = userText(ctx.flavour, ctx.params);
+            if (user) body.prompt = redact(user);
+            if (typeof text === "string" && text) body.output = redact(text);
+          }
+          const clean = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined && v !== null));
+          const r = deps.submit(clean);
+          if (r && typeof r.catch === "function") r.catch(noop);
+        } catch {
+          // never into the app
+        }
+      };
+      // A cold rules cache (first call of a fresh process or Worker isolate): fetch the rules BEFORE the record is sent, for at most
+      // RULES_WAIT_MS. This runs after the app's own AI call has returned, so the app is never held up by it.
+      if (deps.rules && typeof text === "string" && typeof deps.rules.whenReady === "function" && deps.rules.isCold?.(kind, key)) {
+        const waiting = Promise.resolve(deps.rules.whenReady(kind, key, RULES_WAIT_MS)).catch(noop).then(complete);
+        try { deps.keepAlive?.(waiting); } catch { /* the request has ended: best-effort */ }
+        return waiting;
       }
-      if (ctx.cfg.sendText) {
-        const user = userText(ctx.flavour, ctx.params);
-        if (user) body.prompt = redact(user);
-        if (typeof text === "string" && text) body.output = redact(text);
-      }
-      const clean = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined && v !== null));
-      const r = deps.submit(clean);
-      if (r && typeof r.catch === "function") r.catch(noop);
+      complete();
     } catch {
       // never into the app
     }

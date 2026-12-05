@@ -168,4 +168,4 @@ async def test_an_invite_can_carry_a_team_and_limits_are_checked(client):
     assert ok.status_code == 200 and ok.json()["plan_name"] == "Big plan"
     assert ok.json()["week"]["percent"] == 40.0 and ok.json()["session"]["size"] == 50
     await sign_in(client, "new@example.com")
-    assert (await client.get(f"/v1/organisations/{org}/members")).json()[0]["team_name"] is None  # teams are for admins
+    assert (await client.get(f"/v1/organisations/{org}/members")).status_code == 403  # the list of people is for admins (and managers of a group)

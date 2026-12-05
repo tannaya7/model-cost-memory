@@ -134,7 +134,7 @@ export function createFetchObserver(engine, deps) {
     }
     if (sse) {
       if (line) feedLine(line);
-      acc.done();
+      await acc.done();
       return;
     }
     if (tooBig) return;
@@ -143,9 +143,9 @@ export function createFetchObserver(engine, deps) {
     if (Array.isArray(parsed)) { // Gemini :streamGenerateContent without alt=sse is one JSON array of chunks
       ctx.stream = true;
       for (const chunk of parsed) acc.feed(chunk);
-      acc.done();
+      await acc.done();
     } else {
-      engine.finish(ctx, parsed);
+      await engine.finish(ctx, parsed);
     }
   }
 

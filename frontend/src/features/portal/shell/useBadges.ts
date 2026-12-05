@@ -5,5 +5,5 @@ import type { PortalRole } from "../api/types";
 export function useBadges(orgId: string, role: PortalRole) {
   const sees = role !== "employee";
   const q = useHome(orgId, "30d", sees && Boolean(orgId));
-  return { alerts: q.data?.alerts.open_count ?? 0, saving: q.data?.tiles.saving.state === "found" };
+  return { alerts: q.data?.alerts?.open_count ?? 0, saving: q.data?.tiles?.saving?.state === "found" };
 }

@@ -110,6 +110,9 @@ async def current_project(
 ) -> Project:
     """The project this request acts on, or 401/403/404."""
     key = extract_key(x_api_key, authorization)
+    if not x_project_id and _route_template(request) == "/v1/flow/stream":
+        # A browser's EventSource cannot set headers, so the live view names its project in the address; the same checks follow.
+        x_project_id = request.query_params.get("project") or None
     project = None
     role: str | None = None
     if key:

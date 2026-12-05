@@ -109,6 +109,7 @@ class Snapshot:
     models: list[tuple[str, str, int, float]]  # (unit, model, calls, usd)
     accounts: dict[uuid.UUID, str]
     seat_units: set[str] = field(default_factory=set)
+    project_unit: dict[str, str] = field(default_factory=dict)  # project id -> unit id (internal; never returned)
 
     @property
     def root(self) -> uuid.UUID:
@@ -255,7 +256,7 @@ async def load_snapshot(session: AsyncSession, org_id: uuid.UUID, since: datetim
             events.append(HoldEvent(root, ev.at, "join"))  # an event we cannot read holds the whole company, never nothing
     accounts = {a.account_id: a.name for a in (await session.execute(select(OrgAccount).where(OrgAccount.org_id == org_id))).scalars()}
     return Snapshot(org_id, org.name if org else "", params, now, since, until, weeks_between(since, until), groups, unit_node, unit_counts,
-                    unit_role, unit_account, usage, events, models, accounts, seat_units)
+                    unit_role, unit_account, usage, events, models, accounts, seat_units, project_unit)
 
 
 # ---------------------------------------------------------------- combining the three measures

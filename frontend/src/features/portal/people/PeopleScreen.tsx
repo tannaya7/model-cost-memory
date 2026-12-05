@@ -25,7 +25,7 @@ export function PeopleScreen() {
   const allowed = role === "owner" || role === "admin" || role === "manager";
   const canEdit = role === "owner" || role === "admin";
   const groups = useGroups(orgId, allowed);
-  const invites = useInviteRows(orgId, allowed);
+  const invites = useInviteRows(orgId, canEdit);
   if (!allowed) {
     return (
       <div className="flex min-w-0 flex-col gap-5" data-screen="people">
@@ -57,7 +57,7 @@ export function PeopleScreen() {
           { value: "roles", label: PEOPLE.tabs.roles },
         ]} />
       </div>
-      {tab === "people" && <PeopleTable orgId={orgId} canEdit={canEdit && !demo} canMakeAdmin={role === "owner"} onInvite={() => setInviting(true)} />}
+      {tab === "people" && <PeopleTable orgId={orgId} canEdit={canEdit && !demo} canMakeAdmin={role === "owner"} onInvite={() => setInviting(true)} showEmails={role !== "manager"} />}
       {tab === "invites" && <InvitesPanel orgId={orgId} />}
       {tab === "roles" && <RolesMatrix />}
     </div>

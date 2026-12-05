@@ -241,8 +241,20 @@ describe("Plan advisor: hidden groups, roles and states", () => {
     expect(screen.queryByTestId("readings")).not.toBeInTheDocument();
   });
 
-  it.each(["manager", "employee"] as const)("tells a %s the page is not for them", async (role) => {
-    renderAdvisor("northwind", role);
+  it("opens READ ONLY for a manager: advice and the what-if stay, every write control is gone", async () => {
+    renderAdvisor("northwind", "manager");
+    const product = await row("Product");
+    expect(screen.getByText("You can try plans but not save or apply them. Ask an owner or admin to do that.")).toBeInTheDocument();
+    expect(within(product).getByLabelText("Try this: Product")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save as a scenario" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add an account" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("scenarios")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("readings")).not.toBeInTheDocument();
+  });
+
+  it("tells an employee the page is not for them", async () => {
+    renderAdvisor("northwind", "employee");
     expect(await screen.findByText("You cannot open this page")).toBeInTheDocument();
     expect(screen.queryByTestId("advisor-summary")).not.toBeInTheDocument();
   });

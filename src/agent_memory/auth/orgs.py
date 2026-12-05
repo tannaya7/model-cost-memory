@@ -42,6 +42,7 @@ from pydantic import BaseModel
 
 from .departures import apply_departure, keys_to_review, team_event, withdraw_open_invites
 from .permissions import ORG_PERMISSIONS, ROLE_RANK, matrix, role_can
+from .scope import EMPLOYEE_MESSAGE, manager_group, visible_group_ids
 
 router = APIRouter(tags=["workspaces"])
 
@@ -77,6 +78,15 @@ async def _require_role(session: AsyncSession, user: User, org_id: uuid.UUID, pe
         raise HTTPException(404, "No such company among yours")
     if not role_can(role, permission):
         raise HTTPException(403, f"Your role ({role}) cannot do this: {ORG_PERMISSIONS[permission][1].lower()}")
+    return role
+
+
+async def _not_employee(session: AsyncSession, user: User, org_id: uuid.UUID, permission: str) -> str:
+    """The role, for a page of company figures: an employee (a member who manages no group) is refused. A manager is let in, and the figures
+    are already narrowed to the projects of their own part."""
+    role = await _require_role(session, user, org_id, permission)
+    if role == "member" and await manager_group(session, user.user_id, org_id, role) is None:
+        raise HTTPException(403, EMPLOYEE_MESSAGE)
     return role
 
 
@@ -175,15 +185,25 @@ async def delete_organisation(org_id: uuid.UUID, confirm: str = Query(descriptio
 
 @router.get("/v1/organisations/{org_id}/members", response_model=list[MemberOut])
 async def list_members(org_id: uuid.UUID, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
+    """Admins and owners: everyone, with addresses and teams. A manager: only the people in their own part, names and roles (no address, and
+    a row key that is not the person's real id). A viewer or an employee: refused, the list of names is not theirs to read."""
     mine = await _require_role(session, user, org_id, "members.view")
-    rows = (await session.execute(
-        select(Membership, User).join(User, User.user_id == Membership.user_id).where(
-            Membership.org_id == org_id, Membership.status == "active").order_by(Membership.joined_at))).all()
-    emails = role_can(mine, "members.view_emails")  # addresses are for admins; everyone else sees names and roles
-    teams = role_can(mine, "teams.view")  # who is in which team is for admins; everyone else sees names and roles
-    names = {t.team_id: t.name for t in (await session.execute(select(Team).where(Team.org_id == org_id))).scalars()} if teams else {}
-    return [MemberOut(user_id=u.user_id, email=u.email if emails else None, name=u.name, role=m.role, joined_at=m.joined_at,
-                      team_id=m.team_id if teams else None, team_name=names.get(m.team_id) if teams else None)
+    root = await manager_group(session, user.user_id, org_id, mine)
+    emails = role_can(mine, "members.view_emails")  # addresses are for admins
+    teams = role_can(mine, "teams.view")  # who is in which team is for admins
+    if root is None and not teams:
+        raise HTTPException(403, "The list of people is for admins and for managers of a group. " + EMPLOYEE_MESSAGE)
+    q = select(Membership, User).join(User, User.user_id == Membership.user_id).where(
+        Membership.org_id == org_id, Membership.status == "active").order_by(Membership.joined_at)
+    if root is not None:
+        inside = await visible_group_ids(session, user, org_id) or set()
+        q = q.where(Membership.team_id.in_(inside))
+    rows = (await session.execute(q)).all()
+    names = {t.team_id: t.name for t in (await session.execute(select(Team).where(Team.org_id == org_id))).scalars()} if (teams or root) else {}
+    show_team = teams or root is not None
+    return [MemberOut(user_id=u.user_id if root is None else uuid.uuid5(org_id, f"row:{u.user_id}"), email=u.email if emails else None, name=u.name,
+                      role=m.role, joined_at=m.joined_at, team_id=m.team_id if show_team else None,
+                      team_name=names.get(m.team_id) if show_team else None)
             for m, u in rows]
 
 
@@ -299,10 +319,19 @@ async def create_invite(org_id: uuid.UUID, body: InviteCreate, user: User = Depe
 
 @router.get("/v1/organisations/{org_id}/invites", response_model=list[InviteOut])
 async def list_invites(org_id: uuid.UUID, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
-    await _require_role(session, user, org_id, "members.invite")
-    rows = (await session.execute(select(OrgInvite).where(OrgInvite.org_id == org_id)
-                                  .order_by(OrgInvite.created_at.desc()).limit(100))).scalars().all()
-    return [_invite_out(i) for i in rows]
+    """Admins and owners: every invite. A manager: only the invites into their own part, without the address (read only)."""
+    role = await role_in(session, user.user_id, org_id)
+    root = await manager_group(session, user.user_id, org_id, role) if role is not None else None
+    if root is None:
+        await _require_role(session, user, org_id, "members.invite")
+    elif role == "viewer":
+        raise HTTPException(403, "A viewer cannot see invites.")
+    q = select(OrgInvite).where(OrgInvite.org_id == org_id)
+    if root is not None:
+        q = q.where(OrgInvite.team_id.in_(await visible_group_ids(session, user, org_id) or set()))
+    rows = (await session.execute(q.order_by(OrgInvite.created_at.desc()).limit(100))).scalars().all()
+    out = [_invite_out(i) for i in rows]
+    return out if root is None else [i.model_copy(update={"email": "An invited person"}) for i in out]
 
 
 @router.delete("/v1/organisations/{org_id}/invites/{invite_id}", status_code=204)
@@ -359,7 +388,7 @@ async def _company_view(session: AsyncSession, user: User, org_id: uuid.UUID, da
     Used by the screen and by the CSV, so a file can never hold more than the screen is allowed to show."""
     if days not in OVERVIEW_DAYS:
         raise HTTPException(422, f"days must be one of {list(OVERVIEW_DAYS)}")
-    role = await _require_role(session, user, org_id, permission)
+    role = await _not_employee(session, user, org_id, permission)
     org = await session.get(Organisation, org_id)
     candidates = (await session.execute(select(Project).where(Project.organisation_id == org_id)
                                         .order_by(Project.created_at))).scalars().all()
@@ -408,8 +437,10 @@ async def overview(org_id: uuid.UUID, days: int = Query(default=30, description=
     Aggregates only: no prompt or answer text and no per-person figures exist in it. Only projects the caller may
     open are included, each checked on its own."""
     role, org, allowed, found = await _company_view(session, user, org_id, days, "overview.view")
-    members = (await session.execute(select(func.count()).select_from(Membership).where(
-        Membership.org_id == org_id, Membership.status == "active"))).scalar_one()
+    q = select(func.count()).select_from(Membership).where(Membership.org_id == org_id, Membership.status == "active")
+    if await manager_group(session, user.user_id, org_id, role) is not None:  # a manager counts only the people inside their own part
+        q = q.where(Membership.team_id.in_(await visible_group_ids(session, user, org_id) or set()))
+    members = (await session.execute(q)).scalar_one()
     return CompanyOverviewOut(
         org_id=org_id, name=org.name, days=days, since=found.since, until=found.until, your_role=role,
         projects_shown=len(allowed), members=members, totals=found.totals, by_mode=found.by_mode, coverage=found.coverage,
@@ -426,7 +457,7 @@ MAX_SAVINGS_ITEMS = 50
 async def company_savings(org_id: uuid.UUID, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)) -> CompanySavingsOut:
     """Where the company could spend less: the cheaper-model advice of every AI task in the projects the caller may open, added up. Names
     and numbers only: no text, no person. Nothing is changed by looking."""
-    await _require_role(session, user, org_id, "overview.view")
+    await _not_employee(session, user, org_id, "overview.view")
     candidates = (await session.execute(select(Project).where(Project.organisation_id == org_id).order_by(Project.created_at))).scalars().all()
     allowed = [p for p in candidates if role_can(await project_role(session, user, p), "metrics.view")]
     items, tasks = [], 0

@@ -11,7 +11,7 @@ from agent_memory.insights import disclosure, portal_adapter
 
 SRC = Path(portal_analytics.__file__)
 ANALYTICS_ROUTES = {"group_analytics", "home", "breakdown", "model_mix", "alerts", "my_usage"}
-NOT_ANALYTICS = {"breakdown_export", "get_notifications", "put_notifications", "get_privacy", "put_privacy"}  # allow-list: no figures
+NOT_ANALYTICS = {"breakdown_export", "get_notifications", "put_notifications", "get_privacy", "put_privacy", "privacy_ack_status"}  # allow-list: no figures (settings, or whether the caller still has to accept a notice)
 
 
 def _functions():

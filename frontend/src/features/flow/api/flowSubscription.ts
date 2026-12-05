@@ -1,4 +1,4 @@
-import { apiFetch } from "../../../shared/api/apiFetch";
+import { apiFetch, getActiveProject } from "../../../shared/api/apiFetch";
 import type { FlowConnectionStatus, FlowEvent } from "../types";
 
 const MOCK_JOBS = ["invoice-extract", "ticket-classify", "customer-support"];
@@ -150,7 +150,8 @@ export function subscribeToFlow(
   };
 
   try {
-    eventSource = new EventSource("/v1/flow/stream");
+    const project = getActiveProject();
+    eventSource = new EventSource(project ? `/v1/flow/stream?project=${encodeURIComponent(project)}` : "/v1/flow/stream");
 
     eventSource.onopen = () => {
       if (isClosed) return;

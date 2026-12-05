@@ -19,10 +19,10 @@ describe("Alerts", () => {
     const list = await screen.findByTestId("alert-list");
     const items = within(list).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Needs you now");
-    expect(items[0]).toHaveTextContent("Plan limit used up");
-    expect(list).toHaveTextContent("Use is rising fast");
+    expect(items[0]).toHaveTextContent("went over its weekly plan limit");
+    expect(list).toHaveTextContent("looks too big");
+    expect(list).toHaveTextContent("Spending jumped");
     expect(list).toHaveTextContent("A model is being shut down");
-    expect(list).toHaveTextContent("One very large call");
     expect(document.querySelector("[data-subtitle='alerts']")).toHaveTextContent(/^For admins and managers/);
     expect(within(list).getAllByRole("link", { name: "Open the group" })).toHaveLength(4);
   });

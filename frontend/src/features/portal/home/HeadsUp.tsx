@@ -15,7 +15,7 @@ export function HeadsUp({ alerts }: { alerts: HomeResponse["alerts"] }) {
         actions={alerts.open_count > 0 ? <Pill tone="warn" icon={false}>{HOME.alerts.open(alerts.open_count)}</Pill> : undefined}
       />
       {alerts.items.length === 0 ? (
-        <p className="mt-3 text-sm text-dim">{HOME.alerts.none}</p>
+        <p className="mt-3 text-sm text-dim">{alerts.open_count > 0 ? "Open the list to see what needs a look." : HOME.alerts.none}</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">
           {alerts.items.slice(0, 3).map((a) => (
