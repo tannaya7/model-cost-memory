@@ -9,6 +9,8 @@ Produces, in contract/:
   samples/models.json   an example GET /v1/models response
   samples/recommendation.json   an example GET /v1/jobs/{job}/recommendation response
   samples/spend.json    an example GET /v1/insights/spend response
+  samples/groups.json   an example GET /v1/groups response
+  samples/plan_fee.json an example GET /v1/insights/plan-fee response
 
 The samples are built from the response models themselves, so they cannot drift from the schema; the
 recommendation sample is produced by the engine's own `decide`.
@@ -30,7 +32,7 @@ def build() -> dict[str, str]:
     from agent_memory.config import Settings
     from agent_memory.recommend.engine import FailingRun, JobRecommendation, ModelInput, decide
     from agent_memory.recommend.stats import Sample
-    from agent_memory.schemas import JobOut, ModelOut, ModelPage, RunOut, RunPage, SpendOut
+    from agent_memory.schemas import CallGroupList, CallGroupOut, JobOut, ModelOut, ModelPage, PlanFeeItem, PlanFeeOut, RunOut, RunPage, SpendOut
 
     invoice, ticket = uuid.UUID(int=0x1001), uuid.UUID(int=0x1002)
     jobs = [
@@ -127,8 +129,23 @@ def build() -> dict[str, str]:
         ],
         computed_at=t0, settings=settings,
     ))
+    plan_fee = PlanFeeOut(
+        plan_fee_usd_month=20.0, pay_mode="subscription", period_days=30, fee_for_period_usd=20.0, total_api_equivalent_usd=32.67,
+        unpriced_runs=0, available=True, reason=None,
+        items=[PlanFeeItem(job="invoice-extract", runs=961, api_equivalent_usd=28.41, share=0.87, allocated_usd=17.4),
+               PlanFeeItem(job="ticket-classify", runs=1530, api_equivalent_usd=4.26, share=0.13, allocated_usd=2.6)],
+        note="An estimate: your monthly plan fee shared across your AI tasks by how much each one used at list price. It is not a bill.")
     spend = [SpendOut(job="invoice-extract", runs=961, spend_usd=28.41, share=0.87),
              SpendOut(job="ticket-classify", runs=1530, spend_usd=4.26, share=0.13)]
+
+    groups = CallGroupList(items=[
+        CallGroupOut(group_id=uuid.UUID(int=0x3001), call_site="app/summarise.py:summarise_ticket", model="acme-mini",
+                     run_count=212, first_seen=t0 - timedelta(days=3), last_seen=t0, status="candidate", job=None,
+                     sample_preview=None),
+        CallGroupOut(group_id=uuid.UUID(int=0x3002), call_site="app/extract.py:read_invoice", model="acme-large",
+                     run_count=961, first_seen=t0 - timedelta(days=20), last_seen=t0 - timedelta(hours=2), status="named",
+                     job="invoice-extract", sample_preview="You extract the vendor, invoice number, date and total ..."),
+    ])
 
     def dump(obj) -> str:
         return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
@@ -140,6 +157,8 @@ def build() -> dict[str, str]:
         "samples/models.json": dump(models.model_dump(mode="json")),
         "samples/recommendation.json": dump(recommendation.model_dump(mode="json")),
         "samples/spend.json": dump([s.model_dump(mode="json") for s in spend]),
+        "samples/plan_fee.json": dump(plan_fee.model_dump(mode="json")),
+        "samples/groups.json": dump(groups.model_dump(mode="json")),
     }
 
 

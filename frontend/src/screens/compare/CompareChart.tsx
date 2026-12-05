@@ -127,7 +127,7 @@ export function CompareChart({
   const useLog = allPositive && xMax / xMin > 8;
   const chosen = rows.find((r) => r.model === selected) ?? null;
 
-  const columns = ["Model", "Verdict of the rule", listPrice ? "List price per 1,000 correct" : "Cost per 1,000 correct", "Correct answers", "Checked answers", "One call"];
+  const columns = ["Model", "Our verdict", listPrice ? "List price per 1,000 correct" : "Cost per 1,000 correct", "Correct answers", "Checked answers", "One call"];
   const tableRows = rows.map((r) => [
     r.model + (r.isCurrent ? " (in use)" : ""),
     notComparable ? "Not compared" : STATUS_WORDS[r.status],
@@ -140,7 +140,7 @@ export function CompareChart({
   return (
     <ChartFrame
       title="Cost against quality, on your own work"
-      hint={`Left is cheaper, higher is more correct answers. Whiskers show the engine's range, so a short whisker means more checked answers. The correct-answers axis starts at ${Math.round(floor * 100)}%, not zero${useLog ? ", and the cost axis is logarithmic (each step is a multiple)" : ""}.`}
+      hint={`Left is cheaper, higher is more correct answers. Whiskers show the range we calculated, so a short whisker means more checked answers. The correct-answers axis starts at ${Math.round(floor * 100)}%, not zero${useLog ? ", and the cost axis is logarithmic (each step is a multiple)" : ""}.`}
       legend={[
         { name: "Model in use (square)", color: "var(--color-accent)" },
         { name: "Another model you have run (circle)", color: "var(--color-accent-2, var(--color-accent))" },

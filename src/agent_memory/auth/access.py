@@ -47,7 +47,24 @@ async def project_role(session: AsyncSession, user: User, project: Project | Non
         return None
     if project.organisation_id is None:
         return "owner" if project.owner_user_id == user.user_id else None
-    return await role_in(session, user.user_id, project.organisation_id)
+    role = await role_in(session, user.user_id, project.organisation_id)
+    if role is None or ROLE_RANK[role] >= ROLE_RANK["admin"]:
+        return role
+    return await _manager_view(session, user, project, role)
+
+
+async def _manager_view(session: AsyncSession, user: User, project: Project, role: str) -> str | None:
+    """A manager (org_node_roles, auth/scope.py) reaches only the company projects assigned to their group or a group inside it, and only to
+    read: the role is capped at viewer, so no text, no writes, no trials. Any other company project answers None, which every caller turns into
+    the same 404 as a project that does not exist, so a manager cannot tell a sibling's project from a missing one."""
+    from .scope import in_scope, manager_group  # late: scope imports this module
+
+    root = await manager_group(session, user.user_id, project.organisation_id, role)
+    if root is None:
+        return role  # not a manager: the company role decides, as before
+    if project.team_id is None or not await in_scope(session, root, project.team_id):
+        return None
+    return "viewer"
 
 # The route templates the public demo may read, without a key or a sign-in.
 DEMO_READABLE = frozenset({
@@ -93,6 +110,9 @@ async def current_project(
 ) -> Project:
     """The project this request acts on, or 401/403/404."""
     key = extract_key(x_api_key, authorization)
+    if not x_project_id and _route_template(request) == "/v1/flow/stream":
+        # A browser's EventSource cannot set headers, so the live view names its project in the address; the same checks follow.
+        x_project_id = request.query_params.get("project") or None
     project = None
     role: str | None = None
     if key:
@@ -129,6 +149,9 @@ async def current_project(
     if not role_can(role, permission):
         raise HTTPException(403, _DENIED.get(permission, "Your role does not allow this"))
     request.state.role = role
+    request.state.personal = project.organisation_id is None  # a personal project is its owner's own space
+    # A company project's key reads stored text only if the project allows it, or its key predates that rule and has not been replaced (0052).
+    request.state.key_text = project.organisation_id is None or bool(project.text_readable_by_key or project.key_text_grandfathered)
     set_context(project_id=project.project_id)  # every log line in this request now carries the project
     return project
 
@@ -144,7 +167,12 @@ _DENIED = {
 
 def can_see_content(request: Request) -> bool:
     """Whether this request's caller may read prompt and answer text. Viewers get the numbers only."""
-    return role_can(getattr(request.state, "role", None), "content.view")
+    role = getattr(request.state, "role", None)
+    if role == "owner" and getattr(request.state, "personal", False):
+        return True  # your own personal project
+    if role == "key":
+        return bool(getattr(request.state, "key_text", False))  # a company project's key: only when the project allows it
+    return role_can(role, "content.view")  # in a company: never an admin or owner
 
 
 async def owned_project(

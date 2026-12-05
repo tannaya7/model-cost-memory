@@ -20,16 +20,17 @@ describe("Tour", () => {
   it("opens on sending the first call, with the exact line of code and a link to the key", () => {
     setup();
     expect(screen.getByRole("heading", { name: "Send your first call" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Example code").textContent).toContain('record_ai_call("invoice-extract"');
+    expect(screen.getByLabelText("Example code").textContent).toContain('python -m tokenheron init');
+    expect(screen.getByLabelText("Example code").textContent).toContain('npx tokenheron login');
     expect(screen.getByRole("link", { name: "Find your project key" })).toHaveAttribute("href", "/p/p1/settings#keys");
   });
-  it("walks through all six steps and finishes", async () => {
+  it("walks through every step and finishes", async () => {
     const onClose = setup();
     const user = userEvent.setup();
     for (let i = 1; i < TOUR_STEPS.length; i++) {
       await user.click(screen.getByRole("button", { name: "Next" }));
       expect(screen.getByRole("heading", { name: TOUR_STEPS[i].title })).toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent(`Step ${i + 1} of 6`);
+      expect(screen.getByRole("status")).toHaveTextContent(`Step ${i + 1} of ${TOUR_STEPS.length}`);
     }
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(onClose).toHaveBeenCalledWith(true);

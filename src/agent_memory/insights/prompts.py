@@ -179,7 +179,8 @@ GROUPING_NOTES = {
     "agent": "Grouped by the agent name your code sent. Calls with no agent name are grouped together.",
     "prompt_version": "Grouped by the prompt version your code tagged, across all tasks.",
     "template": "Grouped by the agent, the AI task and the prompt version your code sent. Only those labels are used: "
-                "prompt text is never read to decide a group, and no fingerprint of it is stored. Calls with no "
+                "calls are grouped by where they came from and a scrambled fingerprint of the developer's fixed "
+                "instruction text; end users' text is never used. Calls with no "
                 "version are grouped by agent and task only (an estimated grouping).",
 }
 

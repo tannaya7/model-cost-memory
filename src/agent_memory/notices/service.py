@@ -83,7 +83,7 @@ async def default_fetch(url: str) -> str:
     if parts.scheme != "https" or parts.hostname not in {urlsplit(s.url).hostname for s in SOURCES}:
         raise ValueError("not an official notice address")
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT, follow_redirects=True, max_redirects=3) as client:
-        response = await client.get(url, headers={"Accept": "text/markdown", "User-Agent": "model-cost-memory-notice-check"})
+        response = await client.get(url, headers={"Accept": "text/markdown", "User-Agent": "tokenheron-notice-check"})
         response.raise_for_status()
         if len(response.content) > MAX_BYTES:
             raise ValueError("the page is larger than expected")
@@ -222,7 +222,8 @@ class Use:
 
 async def _uses(session: AsyncSession, now: datetime, project_id: str | None = None) -> list[Use]:
     q = (select(Run.project_id, Run.job_id, Run.model, Run.model_version, Run.provider, func.count())
-         .where(Run.run_kind == "PRODUCTION", Run.created_at >= now - timedelta(days=RECENT_USE_DAYS), Run.created_at <= now)
+         .where(Run.run_kind == "PRODUCTION", Run.created_at >= now - timedelta(days=RECENT_USE_DAYS), Run.created_at <= now,
+                Run.job_id.is_not(None))
          .group_by(Run.project_id, Run.job_id, Run.model, Run.model_version, Run.provider))
     if project_id is not None:
         q = q.where(Run.project_id == project_id)

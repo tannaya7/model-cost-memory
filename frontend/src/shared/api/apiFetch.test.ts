@@ -14,12 +14,30 @@ function respond(status: number, body: string, contentType = "application/json")
 describe("apiFetch", () => {
   it("sends the saved project key and the active project", async () => {
     const fetch = respond(200, "[]");
-    setApiKey("mcm_live_abc");
+    setApiKey("th_live_abc");
     setActiveProject("acme-1234");
     await apiFetch("/v1/jobs");
     const headers = new Headers((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers);
-    expect(headers.get("X-API-Key")).toBe("mcm_live_abc");
+    expect(headers.get("X-API-Key")).toBe("th_live_abc");
     expect(headers.get("X-Project-Id")).toBe("acme-1234");
+  });
+
+  it("forgets a remembered project that is not this account's and asks again once, without it", async () => {
+    setActiveProject("gone-9999");
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "No such project among yours" }), { status: 404, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response("[]", { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(apiFetch("/v1/jobs")).resolves.toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(new Headers((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].headers).get("X-Project-Id")).toBeNull();
+    expect(localStorage.getItem("mcm_project_id") ?? "").toBe("");
+  });
+
+  it("does not retry when the page named the project itself", async () => {
+    const fetch = respond(404, JSON.stringify({ detail: "No such project among yours" }));
+    await expect(apiFetch("/v1/jobs", { headers: { "X-Project-Id": "other-1" } })).rejects.toMatchObject({ status: 404 });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("returns null for an empty 204 answer", async () => {

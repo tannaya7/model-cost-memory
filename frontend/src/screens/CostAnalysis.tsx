@@ -6,10 +6,13 @@ import { Link } from "react-router-dom";
 import { useP, useProject } from "../app/project";
 import { canAdminister, useMyRole } from "../app/useMyRole";
 import { ExportButton } from "../features/exports/ExportButton";
+import { PlanFeePanel } from "../features/costs/PlanFeePanel";
 import { CostReceipt } from "../features/insights/components/CostReceipt";
 import { EmptyState, Panel, PanelHeader, Reveal, Segmented } from "../ui/primitives";
 import { FeatureCostsBody } from "./costs/FeatureCosts";
 import { TokensWentBody } from "./overview/TokensWent";
+import { HeaviestCallsBody } from "./costs/HeaviestCalls";
+import { LatencyBody } from "./costs/LatencyCard";
 
 const DAYS = [7, 30, 90] as const;
 
@@ -33,6 +36,8 @@ export default function CostAnalysis() {
         <Segmented label="Period" value={days} options={DAYS.map((d) => ({ value: String(d), label: `${d} days` }))} onChange={setDays} />
       </div>
 
+      <PlanFeePanel days={n} />
+
       <Reveal>
         <Panel className="p-5 md:p-6" id="receipt">
           <PanelHeader title="How the spend was worked out" hint="Currency and period, passed, failed and unchecked calls, unpriced calls and why, the dated list prices used, and your own invoice total to compare with." />
@@ -44,6 +49,20 @@ export default function CostAnalysis() {
         <Panel className="p-5 md:p-6" id="tokens">
           <PanelHeader title="Where your tokens went" hint="The tasks and prompt versions that use the most, split into the parts of each call. Prompt text is never shown here." />
           <div className="mt-4"><TokensWentBody days={n} limit={8} /></div>
+        </Panel>
+      </Reveal>
+
+      <Reveal delay={0.07}>
+        <Panel className="p-5 md:p-6" id="biggest-calls">
+          <PanelHeader title="Your biggest single calls" hint="The ten calls that used the most, across all your AI tasks. Open the task to see more." />
+          <div className="mt-4"><HeaviestCallsBody days={n} /></div>
+        </Panel>
+      </Reveal>
+
+      <Reveal delay={0.08}>
+        <Panel className="p-5 md:p-6" id="time-to-answer">
+          <PanelHeader title="Time to answer" hint="How long your AI took to answer, by task and by model. Only calls that reported a time are counted." />
+          <div className="mt-4"><LatencyBody days={n} /></div>
         </Panel>
       </Reveal>
 

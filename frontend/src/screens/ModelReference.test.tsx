@@ -1,7 +1,7 @@
 /** The Models screen's reference facts: where a price comes from, when it was read, links to the makers' own pages only, the
  * maker's own words as an official claim (not a measurement), and no benchmark, ranking or sponsorship anywhere. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { WithProject } from "../app/project";
 import { renderWithProviders } from "../test/render";
 import type { Model } from "../shared/api/types";
@@ -179,8 +179,29 @@ describe("the whole Models page", () => {
 
   function mount(items: unknown[]) {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.startsWith("/v1/models") ? page(items) : []), { status: 200, headers: { "content-type": "application/json" } })));
-    return renderWithProviders(<WithProject id="acme"><Models /></WithProject>);
+    const view = renderWithProviders(<WithProject id="acme"><Models /></WithProject>);
+    fireEvent.click(screen.getByRole("button", { name: "Browse the full catalog" })); // the full catalog stays closed until asked for
+    return view;
   }
+
+  it("keeps the full catalog closed until it is asked for, and does not even request it: a new user sees only the models they run", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify(url.startsWith("/v1/models") ? page([item("gemini-3.5-flash-lite", "gemini", ref())]) : []), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+    renderWithProviders(<WithProject id="acme"><Models /></WithProject>);
+    expect(await screen.findByTestId("catalog-closed")).toHaveTextContent("Browse every model");
+    expect(screen.getByTestId("catalog-closed")).toHaveTextContent("You do not need this to use TokenHeron");
+    expect(screen.queryByTestId("catalog-open")).toBeNull();
+    await waitFor(() => expect(urls.some((u) => u.includes("used=true"))).toBe(true));
+    expect(urls.filter((u) => u.startsWith("/v1/models") && !u.includes("used=true")), "the whole catalog is not requested").toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Browse the full catalog" }));
+    expect(await screen.findByTestId("catalog-open")).toBeInTheDocument();
+    await waitFor(() => expect(urls.some((u) => u.startsWith("/v1/models") && !u.includes("used=true"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Close the catalog" }));
+    expect(screen.getByTestId("catalog-closed")).toBeInTheDocument();
+  });
 
   it("each row shows its check, its maker's links and its dated source, unknown shown as unknown", async () => {
     mount([

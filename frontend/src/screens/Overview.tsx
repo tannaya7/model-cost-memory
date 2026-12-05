@@ -1,9 +1,11 @@
 /** Overview: am I wasting money, is anything broken, where does the money go. Built from widgets the
  * person chooses (Add widget), over a period they choose, with the period's numbers to export. */
+import { GettingStarted } from "../features/guide/GettingStarted";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useSearchParams } from "react-router-dom";
-import { useProject } from "../app/project";
+import { Link, useSearchParams } from "react-router-dom";
+import { useP, useProject } from "../app/project";
+import { useGroups } from "../features/groups/hooks/useGroups";
 import { useDaily } from "../features/insights/api/dailyApi";
 import { useJobs } from "../features/jobs/hooks/useJobs";
 import { FirstResults } from "../features/guide/FirstResults";
@@ -27,6 +29,7 @@ import { SavingsTracker } from "./overview/SavingsTracker";
 import { AgentsView } from "./overview/AgentsView";
 import { WidgetDrawer } from "./overview/WidgetDrawer";
 import { CorrectAnswers, SpendMonth } from "./overview/mergedWidgets";
+import { FlatPlanNote } from "../ui/FlatPlanNote";
 import { floorOf, Attention, CardLevel, BusiestDay, JobsTable, KpiCards, News, PassGauge, Pipeline, Savings, SpendByJob, SpendSplit, SpendTrend, type Ctx, type ShellProps } from "./overview/widgets";
 
 const PERIODS = [7, 30, 90] as const;
@@ -112,6 +115,8 @@ export default function Overview() {
   const canExport = scope === "owned" && canAdminister(role);
 
   const jobsQuery = useJobs();
+  const p = useP();
+  const newGroups = useGroups().data?.length ?? 0;
   const first = useWaitingForFirstCall();
   const { byJob, isPending: recsPending } = useAllRecommendations(jobsQuery.data);
   const daily = useDaily({ days: days * 2 });
@@ -176,14 +181,24 @@ export default function Overview() {
         </div>
       </motion.div>
 
+
       <div role="status" aria-live="polite" className="sr-only" data-testid="move-announcement">{moved}</div>
+      {newGroups > 0 && (
+        <p className="text-sm">
+          <Link to={`${p("/jobs")}#new-groups`} className="font-semibold text-accent-ink hover:underline">
+            {newGroups} new {newGroups === 1 ? "group needs" : "groups need"} a name
+          </Link>
+        </p>
+      )}
       <FirstResults floor={floorOf(byJob)} />
+      <GettingStarted />
       {first.waiting && <WaitingForFirstCall checking={first.checking} onCheck={first.check} />}
 
       {first.waiting ? null : layout.ids.length === 0 ? (
         <EmptyState icon={<IconWidgets size={18} />} title="Your overview is empty" hint="Widgets are the cards that show your spending and answer quality. Choose Add widget to pick the ones you want." action={<Button variant="primary" onClick={() => setDrawer(true)}>Add widget</Button>} />
       ) : (
         <div className="flex flex-col gap-6">
+          {billing === "subscription" && <FlatPlanNote />}
           {groups.map((g, gi) => (
             <section key={`${g.section ?? "more"}-${gi}`} aria-labelledby={g.section ? `ov-section-${g.section}-${gi}` : undefined} className="flex flex-col gap-3">
               {g.section && <h2 id={`ov-section-${g.section}-${gi}`} className="text-lg font-semibold tracking-tight text-ink">{sectionTitle(g.section, billing)}</h2>}

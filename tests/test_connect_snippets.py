@@ -18,11 +18,11 @@ SNIPPET = Path(__file__).resolve().parents[1] / "frontend" / "src" / "features" 
 
 def load(monkeypatch, sent, *, fail=False, env=True):
     if env:
-        monkeypatch.setenv("MCM_API_URL", "https://mcm.example.com/")
-        monkeypatch.setenv("MCM_API_KEY", "mcm_live_testkey")
+        monkeypatch.setenv("TOKENHERON_API_URL", "https://mcm.example.com/")
+        monkeypatch.setenv("TOKENHERON_API_KEY", "th_live_testkey")
     else:
-        monkeypatch.delenv("MCM_API_URL", raising=False)
-        monkeypatch.delenv("MCM_API_KEY", raising=False)
+        monkeypatch.delenv("TOKENHERON_API_URL", raising=False)
+        monkeypatch.delenv("TOKENHERON_API_KEY", raising=False)
     module = types.ModuleType("record_ai_call")
     exec(compile(SNIPPET.read_text(encoding="utf8"), str(SNIPPET), "exec"), module.__dict__)  # noqa: S102
 
@@ -60,7 +60,7 @@ async def test_the_function_sends_a_request_the_real_api_accepts(client, session
     assert len(sent) == 1
     got = sent[0]
     assert got["url"] == "https://mcm.example.com/v1/runs" and got["method"] == "POST"  # a trailing slash does not double up
-    assert {k.lower(): v for k, v in got["headers"].items()}["x-api-key"] == "mcm_live_testkey"
+    assert {k.lower(): v for k, v in got["headers"].items()}["x-api-key"] == "th_live_testkey"
     body = got["body"]
     # OpenAI counts cached tokens inside prompt_tokens, so the uncached part is what is billed at the full price
     assert (body["tokens_in"], body["cache_read_tokens"], body["tokens_out"]) == (500, 1000, 80)

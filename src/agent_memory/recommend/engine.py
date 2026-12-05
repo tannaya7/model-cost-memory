@@ -449,6 +449,7 @@ WITH buckets AS (
                    greatest(extract(epoch FROM (:now - created_at))::float8 / 86400.0, 0) AS age
             FROM runs
             WHERE job_id = :job AND outcome IN ('PASS', 'FAIL') AND state NOT IN ('ARCHIVED', 'INGESTION_FAILED')
+              AND (NOT CAST(:rules_only AS boolean) OR check_source IS NOT NULL)
               AND invalid_at IS NULL
             OFFSET 0
         ) AS aged
@@ -478,6 +479,7 @@ SELECT model, model_version, effort,
            FILTER (WHERE cost_usd IS NOT NULL AND created_at > :since) AS p90
 FROM runs
 WHERE job_id = :job AND outcome IN ('PASS', 'FAIL') AND state NOT IN ('ARCHIVED', 'INGESTION_FAILED')
+  AND (NOT CAST(:rules_only AS boolean) OR check_source IS NOT NULL)
   AND invalid_at IS NULL AND created_at <= :now
 GROUP BY 1, 2, 3
 """).bindparams(bindparam("now", type_=TIMESTAMP(timezone=True)), bindparam("since", type_=TIMESTAMP(timezone=True)),
@@ -500,8 +502,11 @@ class _Family:
 
 
 def _counted(job: Job):
-    return (Run.job_id == job.job_id, Run.outcome.in_(COUNTED_OUTCOMES), Run.state.not_in(UNCOUNTED_STATES),
-            Run.invalid_at.is_(None))
+    counted = (Run.job_id == job.job_id, Run.outcome.in_(COUNTED_OUTCOMES), Run.state.not_in(UNCOUNTED_STATES),
+               Run.invalid_at.is_(None))
+    if job.check_kind == "RULES":  # a rule-check pass rate is never mixed with outcomes from an earlier kind of check on the same task
+        counted += (Run.check_source.is_not(None),)
+    return counted
 
 
 async def recommend(
@@ -523,7 +528,7 @@ async def recommend(
             for superseded in (False, True)}
     rows = (
         await session.execute(EVIDENCE, {"job": job.job_id, "now": now, "s_current": stab[False],
-                                         "s_superseded": stab[True]})
+                                         "s_superseded": stab[True], "rules_only": job.check_kind == "RULES"})
     ).all()
     current_version = await current_versions(session, job.job_id)
     # Checked answers by hour, for the 'worth a trial' level only (promising.py): a few rows per model-day.
@@ -543,7 +548,8 @@ async def recommend(
     # most priced calls in the window speaks for the option (the compare page says "the most-used version").
     spread: dict[str, dict] = {}
     for sm, sv, se, sn, sun, sre, sw, p50, p90 in (
-        await session.execute(SPREAD, {"job": job.job_id, "now": now, "since": now - timedelta(days=SPREAD_DAYS)})
+        await session.execute(SPREAD, {"job": job.job_id, "now": now, "since": now - timedelta(days=SPREAD_DAYS),
+                                       "rules_only": job.check_kind == "RULES"})
     ).all():
         s = spread.setdefault(option_name(family_key(sm, sv), se), {"n": 0, "unpriced": 0, "retest": 0, "w": -1})
         s["n"] += int(sn)
@@ -697,7 +703,7 @@ async def recommend(
         reference_passes_none=bool(ref and ref.sample and ref.sample.pass_rate <= 0),
         open_questions=any(m.status in ("UNSURE", "BELOW_FLOOR") for m in decision.models if m is not decision.current)
         or bool(decision.retest_candidates),
-        not_comparable_reason=unfair,
+        not_comparable_reason=unfair, rule_check=job.check_kind == "RULES",
     )
     return JobRecommendation(
         job=job.name, decision=decision, n_runs=n_all,

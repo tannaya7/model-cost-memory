@@ -39,16 +39,16 @@ export function WaitingForFirstCall({ checking, onCheck }: { checking: boolean; 
       </div>
       <ol className="flex max-w-2xl flex-col gap-4 text-sm text-dim">
         <li>
-          <span className="font-semibold text-ink">1. Create an AI task.</span> It is a name for one kind of work your code asks an AI to do, such as reading invoices.{" "}
-          <Link to={p("/jobs")} className="font-semibold text-accent hover:underline">Create an AI task</Link>
-        </li>
-        <li>
-          <span className="font-semibold text-ink">2. Put this around the AI call your code already makes.</span> Your project key is under{" "}
+          <span className="font-semibold text-ink">1. Connect your app with a few terminal commands.</span> Install the package, then run these in your project's folder. You write no code, and the key is typed hidden; copy it from{" "}
           <Link to={p("/settings#keys")} className="font-semibold text-accent hover:underline">API keys in Settings</Link>.
           <pre className="mt-2 overflow-x-auto rounded-[10px] border border-rule bg-surface p-3 text-xs text-ink" tabIndex={0} aria-label="Example code for your first call">{FIRST_CALL_SNIPPET}</pre>
         </li>
         <li>
-          <span className="font-semibold text-ink">3. Run your app once, then look again.</span>{" "}
+          <span className="font-semibold text-ink">2. Run your app once.</span> Its calls arrive as new groups, and you name each group once so it becomes an AI task.{" "}
+          <Link to={p("/jobs")} className="font-semibold text-accent hover:underline">See your new groups</Link>
+        </li>
+        <li>
+          <span className="font-semibold text-ink">3. Look again.</span>{" "}
           <Button
             size="sm"
             disabled={checking}

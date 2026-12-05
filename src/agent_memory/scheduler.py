@@ -5,6 +5,7 @@
   consolidation    every 15 min   stores each changed verdict, superseding the previous one
   regression       every 15 min   version regressions and silent drops; raises alerts
   alert-delivery   every minute   posts due alerts to project webhooks, with backoff
+  email-delivery   every minute   sends due emails from the outbox, with backoff and daily limits (mailer.py); nothing while EMAIL_PROVIDER=none
   retests          every 30 s     runs queued re-tests (budget and monthly cap checked before each call)
   retest-unsure    every hour     queues a re-test when the engine is unsure about a cheaper model
   catalog-sync     daily, and once directly at start   refreshes prices, statuses and shutdown dates; alerts
@@ -15,7 +16,7 @@
   budget-alerts    daily          soft alerts at 85% and 95% of the monthly budget, and when projected over it
   model-notices daily        reads the providers' own deprecation and pricing pages; tells projects about notices for models they use
   retirement-alerts daily         alerts when a model a project ran lately is retired or about to be
-  retention        daily          clears the prompt, answer, tool calls and answer key of runs older
+  retention        daily          also purges sent emails older than 30 days; clears the prompt, answer, tool calls and answer key of runs older
                                   than their project's retention (retention.py)
 
 Every job leaves a heartbeat (heartbeat.py): GET /healthz/scheduler answers 503 when one is overdue,
@@ -41,19 +42,20 @@ from sqlalchemy.pool import NullPool
 
 from .alerts.notifier import deliver_pending
 from .alerts.service import catalog_alerts
-from .alerts.watch import check_budgets, check_retirements, check_trial_budgets, check_token_bursts
+from .alerts.watch import check_budgets, check_call_outliers, check_limit_alerts, check_retirements, check_trial_budgets, check_token_bursts
 from .catalog.official import sync_official_prices
 from .notices.service import check_notices, sync_sources
 from .catalog.sync import fetch_price_list, sync_catalog
 from .config import Settings, check_startup, get_settings, load_dotenv_file, normalize_database_url
 from .heartbeat import LEADER, record, tracked
 from .logging_config import configure_logging
+from .mailer import deliver_pending_emails, purge_sent_emails
 from .pipeline.consolidation import consolidate_all
 from .pipeline.decay import recompute
 from .pipeline.janitor import run_janitor
 from .pipeline.regression import sweep_all
 from .news.service import refresh as news_refresh
-from .retention import clear_old_content
+from .retention import clear_old_content, purge_group_keys
 from .retest.runner import run_queued, start_for_new_models, start_when_unsure
 
 log = logging.getLogger("agent_memory.scheduler")
@@ -79,6 +81,11 @@ async def run_alert_delivery(sessions: async_sessionmaker[AsyncSession], setting
         await deliver_pending(session)
 
 
+async def run_email_delivery(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> None:
+    async with sessions() as session:
+        await deliver_pending_emails(session, settings=settings or get_settings())
+
+
 async def run_retests(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> None:
     await run_queued(sessions, settings=settings or get_settings())
 
@@ -90,12 +97,25 @@ async def run_retest_unsure(sessions: async_sessionmaker[AsyncSession], settings
 
 async def run_retention(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
     async with sessions() as session:
-        return await clear_old_content(session)
+        cleared = await clear_old_content(session)
+        await purge_group_keys(session)  # fingerprints of groups nobody named, unseen for 90 days
+        await purge_sent_emails(session)  # sent emails older than 30 days
+        return cleared
 
 
 async def run_token_bursts(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
     async with sessions() as session:
         return len(await check_token_bursts(session))
+
+
+async def run_call_outliers(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
+    async with sessions() as session:
+        return len(await check_call_outliers(session))
+
+
+async def run_limit_alerts(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
+    async with sessions() as session:
+        return len(await check_limit_alerts(session))
 
 
 async def run_budget_alerts(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
@@ -157,10 +177,13 @@ def build_scheduler(sessions: async_sessionmaker[AsyncSession], settings: Settin
         (run_consolidation, {"minutes": 15}, "consolidation"),
         (run_regression_sweep, {"minutes": 15}, "regression"),
         (run_alert_delivery, {"seconds": 60}, "alert-delivery"),
+        (run_email_delivery, {"seconds": 60}, "email-delivery"),
         (run_retests, {"seconds": 30}, "retests"),
         (run_retest_unsure, {"hours": 1}, "retest-unsure"),
         (run_news, {"hours": 1}, "news"),
         (run_token_bursts, {"hours": 1}, "token-burst"),
+        (run_limit_alerts, {"hours": 1}, "limit-alerts"),
+        (run_call_outliers, {"hours": 1}, "call-outliers"),
     ]
     for fn, every, job_id in jobs:
         scheduler.add_job(tracked(job_id, fn), "interval", **every, args=[sessions, settings], id=job_id, **common)

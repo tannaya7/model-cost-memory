@@ -14,6 +14,7 @@ import asyncio
 import sys
 
 from agent_memory.config import load_dotenv_file
+from agent_memory.alerts.webhook_store import get_secret, has_url
 from agent_memory.db import dispose_engine, session_factory
 from agent_memory.projects import ProjectExists, create_project
 
@@ -35,8 +36,8 @@ async def main(args: argparse.Namespace) -> int:
         await dispose_engine()
     print(f"Project:  {project.project_id}")
     print(f"API key:  {key}")
-    if project.webhook_url:
-        print(f"Webhook secret: {project.webhook_secret}  (verify X-MCM-Signature with it)")
+    if has_url(project):
+        print(f"Webhook secret: {get_secret(project)}  (verify X-TokenHeron-Signature with it)")
     print("Copy the key now. It is not stored and cannot be shown again.")
     return 0
 

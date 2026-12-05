@@ -9,7 +9,7 @@ import { MODEL_STATUS, pct, usd, type ModelStatus } from "../../ui/format";
 import { IconAlert, IconArrowRight, IconFlask, IconSpark } from "../../ui/icons";
 import { UNTESTED_LABEL } from "../compare/wilson";
 import { Help } from "../../ui/Help";
-import { TwoStageBar } from "../../ui/NotEnoughData";
+import { NoneChecked, TwoStageBar } from "../../ui/NotEnoughData";
 import { confidenceWords, promisingDetails, promisingLine, promisingOf, PROMISING_ACTION, PROMISING_LABEL, TRIAL_BUDGET_NOTE, twoStage } from "../promising";
 import { evidenceSoFar } from "../shared";
 import { EvidenceBasis } from "./EvidenceBasis";
@@ -118,6 +118,7 @@ export function VerdictTab({ rec }: { rec: Recommendation }) {
                 <p className="mt-1 pl-3 text-[11px] text-muted">{AI_SUMMARY_NOTE}</p>
               </div>
             )}
+            {rec.verdict === "INSUFFICIENT_EVIDENCE" && evidenceSoFar(rec) === 0 && <div className="max-w-md"><NoneChecked /></div>}
             {rec.verdict === "INSUFFICIENT_EVIDENCE" && (
               <div className="flex max-w-md flex-col gap-2">
                 <TwoStageBar {...twoStage(rec, evidenceSoFar(rec))} />

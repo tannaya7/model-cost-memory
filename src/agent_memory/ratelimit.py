@@ -204,10 +204,13 @@ class StreamSlots:
 BUCKETS = TokenBuckets()
 DAILY_RUNS = DailyRuns()
 STREAMS = StreamSlots()
+OTLP_REQUESTS = TokenBuckets()  # flat-plan tool telemetry (otlp.py): requests per project key
+OTLP_REQUESTS_PER_MINUTE = 120  # a tool exports every few seconds; this leaves ample room
 
 
 def reset() -> None:
     BUCKETS.clear()
     DAILY_RUNS.clear()
+    OTLP_REQUESTS.clear()
     STREAMS.by_ip.clear()
     STREAMS.total = 0

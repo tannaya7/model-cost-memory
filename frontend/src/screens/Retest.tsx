@@ -6,6 +6,9 @@ import { RetestStartPanel } from "../features/retest/components/RetestStartPanel
 import { useRetestStatus } from "../features/retest/hooks/useRetest";
 import { jobTitle } from "../features/jobs/jobTitle";
 import { IconArrowRight, IconFlask } from "../ui/icons";
+import { NotOnYourPlan } from "../ui/NotOnYourPlan";
+import { usePlan } from "../features/plan/usePlan";
+import { MISSING_TEXT } from "../features/plan/notOnPlan";
 import { EmptyState, ErrorState, Panel, Skeleton } from "../ui/primitives";
 
 function Crumbs({ job, last }: { job: string; last: string }) {
@@ -28,6 +31,7 @@ function Crumbs({ job, last }: { job: string; last: string }) {
 export function RetestStart() {
   const [params] = useSearchParams();
   const job = params.get("job") ?? "";
+  const { has, ready } = usePlan();
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <Crumbs job={job} last="New trial on a new model" />
@@ -37,7 +41,9 @@ export function RetestStart() {
           Replay past prompts on another model, within a budget you set. Your app is not touched.
         </p>
       </header>
-      <RetestStartPanel />
+      {!ready ? <Skeleton className="h-64" /> : has("retest") ? <RetestStartPanel /> : (
+        <NotOnYourPlan what="Trials are not on your plan" why="Your project is on the Free plan. Everything else here still works." missing={[MISSING_TEXT.retest]} />
+      )}
     </div>
   );
 }

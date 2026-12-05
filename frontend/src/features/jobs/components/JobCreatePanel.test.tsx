@@ -41,6 +41,7 @@ describe("JobCreatePanel keyboard behaviour", () => {
     const user = userEvent.setup();
     renderWithProviders(<Host />);
     await user.click(screen.getByRole("button", { name: "New AI task" }));
+    await user.click(screen.getByRole("radio", { name: /Answer key|right answer|known/i }));
     expect(screen.getByRole("textbox", { name: /Field 1 to compare/ })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /Field 2 to compare/ })).toBeInTheDocument();
   });

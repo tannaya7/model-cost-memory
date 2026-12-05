@@ -29,7 +29,7 @@ export function DifferenceChart({ rec, allowed }: { rec: Recommendation; allowed
   const conf = Math.round(rows[0].diff!.confidence * 100);
   const at = (x: number) => `${((x - range.min) / (range.max - range.min)) * 100}%`;
   const table = {
-    columns: ["Model", "Difference from the model in use", `${conf}% range`, "Verdict of the rule"],
+    columns: ["Model", "Difference from the model in use", `${conf}% range`, "Our verdict"],
     rows: rows.map((r) => [r.model, `${signed(r.diff!.gap_points)} points`, `${signed(r.diff!.low_points)} to ${signed(r.diff!.high_points)}`, DIFF_WORDS[r.diff!.status]]),
   };
 

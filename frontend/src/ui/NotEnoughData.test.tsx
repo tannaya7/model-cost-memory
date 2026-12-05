@@ -22,8 +22,8 @@ describe("empty states", () => {
     expect(screen.getByText(/When your app sends its first call/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create an AI task" })).toHaveAttribute("href", "/jobs");
   });
-  it("says calls are arriving but none are checked", () => {
+  it("says there is no answer key and what to add", () => {
     render(<MemoryRouter><NoneChecked to="/jobs" /></MemoryRouter>);
-    expect(screen.getByText(/none are checked yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No answer key, so we cannot say if answers are correct/)).toBeInTheDocument();
   });
 });

@@ -101,11 +101,11 @@ describe("Data coverage", () => {
       if (url.startsWith("/v1/jobs")) return json([{ name: "t", description: null }]);
       if (url.startsWith("/v1/insights/coverage")) {
         return json({
-          period_start: "2026-10-01T00:00:00Z", period_end: "2026-11-01T00:00:00Z", period_days: 30, timezone: "UTC", filters: {}, scope: "Coverage of the records Model & Cost Memory received. It does not measure calls that never reached it.",
+          period_start: "2026-10-01T00:00:00Z", period_end: "2026-11-01T00:00:00Z", period_days: 30, timezone: "UTC", filters: {}, scope: "Coverage of the records TokenHeron received. It does not measure calls that never reached it.",
           logical_tasks: 100, attempts: 100, tasks_with_several_attempts: 0, extra_attempts: 0, excluded_attempts: 0, usage_reported: share(90), no_usage_block: share(10), usage_layout_unknown: share(0), model_known: share(100), model_unknown: share(0),
           priced: share(80), caller_cost: share(0), unpriced: share(20), checked: share(50), unchecked: share(50), passed: 40, failed: 10, flagged: share(2), duplicates_ignored: null, duplicates_note: "Not available with a provider, model or task filter: duplicates are counted for the whole project.",
           basis: [], causes: [{ code: "TOTAL_MISMATCH", label: "The provider's own total differs from the sum of its parts", runs: 2, examples: [{ run_id: "abc", model: "m", provider: "p", created_at: "2026-10-05T00:00:00Z" }] }],
-          providers: [], cannot_measure: ["Calls that never reached Model & Cost Memory."], notes: ["n"],
+          providers: [], cannot_measure: ["Calls that never reached TokenHeron."], notes: ["n"],
         });
       }
       return json({ detail: "x" }, 404);

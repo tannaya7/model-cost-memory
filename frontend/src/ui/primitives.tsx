@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { IconAlert, IconCheck, IconClock, IconInfo } from "./icons";
+import { notOnPlan } from "../features/plan/notOnPlan";
+import { NotOnYourPlan } from "./NotOnYourPlan";
 
 export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
@@ -216,6 +218,8 @@ export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; ti
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message = error instanceof Error ? error.message : "Something went wrong";
+  const plan = notOnPlan(error); // a feature the plan lacks is explained, not reported as a failure
+  if (plan) return <NotOnYourPlan what="This is not on your plan" why={`Your project is on the ${plan.plan === "pro" ? "Pro" : "Free"} plan.`} missing={plan.missing.length ? plan.missing : [plan.message]} />;
   // Not allowed is not a glitch: say so, give the server's reason, and do not offer a retry that cannot help.
   const denied = typeof error === "object" && error !== null && (error as { status?: number }).status === 403;
   return (

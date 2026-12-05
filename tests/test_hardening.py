@@ -339,3 +339,30 @@ async def test_calls_are_paced_so_a_burst_does_not_empty_a_free_quota():
     for _ in range(3):
         await client.complete("m", "hi", max_tokens=500)
     assert slept == [2.0, 4.0]  # the clock did not move, so each call waits its turn behind the last
+
+
+def test_a_public_server_refuses_a_public_demo_project_unless_the_owner_confirms_it_holds_only_sample_data():
+    public = {"public_url": "https://mcm.example", "secret_key": LONG_SECRET}
+    # no demo project: nothing to guard
+    assert startup_problems(Settings(**public)) == []
+    # a demo project on a public server, with no confirmation: the server will not start
+    problems = startup_problems(Settings(**public, demo_project_id="my-real-journal"))
+    assert len(problems) == 1 and "DEMO_PROJECT_ID" in problems[0] and "DEMO_PROJECT_IS_SYNTHETIC=true" in problems[0]
+    with pytest.raises(UnsafeSettings, match="DEMO_PROJECT_IS_SYNTHETIC"):
+        check_startup(Settings(**public, demo_project_id="my-real-journal"))
+    # the owner says it is sample data: allowed
+    assert startup_problems(Settings(**public, demo_project_id="sample", demo_project_is_synthetic=True)) == []
+    # a laptop is not public: the demo project is fine there without the confirmation
+    assert startup_problems(Settings(demo_project_id="sample")) == []
+    # the confirmation alone, with no demo project, changes nothing
+    assert startup_problems(Settings(**public, demo_project_is_synthetic=True)) == []
+
+
+def test_the_demo_confirmation_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("DEMO_PROJECT_IS_SYNTHETIC", "true")
+    monkeypatch.setenv("DEMO_PROJECT_ID", "sample")
+    assert Settings.from_env().demo_project_is_synthetic is True
+    monkeypatch.setenv("DEMO_PROJECT_IS_SYNTHETIC", "false")
+    assert Settings.from_env().demo_project_is_synthetic is False
+    monkeypatch.delenv("DEMO_PROJECT_IS_SYNTHETIC")
+    assert Settings.from_env().demo_project_is_synthetic is False

@@ -54,7 +54,7 @@ async def test_health_needs_no_key(client):
 
 async def test_v1_routes_reject_missing_and_wrong_keys(client, seeded):
     assert (await client.get("/v1/jobs")).status_code == 401
-    assert (await client.get("/v1/runs", headers=auth("mcm_live_wrong"))).status_code == 401
+    assert (await client.get("/v1/runs", headers=auth("th_live_wrong"))).status_code == 401
 
 
 async def test_both_header_styles_work(client, seeded):

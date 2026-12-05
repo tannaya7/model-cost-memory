@@ -48,7 +48,7 @@ export function VerdictPill({ verdict, rec }: { verdict: Verdict; rec?: { progre
     return <Pill tone="neutral">{PROMISING_LABEL}</Pill>;
   }
   if (verdict === "INSUFFICIENT_EVIDENCE" && rec) {
-    return <Pill tone={v.tone}>Still learning: {evidenceSoFar(rec)} of {rec.rules.evidence_floor}</Pill>;
+    return <Pill tone={v.tone}>Still learning: {evidenceSoFar(rec)} of {rec.rules.evidence_floor} checked</Pill>;
   }
   return <Pill tone={v.tone}>{verdict === "DOWNGRADE" && billing === "subscription" ? "Lighter model found" : v.label}</Pill>;
 }

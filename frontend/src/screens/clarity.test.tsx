@@ -36,6 +36,8 @@ describe("page titles", () => {
       const lines = readFileSync(file, "utf8").split("\n");
       lines.forEach((line, i) => {
         if (!line.includes("<h1")) return;
+        // a visually hidden title (screen readers only) sits above an empty-state box that has its own sentence
+        if (/<h1[^>]*sr-only/.test(line)) return;
         found.push(`${relative(__dirname, file)}:${i + 1}`);
         const after = lines.slice(i + 1, i + 4).join("\n");
         // the next element must be a paragraph; a component that renders one (a header line) is allowed by name

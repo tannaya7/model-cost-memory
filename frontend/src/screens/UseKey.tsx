@@ -13,7 +13,7 @@ export default function UseKey() {
     <div className="min-h-screen">
       <header className="border-b border-rule">
         <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2.5"><IconLogo size={26} /><span className="font-semibold tracking-tight">Model &amp; Cost Memory</span></Link>
+          <Link to="/" className="flex items-center gap-2.5"><IconLogo size={26} /><span className="font-semibold tracking-tight">TokenHeron</span></Link>
           <div className="flex items-center gap-4">
             <Link to="/signin" className="text-sm text-dim hover:text-ink">Sign in instead</Link>
             <ThemeToggle />

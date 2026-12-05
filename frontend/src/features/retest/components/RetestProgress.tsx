@@ -220,7 +220,7 @@ export function RetestProgress({ retest }: { retest: RetestStatus }) {
               <dd className="mt-0.5 font-medium text-ink">{retest.job}</dd>
             </div>
             <div>
-              <dt className="text-dim">Candidate Model</dt>
+              <dt className="text-dim">Model being tried</dt>
               <dd className="mt-0.5 font-medium text-ink font-mono">
                 {retest.candidate_model}
               </dd>

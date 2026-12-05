@@ -8,6 +8,7 @@ Money is returned as a JSON number in US dollars; timestamps are ISO 8601 in UTC
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import date, datetime
 from typing import Literal
@@ -16,7 +17,9 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
-CheckKind = Literal["ANSWER_KEY", "TEST_COMMAND", "SCHEMA", "LATE_LABEL"]
+from .rules_eval import validate_rules
+
+CheckKind = Literal["ANSWER_KEY", "TEST_COMMAND", "SCHEMA", "LATE_LABEL", "RULES"]
 Outcome = Literal["PASS", "FAIL", "UNKNOWN"]
 RunKind = Literal["PRODUCTION", "RETEST"]
 RunState = Literal["CAPTURED", "CHECKED", "INDEXED", "CONSOLIDATED", "ARCHIVED", "INGESTION_FAILED"]
@@ -48,7 +51,8 @@ class JobCreate(Model):
     check_kind: CheckKind
     check_config: dict = Field(
         default_factory=dict,
-        description="ANSWER_KEY: {'fields': [...]}. SCHEMA: {'schema': <JSON Schema>}.",
+        description="ANSWER_KEY: {'fields': [...]}. SCHEMA: {'schema': <JSON Schema>}. RULES: {'rules': [{'type': 'non_empty'}, ...]}, "
+                    "judged by the package from the answer text it already holds.",
     )
     retest_consent: bool = Field(
         default=False, description="May this job's prompts be replayed on another provider?"
@@ -69,16 +73,32 @@ class JobCreate(Model):
                 Draft202012Validator.check_schema(schema)
             except SchemaError as exc:
                 raise ValueError(f"check_config.schema is not a valid JSON Schema: {exc.message}") from exc
+        elif self.check_kind == "RULES":
+            self.check_config = validate_rules(cfg)
         elif self.check_kind == "TEST_COMMAND":
             raise ValueError("TEST_COMMAND jobs are not available in this version")
         return self
 
 
 class JobPatch(Model):
-    """Change a job's description. Name and check settings cannot be changed."""
+    """Change a job's description, or the rules of a task that is judged by rules. The name and the other check kinds cannot be changed."""
 
     description: str | None = Field(default=None, max_length=500,
-                                    description="Null or an empty string clears it")
+                                    description="Null or an empty string clears it. Left out = unchanged")
+    check_kind: Literal["RULES", "LATE_LABEL"] | None = Field(
+        default=None, description="RULES (judge answers by the rules in check_config) or LATE_LABEL (no automatic check). Only for a task "
+                                  "that is now RULES or LATE_LABEL: an answer key or schema check never changes")
+    check_config: dict | None = Field(default=None, description="With check_kind RULES: {'rules': [...]}; every edit raises the rules version")
+
+    @model_validator(mode="after")
+    def _rules_edit(self) -> JobPatch:
+        if self.check_config is not None and self.check_kind is None:
+            raise ValueError("check_config needs check_kind")
+        if self.check_kind == "RULES":
+            self.check_config = validate_rules(self.check_config or {})
+        elif self.check_kind == "LATE_LABEL":
+            self.check_config = {}
+        return self
 
     @field_validator("description")
     @classmethod
@@ -107,6 +127,17 @@ class TaskSummaryOut(Model):
     text: str | None = Field(default=None, description="Two sentences written by an AI; may be wrong")
     consent: bool = Field(description="Whether this project switched the AI summary on")
     service: str = Field(description="The outside AI service sample prompts are sent to when it is on")
+
+
+class JobHealthOut(Model):
+    """Health signals for one task: 'something looks off here', never a pass/fail or evidence."""
+
+    days: int
+    calls: int = Field(description="Recorded calls of this task in the window")
+    flagged: int = Field(description="Calls with at least one health flag")
+    by_flag: dict[str, int] = Field(description="Calls per flag: TOOL_FAILED, API_ERROR, REFUSED")
+    api_errors_without_run: int = Field(description="API errors in the window (whole project) that never got a recorded call")
+    label: str = "Health signal, not a correctness check"
 
 
 class TaskProfileOut(Model):
@@ -139,6 +170,7 @@ class RunOut(Model):
     model_version: str
     prompt_version: str | None
     effort: str | None = None
+    call_site: str | None = Field(default=None, description="Where in the app's code the call was made (a file and function name, never user text), when the call first arrived in an unnamed group of calls")
     agent: str | None = Field(default=None, description="Which agent or role made the call, if the SDK said")
     feature: str | None = Field(default=None, description="The label your app sent for the feature or workflow, if any. Not verified")
     trace_id: str | None = Field(default=None, description="Shared by every call serving the same user task")
@@ -146,6 +178,7 @@ class RunOut(Model):
     parent_span_id: str | None = Field(default=None, description="The span_id of the call that started this one, if the app sent one")
     tools_tokens: int | None = Field(default=None, description="Estimated tokens of the tool definitions sent")
     tool_call_count: int | None = Field(default=None, description="Tool calls the response made")
+    health_flags: list[str] = Field(default_factory=list, description="TOOL_FAILED, API_ERROR or REFUSED: a health signal from the tool's own telemetry, 'something looks off here'. Not a pass/fail and never used as evidence")
     tokens_in: int
     tokens_out: int
     cache_read_tokens: int
@@ -180,6 +213,70 @@ class RunOut(Model):
                                                           "e^(-age/S), S shorter once its version is replaced")
 
 
+GroupStatus = Literal["candidate", "named", "ignored", "merged"]
+
+
+class CallGroupOut(Model):
+    """A set of calls that share where they came from and the developer's fixed instruction text. Never carries the fingerprint."""
+
+    group_id: uuid.UUID
+    call_site: str | None = Field(description="Where in the code the calls were made, as the recorder reported it")
+    model: str | None = Field(description="The model of the most recent call")
+    run_count: int
+    first_seen: datetime
+    last_seen: datetime
+    status: GroupStatus
+    job: str | None = Field(description="The task's name once the group is named (or merged into a named one); otherwise null")
+    sample_preview: str | None = Field(
+        description="A short example of the text, only when the app chose to send text and the caller may see content; otherwise null")
+
+
+class CallGroupList(Model):
+    items: list[CallGroupOut]
+
+
+class GroupNameBody(Model):
+    """Name a group: a new task (name and optional description) or an existing task (existing_job). Exactly one of the two."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                             examples=["invoice-extract"])
+    description: str | None = Field(default=None, max_length=500)
+    existing_job: str | None = Field(default=None, min_length=1, max_length=200, description="The name of a task that already exists")
+
+    @model_validator(mode="after")
+    def _one_way(self) -> GroupNameBody:
+        if (self.name is None) == (self.existing_job is None):
+            raise ValueError("send either name (a new task) or existing_job (add to an existing task), not both")
+        if self.existing_job is not None and self.description is not None:
+            raise ValueError("description belongs to a new task; it cannot be sent with existing_job")
+        return self
+
+
+class GroupNamed(Model):
+    job: JobOut
+    routed_runs: int = Field(description="How many stored calls moved to the task")
+    group: CallGroupOut
+
+
+class GroupMergeBody(Model):
+    into: uuid.UUID = Field(description="The group_id of the group these calls join")
+
+
+class LatencyRow(Model):
+    """Time to answer for one task or one model, over calls that reported a latency."""
+
+    name: str
+    calls: int = Field(description="Calls that reported a time to answer")
+    avg_ms: float
+    p95_ms: float = Field(description="95 out of 100 calls answered at least this fast")
+
+
+class LatencyOut(Model):
+    days: int
+    by_task: list[LatencyRow]
+    by_model: list[LatencyRow]
+
+
 class RunPage(Model):
     items: list[RunOut]
     next_cursor: str | None = Field(
@@ -191,6 +288,52 @@ MAX_TEXT_BYTES = 256 * 1024  # prompts and outputs
 MAX_TOKENS = 10_000_000  # one call; larger almost always means a unit error
 
 
+class CheckResultIn(Model):
+    """A verdict the package reached locally with the task's rules. It carries reason codes only, never the answer."""
+
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())  # a stray field (such as text) is refused, not stored
+
+    passed: StrictBool
+    reasons: list[str] = Field(default_factory=list, max_length=8)
+    rules_version: str = Field(min_length=1, max_length=16, pattern=r"^[0-9]+$", description="The task's check_version the rules came from")
+
+    @field_validator("reasons")
+    @classmethod
+    def _short_codes(cls, value: list[str]) -> list[str]:
+        for code in value:
+            if not (0 < len(code) <= 64) or not re.fullmatch(r"[a-z0-9_:.-]+", code):
+                raise ValueError("each reason is a short code of 1 to 64 characters from a-z 0-9 _ : . -")
+        return value
+
+
+class CheckPreviewIn(Model):
+    """A sample answer to try the task's rules on. It is judged and thrown away: never stored, never logged."""
+
+    sample_output: str = Field(max_length=65_536)
+    truncated: bool = Field(default=False, description="Pretend the provider cut the sample off at its token limit")
+    check_config: dict | None = Field(default=None, description="Try these unsaved rules instead of the task's saved ones")
+
+
+class CheckPreviewOut(Model):
+    passed: bool
+    reasons: list[str] = Field(description="Short codes such as not_json or missing_key:total; never the sample's content")
+
+
+class CheckRuleEntry(Model):
+    job: str
+    kind: Literal["RULES"]
+    check_version: int
+    rules: list[dict]
+
+
+class CheckRulesOut(Model):
+    """The rules a package may run itself. Only rule-checked tasks appear; nothing else about the project does."""
+
+    version: str
+    by_group: dict[str, CheckRuleEntry] = Field(description="Keyed by the group_key exactly as the package sent it in ?groups=")
+    by_job: dict[str, CheckRuleEntry]
+
+
 class RunCreate(Model):
     """One model call, sent by the SDK (or any client) after the production call has finished.
 
@@ -199,8 +342,16 @@ class RunCreate(Model):
     """
 
     run_id: uuid.UUID
-    job: str = Field(description="Name of an existing job in this project")
-    prompt: str = Field(min_length=1)
+    job: str | None = Field(
+        default=None,
+        description="Name of an existing job in this project. Optional when group_key is sent: a call with a known group goes to "
+                    "that group's task, an unknown group is held until someone names it. An explicit job always wins")
+    group_key: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$",
+        description="SHA-256 (64 lowercase hex) of the developer's fixed instruction text after normalising. The server re-keys it per "
+                    "project before storing it and never returns it. Never derived from an end user's text")
+    call_site: str | None = Field(default=None, max_length=200, description="Where in the code the call was made (file and function)")
+    prompt: str = Field(description="The prompt text. With group_key it may be a short placeholder such as '[not sent]' (the default privacy mode sends no end-user text)")
     model: str = Field(min_length=1, max_length=200, description="The model the call asked for")
     model_version: str = Field(
         min_length=1, max_length=200, description="The provider-resolved version from the response"
@@ -276,6 +427,27 @@ class RunCreate(Model):
         description="The correct values for an ANSWER_KEY job, used to check this run. Stored only when the job "
                     "has trial consent, so a trial can check the replayed run against the same answers",
     )
+    check_result: CheckResultIn | None = Field(
+        default=None,
+        description="The package's own verdict from the task's rules (pass or fail and reason codes, no text). Trusted only for a "
+                    "RULES task, and only when rules_version is not older than the task's. Ignored for every other kind of task",
+    )
+
+    check_unavailable: bool | None = Field(
+        default=None,
+        description="True when the package tried to fetch the task's rules in time and could not, so it sent no verdict. "
+                    "The server then judges from the answer's token count where the rules allow it (lower confidence)",
+    )
+
+    @model_validator(mode="after")
+    def _job_or_group(self) -> RunCreate:
+        if not self.job and not self.group_key:
+            raise ValueError("send job (an existing job's name) or group_key")
+        if self.job is not None and not self.job:
+            raise ValueError("job must not be empty")
+        if not self.group_key and not self.prompt:
+            raise ValueError("prompt must not be empty")
+        return self
 
     @field_validator("prompt", "output")
     @classmethod
@@ -449,8 +621,9 @@ class FailingRunOut(Model):
 class CheckBasisOut(Model):
     """Where pass/fail came from. An LLM judge is not a check: a model-graded label is an opinion, not ground truth."""
 
-    kind: Literal["deterministic", "human_label"] = Field(
-        description="deterministic: a fixed rule decided (answer key, format, test command). human_label: reported by the app")
+    kind: Literal["deterministic", "human_label", "rule_check"] = Field(
+        description="deterministic: a fixed rule decided (answer key, format, test command). human_label: reported by the app. "
+                    "rule_check: rules about format and basic quality, weaker evidence than an answer key")
     label: str
     text: str
 
@@ -547,6 +720,28 @@ class SpendOut(Model):
     unpriced_runs: int = Field(default=0, description="Runs on models with no known price, not in spend_usd")
 
 
+class PlanFeeItem(Model):
+    job: str
+    runs: int = Field(description="Production runs in the period")
+    api_equivalent_usd: float = Field(description="What those runs would cost at list price (not what you were billed)")
+    share: float = Field(description="This task's share of all priced usage in the period, 0..1")
+    allocated_usd: float = Field(description="Its share of the plan fee for the period")
+
+
+class PlanFeeOut(Model):
+    plan_fee_usd_month: float | None = Field(description="What you entered as your monthly plan fee")
+    pay_mode: BillingMode
+    period_days: int
+    fee_for_period_usd: float | None = Field(description="Fee x period_days / 30 (a 30-day month), rounded to cents")
+    basis: Literal["api_equivalent_share"] = "api_equivalent_share"
+    total_api_equivalent_usd: float
+    unpriced_runs: int = Field(description="Runs with no known price; left out of the shares")
+    available: bool
+    reason: str | None = Field(description="Why there is no split, in plain words")
+    items: list[PlanFeeItem]
+    note: str
+
+
 class ForecastOut(Model):
     """What switching would change per month, if next month looks like the last 30 days."""
 
@@ -593,7 +788,7 @@ class HistoryOut(Model):
     versions: list[ModelVersionSeen] = Field(description="Every model version this job has run on")
 
 
-AlertKind = Literal["VERSION_REGRESSION", "SILENT_DROP", "MODEL_DEPRECATED", "TOKEN_BURST", "BUDGET", "TRIAL_BUDGET", "MODEL_RETIRING", "MODEL_NOTICE"]
+AlertKind = Literal["VERSION_REGRESSION", "SILENT_DROP", "MODEL_DEPRECATED", "TOKEN_BURST", "BUDGET", "TRIAL_BUDGET", "MODEL_RETIRING", "MODEL_NOTICE", "LIMIT_RISK", "CALL_OUTLIER"]
 
 
 class AlertOut(Model):
@@ -609,7 +804,8 @@ class AlertOut(Model):
                     "after_pass_rate, n_before, n_after, drop, p_value. MODEL_DEPRECATED: model, model_version, "
                     "status. TOKEN_BURST: tokens_last_hour, usual_tokens_per_hour, top_job, top_job_tokens. BUDGET: "
                     "level (85, 95 or PROJECTED), month, budget_usd, spent_usd, projected_usd. TRIAL_BUDGET: level (85 or 95), month, cap_usd, spent_usd. MODEL_RETIRING: model, "
-                    "status, shutdown_date (the earliest possible date: check your provider's notice)."
+                    "status, shutdown_date (the earliest possible date: check your provider's notice). LIMIT_RISK: limit_name, state (AT_RISK or EXHAUSTED), "
+                    "share_used, hours_to_reset, hours_to_full, message. CALL_OUTLIER: run_id, tokens, usual_tokens, times_usual."
     )
     created_at: datetime
     delivered_at: datetime | None = Field(description="When the webhook accepted it; null if not (yet)")
@@ -737,6 +933,43 @@ class RetestLimits(Model):
     provider_key: ProviderKeyOut | None = Field(description="Null until the key is given")
 
 
+class PlanRequestOut(Model):
+    """Where a project stands in asking for Pro. Nothing is paid in the app: `instructions` says how to pay the service owner."""
+
+    status: Literal["none", "pending"]
+    requested_at: datetime | None = None
+    instructions: str = Field(description="How to pay the service owner for Pro, in the owner's own words (or a plain default)")
+
+
+class AdminPlanRequestOut(Model):
+    project_id: str
+    project_name: str
+    requester_email: str | None
+    requested_at: datetime
+
+
+class CompanySavingItem(Model):
+    project_id: str
+    project_name: str
+    task: str = Field(description="The AI task's code name")
+    current_model: str
+    recommended_model: str
+    monthly_saving_usd: float = Field(description="Estimated change of the monthly bill at the same call volume (list prices)")
+    calls_per_month: int
+
+
+class CompanySavingsOut(Model):
+    """Where a company could spend less: each AI task whose own checked answers say a cheaper model passes, added up. Totals, model names and
+    task code names only: no prompt or answer text and no person. An estimate at list prices, not money saved."""
+
+    org_id: uuid.UUID
+    projects_checked: int
+    tasks_checked: int
+    total_monthly_saving_usd: float
+    items: list[CompanySavingItem]
+    note: str
+
+
 class UserOut(Model):
     user_id: uuid.UUID
     email: str
@@ -773,20 +1006,36 @@ BillingMode = Literal["per_use", "subscription", "both"]
 CompanyRole = Literal["owner", "admin", "member", "viewer"]
 
 
+class PlanSwitch(Model):
+    plan: Literal["free", "pro"]
+
+
 class ProjectOut(Model):
     project_id: str
+    plan: Literal["free", "pro"] = Field(default="pro", description="free or pro. Decides which features this project has")
+    entitlements: dict[str, bool] = Field(default_factory=dict, description="Each plan-gated feature and whether this project has it")
+    can_switch_plan: bool = Field(default=False, description="True only for the server owner's own accounts (ADMIN_EMAILS)")
+    plan_notice: Literal["pro", "free"] | None = Field(default=None, description="Set once when the server owner changed this project's plan, until the owner of the project has seen it")
     organisation_id: uuid.UUID | None = Field(default=None, description="Null for a personal project; the company's id otherwise")
     role: CompanyRole | None = Field(default=None, description="The caller's role here. Below admin, webhook and key details are left out")
     slug: str = Field(description="Short readable name used in the web address (/p/production). "
                                   "Stable and unique per owner; the API still takes project_id")
     name: str
-    webhook_url: str | None
-    webhook_secret: str | None = Field(description="Verify X-MCM-Signature on webhook payloads with it")
+    webhook_url: str | None = Field(description="The saved alert address, masked: the host and the last four characters (the full address is never sent back). Use Replace to change it")
+    webhook_secret: str | None = Field(description="The signing secret, masked (last four characters)")
+    webhook_secret_once: str | None = Field(
+        default=None, description="The full signing secret, sent only in the response to the save that created it. Copy it then: it cannot be shown again. "
+                                  "Verify X-TokenHeron-Signature-V2 on webhook payloads with it")
+    text_readable_by_key: bool = Field(
+        default=False, description="Whether this company project's recording key can read stored prompt and answer text back. Off by default; "
+                                   "a project made before this setting existed keeps it until its key is replaced. Only admins and owners see it")
+    key_text_grandfathered: bool = Field(
+        default=False, description="True while text_readable_by_key is on only because the project's key is older than this setting. Replacing the key ends it")
     retest_monthly_cap_usd: float
     retest_allowed: bool
     key_prefix: str | None = Field(description="The first characters of the live project key")
     content_retention_days: int = Field(
-        default=90, description="Days a run keeps its prompt, output, tool calls and answer key; the figures stay")
+        default=30, description="Days a run keeps its prompt, output, tool calls and answer key (at most 90); the figures stay")
     monthly_budget_usd: float | None = Field(
         default=None, description="Optional monthly AI spend budget in USD. Soft: alerts at 85% and 95% of actual "
                                   "spend and when the month is projected to go over; nothing is ever blocked")
@@ -796,6 +1045,9 @@ class ProjectOut(Model):
     billing_mode: BillingMode = Field(
         default="per_use", description="How this project pays for AI: per_use (each call costs money), "
                                        "subscription (a flat fee with a usage allowance) or both")
+    plan_fee_usd_month: float | None = Field(
+        default=None, description="What you pay each month for a subscription plan, as you entered it; null when not entered. "
+                                  "Used only to estimate each AI task's share of that fee")
     budget_timezone: str = Field(
         default="UTC", description="The timezone (an IANA name such as Europe/Berlin) the budget month and its days "
                                    "are counted in")
@@ -820,30 +1072,37 @@ class ProjectOut(Model):
 class ProjectCreate(Model):
     name: str = Field(min_length=1, max_length=100)
     billing_mode: BillingMode | None = Field(default=None, description="Optional; defaults to per_use")
+    plan_fee_usd_month: float | None = Field(default=None, ge=0, le=100_000, description="Optional: what you pay each month for a plan, in USD")
     organisation_id: uuid.UUID | None = Field(
         default=None, description="Create it in this company instead of your personal workspace (needs the member role or higher)")
 
 
 class ProjectCreated(Model):
     project: ProjectOut
-    api_key: str = Field(description="Shown once. Put it in the SDK as MCM_API_KEY")
+    api_key: str = Field(description="Shown once. Put it in the SDK as TOKENHERON_API_KEY")
 
 
 class ProjectPatch(Model):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     webhook_url: str | None = Field(default=None, max_length=500, pattern=r"^https://",
                                     description="Must be https; send null to remove")
+    text_readable_by_key: bool | None = Field(
+        default=None, description="Let this project's recording key read stored text (needed only if your app reads answers back). Changing it is recorded in the audit trail")
+    new_webhook_secret: bool | None = Field(default=None, description="true makes a new signing secret (the old one stops working); it is shown once in the response")
     retest_monthly_cap_usd: float | None = Field(default=None, ge=0, le=10_000)
     retest_allowed: bool | None = None
     monthly_budget_usd: float | None = Field(
         default=None, gt=0, le=10_000_000, description="Monthly AI spend budget in USD (above 0, up to 10,000,000); "
                                                        "send null to clear")
     content_retention_days: int | None = Field(
-        default=None, ge=1, le=3650,
-        description="Days a run keeps its prompt, output, tool calls and answer key (1 to 3650)")
+        default=None, ge=1, le=90,
+        description="Days a run keeps its prompt, output, tool calls and answer key (1 to 90). The figures are kept")
     billing_mode: BillingMode | None = Field(
         default=None, description="How you pay for AI: per_use, subscription or both. Changes wording and which "
                                   "alerts fire; no stored figure changes")
+    plan_fee_usd_month: float | None = Field(
+        default=None, ge=0, le=100_000, description="What you pay each month for a subscription plan, in USD (0 to 100,000); "
+                                                    "send null to clear. Only used to estimate each task's share of it")
     store_tool_arguments: bool | None = Field(
         default=None, description="Keep the inputs of tool calls from now on (true) or stop storing new ones (false). "
                                   "Already-stored inputs stay until deleted or the retention period ends")
@@ -870,6 +1129,11 @@ class ProjectPatch(Model):
         if any(not 1 <= v <= 100 for v in value) or len(set(value)) != len(value):
             raise ValueError("levels must be different whole numbers from 1 to 100")
         return sorted(value)
+
+
+class JobDeleted(Model):
+    calls_deleted: int = Field(description="How many recorded calls went with the AI task")
+    groups_released: int = Field(description="Groups of calls that were being sorted into it and are unnamed again, so their next calls are held for you")
 
 
 class ToolInputsDeleted(Model):
@@ -951,6 +1215,24 @@ class LimitSuggestionOut(Model):
     share_of_use: float = Field(description="This job's share of the limit's recent use")
     reduction: float = Field(description="Share of the job's use of this limit the move saves (1 = all of it)")
     note: str
+
+
+class LimitWindowUse(Model):
+    start: datetime
+    end: datetime
+    share_used: float = Field(description="Share of the allowance used in this finished period (1.0 = all of it)")
+
+
+class LimitFitOut(Model):
+    """Is the plan the right size? From the person's own recorded use and the allowance they entered. Never names another company's plan."""
+
+    limit_id: uuid.UUID
+    name: str
+    state: Literal["UNKNOWN", "UNDER_USED", "ABOUT_RIGHT", "TIGHT"]
+    windows: list[LimitWindowUse]
+    average_share: float | None
+    peak_share: float | None
+    message: str
 
 
 class UsageLimitOut(Model):
@@ -1694,6 +1976,8 @@ class MemberOut(Model):
     name: str | None
     role: CompanyRole
     joined_at: datetime
+    team_id: uuid.UUID | None = Field(default=None, description="Only admins and owners see teams")
+    team_name: str | None = None
 
 
 class MemberRolePatch(Model):
@@ -1703,6 +1987,7 @@ class MemberRolePatch(Model):
 class InviteCreate(Model):
     email: str = Field(max_length=254, pattern=_EMAIL)
     role: Literal["admin", "member", "viewer"] = "member"
+    team_id: uuid.UUID | None = Field(default=None, description="The team the person joins on accepting")
 
 
 class InviteOut(Model):

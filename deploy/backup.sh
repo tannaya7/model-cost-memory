@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Nightly Postgres backup. Run from the repo root on the server, for example from cron:
-#   15 3 * * *  cd /opt/model-cost-memory && ./deploy/backup.sh >> backups/backup.log 2>&1
+#   15 3 * * *  cd /opt/tokenheron && ./deploy/backup.sh >> backups/backup.log 2>&1
 # Keeps KEEP_DAYS days of dumps in ./backups, and (with BACKUP_REMOTE set) a copy off the machine, so
 # losing the server does not lose the backups too. Settings come from the environment or from .env:
-#   BACKUP_REMOTE     an rclone destination, e.g. "vultr-crypt:mcm-backups" (see deploy/README.md).
+#   BACKUP_REMOTE     an rclone destination, e.g. "vultr-crypt:tokenheron-backups" (see deploy/README.md).
 #                     Use an rclone crypt remote: the dumps hold customers' prompts.
 #   REMOTE_KEEP_DAYS  days of dumps kept at the remote (default 30)
 #   BACKUP_PING_URL   a dead-man's-switch URL (e.g. healthchecks.io), pinged on success and at
@@ -30,16 +30,16 @@ trap 'status=$?; [ "$status" -eq 0 ] || ping /fail' EXIT  # any failure, includi
 umask 077
 mkdir -p backups
 chmod 700 backups
-file="backups/mcm-$(date +%F-%H%M).dump"
+file="backups/tokenheron-$(date +%F-%H%M).dump"
 
 docker compose exec -T db pg_dump -U memory -Fc memory > "$file"
 test -s "$file" || { echo "backup is empty: $file" >&2; rm -f "$file"; exit 1; }
-find backups -name 'mcm-*.dump' -mtime +"$KEEP_DAYS" -delete
+find backups -name 'tokenheron-*.dump' -mtime +"$KEEP_DAYS" -delete
 echo "backup written: $file ($(du -h "$file" | cut -f1))"
 
 if [ -n "$BACKUP_REMOTE" ]; then
   rclone copy "$file" "$BACKUP_REMOTE"
-  rclone delete "$BACKUP_REMOTE" --min-age "${REMOTE_KEEP_DAYS}d" --include 'mcm-*.dump'
+  rclone delete "$BACKUP_REMOTE" --min-age "${REMOTE_KEEP_DAYS}d" --include 'tokenheron-*.dump'
   echo "copied off the machine to $BACKUP_REMOTE"
 else
   echo "warning: BACKUP_REMOTE is not set; this backup exists only on this machine" >&2

@@ -105,3 +105,16 @@ def test_nothing_stores_or_logs_a_plain_hash_any_more():
     stored = [p for p in (ROOT / "src" / "agent_memory").rglob("*.py") if "plain_prompt_hash(" in p.read_text(encoding="utf8")]
     assert sorted(p.name for p in stored) == ["ingest.py"]  # the plain hash is only the first step inside prompt_hash
     assert Job and pytest  # (imports kept for the fixtures above)
+
+
+def test_the_group_fingerprint_is_keyed_per_project_and_is_not_the_value_the_client_sent():
+    from agent_memory.security import GROUP_KEY_ID, keyed_group_hash
+
+    client_key = hashlib.sha256(b"You are a careful summariser.").hexdigest()
+    stored = keyed_group_hash("acme", client_key, "server-secret")
+    assert re.fullmatch(r"[0-9a-f]{64}", stored) and stored != client_key and GROUP_KEY_ID == "v1"
+    assert stored == keyed_group_hash("acme", client_key, "server-secret")
+    assert stored != keyed_group_hash("other", client_key, "server-secret")  # another project cannot compare
+    assert stored != keyed_group_hash("acme", client_key, "another-secret")  # nor without the server's secret
+    assert stored != keyed_prompt_hash("acme", client_key, "server-secret")  # the two purposes never share a key
+    assert stored == keyed_group_hash("acme", client_key.upper(), "server-secret")

@@ -26,7 +26,7 @@ MAX_BYTES = 3_000_000
 TIMEOUT_SECONDS = 15
 MAX_ITEMS_PER_FEED = 30
 SUMMARY_CHARS = 400
-USER_AGENT = "model-cost-memory-news/1.0 (+https://github.com/tannaya7/model-cost-memory)"
+USER_AGENT = "tokenheron-news/1.0 (+https://github.com/tannaya7/tokenheron)"
 
 
 @dataclass(frozen=True)

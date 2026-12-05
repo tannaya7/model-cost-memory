@@ -72,7 +72,7 @@ class Server:
 
 
 def sender_for(handler, **kw):
-    return Sender("http://api.test", "mcm_live_key", transport=httpx.MockTransport(handler),
+    return Sender("http://api.test", "th_live_key", transport=httpx.MockTransport(handler),
                   backoff=0.0, **kw)
 
 
@@ -83,7 +83,7 @@ def test_a_captured_call_is_sent_in_the_background_with_the_key():
         rec.capture(anthropic_like(), prompt="Extract the total.", model="model-a")
     assert sender.flush(2)
     request = server.requests[0]
-    assert request.url == "http://api.test/v1/runs" and request.headers["X-API-Key"] == "mcm_live_key"
+    assert request.url == "http://api.test/v1/runs" and request.headers["X-API-Key"] == "th_live_key"
     body = server.bodies()[0]
     assert body["job"] == "invoice-extract" and body["prompt"] == "Extract the total."
     assert body["model"] == "model-a" and body["model_version"] == "model-a-2026-09"

@@ -4,6 +4,14 @@ import { useRunDetail } from "../hooks/useRunDetail";
 import { Badge } from "../../../shared/components/Badge";
 import { Skeleton } from "../../../shared/components/Skeleton";
 import { RunLabelForm } from "./RunLabelForm";
+import { HealthFlagPills } from "../../health/HealthFlagPills";
+import { healthFlagsOf } from "../../health/types";
+import { canAdminister, useMyRole } from "../../../app/useMyRole";
+import { useProject } from "../../../app/project";
+import { InlineConfirm } from "../../../ui/InlineConfirm";
+import { Button } from "../../../ui/primitives";
+import { useClearRunText } from "../hooks/useClearRunText";
+import { useState } from "react";
 
 function formatDateTime(iso: string): string {
   try {
@@ -25,6 +33,17 @@ function formatOutput(output: string | null): string {
   } catch {
     return output;
   }
+}
+
+/** Why a call has or has not got a price, in plain words (list prices, not an invoice). */
+export function priceStatusText(status: string | null | undefined): string | null {
+  if (!status) return null;
+  if (status === "PRICED") return "Priced at the list price on the day of the call.";
+  if (status === "PARTLY_PRICED") return "Priced, but a price-changing label (such as a priority tier) is not counted, so the real price may differ.";
+  if (status === "CALLER_COST") return "The cost was sent by your app. We did not work it out.";
+  if (status === "NO_USAGE") return "The provider did not report token counts, so there is no price.";
+  if (status.startsWith("UNPRICED")) return "No price: the model is unknown to us, or its price was not in force on that day.";
+  return status;
 }
 
 export function RunDetailPanel({
@@ -138,6 +157,13 @@ export function RunDetailPanel({
                 </div>
               )}
 
+              {healthFlagsOf(run).length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-dim">
+                  <HealthFlagPills run={run} />
+                  <span>Warning signs only. They are not a check on the answer.</span>
+                </div>
+              )}
+
               {run.outcome === "UNKNOWN" && <RunLabelForm key={run.run_id} runId={run.run_id} />}
 
               {/* Metadata Grid */}
@@ -201,6 +227,32 @@ export function RunDetailPanel({
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                const rows: Array<[string, string]> = [];
+                const status = priceStatusText(run.price_status);
+                if (status) rows.push(["Price", status]);
+                if (run.reasoning_tokens != null) rows.push(["Reasoning tokens", run.reasoning_tokens.toLocaleString("en")]);
+                if (run.tool_use_input_tokens != null) rows.push(["Tool-result input tokens (not priced)", run.tool_use_input_tokens.toLocaleString("en")]);
+                if (run.effort) rows.push(["Effort setting", run.effort]);
+                if (run.tool_call_count != null) rows.push(["Tool calls", String(run.tool_call_count)]);
+                if (run.usage_shape === "none") rows.push(["Token counts", "The provider did not send token counts for this call, so we do not know them."]);
+                else if (run.usage_shape) rows.push(["How we read the usage", run.usage_shape]);
+                if (run.call_site) rows.push(["Where in your code", run.call_site]);
+                if (rows.length === 0) return null;
+                return (
+                  <dl className="grid gap-x-4 gap-y-2 rounded-card border border-rule p-4 text-sm sm:grid-cols-[max-content_1fr]" data-testid="run-more">
+                    {rows.map(([k, v]) => (
+                      <div key={k} className="contents">
+                        <dt className="text-xs font-semibold uppercase tracking-wider text-dim">{k}</dt>
+                        <dd className="text-ink">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                );
+              })()}
+
+              <ClearTextControl runId={run.run_id} hasText={run.prompt != null || run.output != null} />
 
               {run.content_removed_at && (
                 <p className="rounded-md border border-rule bg-bg p-3 text-xs text-dim">
@@ -269,5 +321,32 @@ export function RunDetailPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Lets the owner remove this one call's text now instead of waiting for the retention period. Shown only when there is text to remove. */
+export function ClearTextControl({ runId, hasText }: { runId: string; hasText: boolean }) {
+  const role = useMyRole();
+  const { mode } = useProject();
+  const [asking, setAsking] = useState(false);
+  const clear = useClearRunText(runId);
+  if (!hasText || mode !== "owned" || !canAdminister(role)) return null;
+  if (!asking) {
+    return <div><Button variant="ghost" size="sm" onClick={() => setAsking(true)}>Remove this call's text</Button></div>;
+  }
+  return (
+    <InlineConfirm
+      label="Remove this call's text"
+      confirmLabel="Remove the text"
+      cancelLabel="Keep it"
+      danger
+      busy={clear.isPending}
+      busyLabel="Removing…"
+      error={clear.isError ? "We could not remove it. Try again in a moment." : null}
+      onCancel={() => setAsking(false)}
+      onConfirm={() => clear.mutate(undefined, { onSuccess: () => setAsking(false) })}
+    >
+      The question, the answer and any tool inputs of this call are removed now and cannot be brought back. The tokens, cost, time and result stay.
+    </InlineConfirm>
   );
 }

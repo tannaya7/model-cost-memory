@@ -12,7 +12,8 @@ export const removeMember = (id: string, userId: string) => apiFetch<null>(`${or
 export const leaveCompany = (id: string) => apiFetch<null>(`${org(id)}/leave`, { method: "POST" });
 export const deleteCompany = (id: string, name: string) => apiFetch<null>(`${org(id)}?confirm=${encodeURIComponent(name)}`, { method: "DELETE" });
 export const fetchInvites = (id: string) => apiFetch<Invite[]>(`${org(id)}/invites`);
-export const createInvite = (id: string, email: string, role: "admin" | "member" | "viewer") => apiFetch<InviteCreated>(`${org(id)}/invites`, json("POST", { email, role }));
+export const createInvite = (id: string, email: string, role: "admin" | "member" | "viewer", team_id: string | null = null) =>
+  apiFetch<InviteCreated>(`${org(id)}/invites`, json("POST", team_id ? { email, role, team_id } : { email, role }));
 export const withdrawInvite = (id: string, inviteId: string) => apiFetch<null>(`${org(id)}/invites/${encodeURIComponent(inviteId)}`, { method: "DELETE" });
 export const acceptInvite = (token: string) => apiFetch<Workspace>("/v1/invites/accept", json("POST", { token }));
 export const deleteAccount = (email: string) => apiFetch<null>(`/v1/me?confirm=${encodeURIComponent(email)}`, { method: "DELETE" });

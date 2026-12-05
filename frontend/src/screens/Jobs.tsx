@@ -10,13 +10,15 @@ import { CHECK_KIND_LABELS } from "../features/jobs/checkKinds";
 import { JobCreatePanel } from "../features/jobs/components/JobCreatePanel";
 import { ConnectGuide } from "../features/jobs/components/ConnectGuide";
 import { useJobs } from "../features/jobs/hooks/useJobs";
+import { GroupInbox } from "../features/groups/components/GroupInbox";
+import { useGroups } from "../features/groups/hooks/useGroups";
 import { Sparkline } from "../ui/charts/charts";
 import { pivot } from "../ui/charts/data";
 import { count, pct, usd, type Verdict } from "../ui/format";
 import { passRateInUse, volumeWords } from "./forecastText";
 import { IconArrowRight, IconJobs, IconPlus, IconSearch } from "../ui/icons";
 import { Button, EmptyState, ErrorState, ModelName, Pill, Reveal, Segmented, Skeleton } from "../ui/primitives";
-import { monthlySaving, useAllRecommendations, VerdictPill } from "./shared";
+import { evidenceSoFar, monthlySaving, useAllRecommendations, VerdictPill } from "./shared";
 import { useBillingMode } from "../features/projects/hooks/useBillingMode";
 
 type Filter = "all" | "save" | "attention" | "learning";
@@ -26,6 +28,7 @@ export default function Jobs() {
   const { mode: billing } = useBillingMode();
   const jobsQuery = useJobs();
   const jobs = jobsQuery.data;
+  const groups = useGroups();
   const { byJob } = useAllRecommendations(jobs);
   const [period, setPeriod] = useState<"7" | "30" | "90">("30");
   const days = Number(period);
@@ -71,6 +74,8 @@ export default function Jobs() {
           </Button>
         </div>
       </header>
+
+      <GroupInbox quietErrors={jobsQuery.isError} />
 
       {notice && (
         <p role="status" className="rounded-[12px] border border-ok/30 bg-ok-soft px-4 py-2.5 text-sm text-ok">
@@ -118,13 +123,20 @@ export default function Jobs() {
         <ErrorState error={jobsQuery.error} onRetry={() => jobsQuery.refetch()} />
       ) : jobsQuery.isPending ? (
         <div role="status" aria-label="Loading your AI tasks" className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && !jobs?.length && (groups.data?.length ?? 0) > 0 ? null : shown.length === 0 && !jobs?.length ? (
         <EmptyState
           icon={<IconJobs size={18} />}
-          title={jobs?.length ? "No AI task matches" : "No AI tasks yet"}
-          hint={jobs?.length ? "Try another filter or search." : `${TASK_EXPLAINER} Add the tasks your app does, in your own words, for example "Read invoices". Then we show you how to connect your app, with a ready message you can send to whoever built it.`}
-          action={!jobs?.length && <Button variant="primary" onClick={() => setCreating(true)}>Create your first AI task</Button>}
+          title="No AI tasks yet"
+          hint={`${TASK_EXPLAINER} Connect your app and your first calls will show up here as groups. You name them, and nothing appears as an AI task until you do.`}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" onClick={() => setCreating(true)}>Create your first AI task</Button>
+              <Button onClick={() => setConnect([])}>How to connect your app</Button>
+            </div>
+          }
         />
+      ) : shown.length === 0 ? (
+        <EmptyState icon={<IconJobs size={18} />} title="No AI task matches" hint="Try another filter or search." />
       ) : (
         <ul className="flex flex-col gap-3">
           {shown.map(({ job, rec }, i) => {
@@ -150,6 +162,15 @@ export default function Jobs() {
                       </p>
                     )}
                     <p className="mt-1 text-[11px] text-muted">{CHECK_KIND_LABELS[job.check_kind]}</p>
+                    {job.run_count > 0 && rec?.verdict === "INSUFFICIENT_EVIDENCE" && evidenceSoFar(rec) === 0 && (
+                      <p className="mt-1.5 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-xs text-dim" data-testid="none-checked">
+                        <strong className="font-semibold text-ink">{count(job.run_count)} calls recorded, none checked yet.</strong>{" "}
+                        Only checked answers count toward the {rec.rules.evidence_floor}.{" "}
+                        {(job.check_kind as string) === "LATE_LABEL"
+                          ? "Open this task and choose a rule check, and every call is checked automatically."
+                          : "Open this task to see how its answers are checked."}
+                      </p>
+                    )}
                     {job.run_count === 0 && (
                       <p className="mt-1.5 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-xs text-dim" data-testid="waiting-for-first-call">
                         <strong className="font-semibold text-ink">Waiting for its first AI call.</strong> Your app needs to send a call under the name{" "}

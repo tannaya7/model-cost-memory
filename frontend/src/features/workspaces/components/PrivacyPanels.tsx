@@ -21,7 +21,7 @@ export function PrivacyNotice({ orgId }: { orgId: string }) {
         )}
       </div>
       <details className="mt-2" open={!n.acknowledged}>
-        <summary className="cursor-pointer text-sm font-semibold text-accent">Read the notice</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-accent">Read the privacy notice</summary>
         <div className="mt-3 flex flex-col gap-4">
           {n.sections.map((s) => (
             <section key={s.heading}>

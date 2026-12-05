@@ -87,7 +87,7 @@ describe("an ended session", () => {
   });
 
   it("forgets a saved project key that stopped working, and asks for it again", () => {
-    localStorage.setItem("mcm_api_key", "mcm_live_revoked");
+    localStorage.setItem("mcm_api_key", "th_live_revoked");
     const loc = where("/p/key/models");
     onSignedOut(expired, loc);
     expect(loc.assign).toHaveBeenCalledWith("/key");

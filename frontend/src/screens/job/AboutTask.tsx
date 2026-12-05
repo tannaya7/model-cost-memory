@@ -2,7 +2,7 @@
 import { tokensAre } from "../../features/projects/moneyWording";
 import { useBillingMode } from "../../features/projects/hooks/useBillingMode";
 import { useState } from "react";
-import { checkExplanation, monthLine, profileFacts, summarizeMonth } from "../../features/jobs/aboutTask";
+import { checkExplanation, monthLine, profileFacts, summarizeMonth, weightOf } from "../../features/jobs/aboutTask";
 import { useDeleteTaskSummary, useTaskProfile, useTaskSummaryConsent, useUpdateJobDescription } from "../../features/jobs/hooks/useJobs";
 import { TASK_EXPLAINER } from "../../features/jobs/jobTitle";
 import { useDaily } from "../../features/insights/api/dailyApi";
@@ -38,6 +38,11 @@ export function AboutTask({ job }: { job: Job }) {
         <Description job={job} />
       </section>
       {profile.data?.models?.length ? <p className="text-xs text-dim">Models used: {profile.data.models.join(", ")}</p> : null}
+      {profile.data?.enough_data && weightOf(profile.data) ? (
+        <p className="text-xs text-dim" data-testid="task-weight">
+          <span className="font-semibold text-ink">How heavy the work looks (an estimate):</span> {weightOf(profile.data)!.words}
+        </p>
+      ) : null}
       <div>
         <button
           type="button"

@@ -110,5 +110,5 @@ async def test_the_running_trial_says_it_is_stopping_until_it_has_stopped(client
 async def test_a_viewer_or_member_cannot_stop_a_trial_and_someone_elses_trial_is_not_found(client, session, world, monkeypatch):
     from agent_memory.auth.permissions import ROUTE_PERMISSIONS
     assert ROUTE_PERMISSIONS[("POST", "/v1/jobs/{job}/retest/{retest_id}/stop")] == "retest.start"  # admins and owners, like starting one
-    other = await client.post("/v1/jobs/invoice/retest/00000000-0000-0000-0000-000000000000/stop", headers={"X-API-Key": "mcm_live_nope"})
+    other = await client.post("/v1/jobs/invoice/retest/00000000-0000-0000-0000-000000000000/stop", headers={"X-API-Key": "th_live_nope"})
     assert other.status_code == 401

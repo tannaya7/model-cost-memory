@@ -74,9 +74,12 @@ def test_the_notice_says_what_it_must_and_makes_no_legal_claim():
     for must in ("what the account records", "what it does not record", "who can see what", "optional job role",
                  "how access is checked", "your acknowledgment", "if you leave"):
         assert must in low, must
-    assert "default 90 days" in low and "design choice" in low and "not your consent" in low
+    assert "default 30 days" in low and "never more than 90" in low and "design choice" in low and "not your consent" in low
     assert "no individual employee identity" in low and "not suitable for charging" in low
     assert "viewers do not see text" in low
+    assert "cannot read prompts, answers or tool calls in any screen, file or export of the app" in low
+    assert "recording key can read the stored text" in low and "every replacement is written to the audit trail" in low
+    assert "never see prompts, answers or tool calls" not in low
     assert not re.search(r"complian|gdpr|ccpa|hipaa|certified|legally|guarantee|we comply", low)  # no compliance claim
 
 
@@ -98,7 +101,7 @@ async def test_acknowledging_records_the_version_once_and_never_gates_access(cli
     before = (await client.get(f"/v1/organisations/{org}/notice")).json()
     assert before["acknowledged"] is False and before["acknowledged_at"] is None and before["status_counts"] is None
     assert (await client.get("/v1/workspaces")).status_code == 200  # no acknowledgment needed to use the product
-    assert (await client.get(f"/v1/organisations/{org}/members")).status_code == 200
+    assert (await client.get(f"/v1/organisations/{org}/members")).status_code == 403  # an employee does not get the list of names
     r = await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})
     assert r.status_code == 200 and r.json()["acknowledged"] is True and r.json()["acknowledged_at"]
     again = await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})
@@ -112,9 +115,9 @@ async def test_a_new_notice_version_asks_again_and_old_acks_do_not_carry_over(cl
     org, _ = await _company(client, dev_login, [("member@example.com", "member")])
     await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})
     assert (await client.get(f"/v1/organisations/{org}/notice")).json()["acknowledged"] is True
-    monkeypatch.setattr(privacy, "NOTICE_VERSION", "company-notice-2")
+    monkeypatch.setattr(privacy, "NOTICE_VERSION", "company-notice-5")
     now = (await client.get(f"/v1/organisations/{org}/notice")).json()
-    assert now["version"] == "company-notice-2" and now["acknowledged"] is False
+    assert now["version"] == "company-notice-5" and now["acknowledged"] is False
     assert (await client.post(f"/v1/organisations/{org}/notice/ack", json={"version": NOTICE_VERSION})).status_code == 409
 
 
@@ -209,7 +212,7 @@ async def test_leaving_clears_the_job_role_and_rejoining_starts_blank(client, de
 def test_the_job_role_is_never_used_outside_its_own_code():
     """A leftover reference could turn it into an access, budget or ranking input."""
     root = Path(__file__).resolve().parents[1] / "src" / "agent_memory"
-    allowed = {"models.py", "privacy.py", "orgs.py", "schemas.py"}
+    allowed = {"models.py", "privacy.py", "orgs.py", "schemas.py", "portal_adapter.py"}  # the adapter tags units for the usage-by-role cut
     bad = [str(p.relative_to(root)) for p in root.rglob("*.py") if "job_role" in p.read_text(encoding="utf8") and p.name not in allowed]
     assert not bad, bad
     access_code = (root / "auth" / "access.py").read_text(encoding="utf8") + (root / "auth" / "permissions.py").read_text(encoding="utf8")
