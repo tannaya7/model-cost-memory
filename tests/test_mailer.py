@@ -27,6 +27,13 @@ from agent_memory.security import make_unsubscribe_token, read_unsubscribe_token
 KEY = "k" * 40
 # rows get next_attempt_at = the database clock when queued, so "now" must not be earlier than the real clock
 NOW = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=1)
+
+@pytest.fixture(autouse=True)
+def _fresh_now():
+    """NOW is taken when each test starts, not when the file is loaded: a long run must not leave it behind the database clock."""
+    global NOW
+    NOW = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=1)
+    yield
 LOG = Settings(email_provider="log", email_from="TokenHeron <hello@mail.example>", email_postal_address="1 Example Road", secret_key=KEY,
                public_url="https://th.example")
 RESEND = Settings(email_provider="resend", resend_api_key="re_test", email_from="hello@mail.example", email_postal_address="1 Example Road",
