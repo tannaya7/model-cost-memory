@@ -17,6 +17,10 @@ def test_the_orm_tables_exist():
         "join_codes",
         # migrations 0058-0059: daily trends, in-app notification settings, snoozed or muted alerts
         "group_daily_trends", "org_notification_settings", "org_alert_mutes",
+        # migration 0060: proven company email domains
+        "org_domains",
+        # migration 0061: Slack or Teams heads-ups
+        "org_chat_channels", "org_chat_posts",
     }
 
 

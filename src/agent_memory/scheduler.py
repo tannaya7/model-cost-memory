@@ -167,6 +167,11 @@ async def run_catalog_sync(
     return True
 
 
+async def run_chat_alerts(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
+    from .auth.portal_chat_alerts import run_chat_alerts as run
+    return await run(sessions, settings)
+
+
 async def run_trend_refresh(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
     from .insights.portal_trends import refresh_all
     return await refresh_all(sessions)
@@ -190,6 +195,7 @@ def build_scheduler(sessions: async_sessionmaker[AsyncSession], settings: Settin
         (run_limit_alerts, {"hours": 1}, "limit-alerts"),
         (run_call_outliers, {"hours": 1}, "call-outliers"),
         (run_trend_refresh, {"hours": 1}, "trend-refresh"),
+        (run_chat_alerts, {"minutes": 5}, "chat-alerts"),
     ]
     for fn, every, job_id in jobs:
         scheduler.add_job(tracked(job_id, fn), "interval", **every, args=[sessions, settings], id=job_id, **common)

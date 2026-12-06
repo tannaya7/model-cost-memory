@@ -31,9 +31,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.accounts import account_contributor_counts, catalog_rows, is_active, is_small_account
-from ..models import (AdvisorSetting, Membership, OrgAccount, OrgAccountNode, OrgEvent, Organisation, PlanCatalog, Project, Run, Team,
+from ..models import (AdvisorSetting, GroupDailyTrend, Membership, OrgAccount, OrgAccountNode, OrgEvent, Organisation, PlanCatalog, Project, Run, Team,
                       TeamExtraUsage, TeamUsageArchive)
 from . import advisor as adv
+from . import portal_trends
 from .disclosure import HoldEvent, Node, Unit, Usage, publish
 from .disclosure_params import PROTECTED, SMALL_COMPANY, params_for
 
@@ -235,6 +236,23 @@ async def load(session: AsyncSession, org_id: uuid.UUID, now: datetime | None = 
         for anc in chain(tid):
             projects_of[anc].append(pid)
 
+    # --- daily totals for the rising-use check: read only for groups the privacy engine shows, and only group totals
+    shown_groups = [gid for gid in by_group if all(view_usd.cell(gid, w).status == "shown" for w in weeks)]
+    daily: dict[uuid.UUID, dict[date, float]] = {gid: {} for gid in shown_groups}
+    if shown_groups:
+        await portal_trends.ensure_fresh(session, org_id, now)
+        first = today - timedelta(days=portal_trends.HISTORY_DAYS)
+        for gid, day, spend in (await session.execute(select(GroupDailyTrend.group_id, GroupDailyTrend.day, GroupDailyTrend.spend).where(
+                GroupDailyTrend.org_id == org_id, GroupDailyTrend.group_id.in_(shown_groups), GroupDailyTrend.day >= first,
+                GroupDailyTrend.day < today))).all():
+            daily[gid][day] = float(spend)
+
+    def daily_list(gid: uuid.UUID) -> list[float]:
+        rows_ = daily.get(gid) or {}
+        if not rows_:
+            return []
+        return [rows_.get(today - timedelta(days=i), 0.0) for i in range(portal_trends.HISTORY_DAYS, 0, -1)]
+
     groups: dict[uuid.UUID, GroupFacts] = {}
     name_of = {t.team_id: t.name for t in teams}
     for gid, entries in by_group.items():
@@ -273,7 +291,7 @@ async def load(session: AsyncSession, org_id: uuid.UUID, now: datetime | None = 
             extra_usage_usd_month=float(ex.extra_usage_usd) if ex else None,
             extra_price_vs_list=float(ex.extra_price_vs_list) if ex and ex.extra_price_vs_list else adv.DEFAULT_EXTRA_PRICE,
             all_use_tracked_confirmed=bool(st.all_use_tracked_confirmed) if st else False,
-            recent_membership_change=status == "hidden_hold")
+            recent_membership_change=status == "hidden_hold", daily_usd=daily_list(gid) if status == "shown" else [])
         if status == "hidden_hold":
             inp.visible = True  # the engine words a held group as "someone joined or left", not "fewer than 5"
         renewal = acct.renewal_date if acct.billing_cadence == "annual" and acct.renewal_date and acct.renewal_date > today else None

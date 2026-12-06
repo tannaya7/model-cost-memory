@@ -399,6 +399,128 @@
         "title": "AdminPlanRequestOut",
         "type": "object"
       },
+      "AdvisorBreakdown": {
+        "description": "The plain numbers behind one piece of advice. Group totals only; always an estimate.",
+        "properties": {
+          "allowance_per_seat_week_usd": {
+            "title": "Allowance Per Seat Week Usd",
+            "type": "number"
+          },
+          "busiest_share_of_allowance": {
+            "title": "Busiest Share Of Allowance",
+            "type": "number"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "confidence_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Confidence Notes",
+            "type": "array"
+          },
+          "label": {
+            "default": "Estimate",
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "default": [],
+            "description": "The same breakdown in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "saving_base_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saving Base Usd"
+          },
+          "saving_high_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saving High Usd"
+          },
+          "saving_low_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saving Low Usd"
+          },
+          "seats": {
+            "title": "Seats",
+            "type": "integer"
+          },
+          "typical_share_of_allowance": {
+            "description": "0 to 1 and more: a typical week against the plan's allowance",
+            "title": "Typical Share Of Allowance",
+            "type": "number"
+          },
+          "weekly_use_per_person_usd": {
+            "title": "Weekly Use Per Person Usd",
+            "type": "number"
+          },
+          "weeks_hit_limit": {
+            "description": "Weeks (of the ones looked at) the group reached its allowance",
+            "title": "Weeks Hit Limit",
+            "type": "integer"
+          },
+          "weeks_observed": {
+            "title": "Weeks Observed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "seats",
+          "weekly_use_per_person_usd",
+          "allowance_per_seat_week_usd",
+          "typical_share_of_allowance",
+          "busiest_share_of_allowance",
+          "weeks_hit_limit",
+          "weeks_observed"
+        ],
+        "title": "AdvisorBreakdown",
+        "type": "object"
+      },
       "AdvisorOut": {
         "properties": {
           "depends_on_unseen_use_usd": {
@@ -450,6 +572,16 @@
               }
             ],
             "title": "Saving Low Usd"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdvisorSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -472,6 +604,16 @@
             ],
             "description": "Plain words. An estimate",
             "title": "Advice"
+          },
+          "breakdown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdvisorBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "confidence": {
             "anyOf": [
@@ -520,6 +662,16 @@
             "title": "Group Name",
             "type": "string"
           },
+          "next_best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextBestPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "saving_base_usd": {
             "anyOf": [
               {
@@ -565,6 +717,39 @@
             "title": "Status",
             "type": "string"
           },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrendCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change, keep or wait",
+            "title": "Verdict"
+          },
+          "verdict_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Text"
+          },
           "why": {
             "default": [],
             "items": {
@@ -580,6 +765,67 @@
           "status"
         ],
         "title": "AdvisorRow",
+        "type": "object"
+      },
+      "AdvisorSummary": {
+        "description": "The company in one glance: what moving could save per month, and how many groups to change.",
+        "properties": {
+          "groups_change": {
+            "title": "Groups Change",
+            "type": "integer"
+          },
+          "groups_hidden": {
+            "title": "Groups Hidden",
+            "type": "integer"
+          },
+          "groups_keep": {
+            "title": "Groups Keep",
+            "type": "integer"
+          },
+          "groups_unknown": {
+            "description": "Not enough data, no limit or no price yet",
+            "title": "Groups Unknown",
+            "type": "integer"
+          },
+          "groups_wait": {
+            "description": "Use is rising: check again in 2 weeks",
+            "title": "Groups Wait",
+            "type": "integer"
+          },
+          "label": {
+            "default": "Estimate",
+            "title": "Label",
+            "type": "string"
+          },
+          "saving_base_usd": {
+            "title": "Saving Base Usd",
+            "type": "number"
+          },
+          "saving_high_usd": {
+            "title": "Saving High Usd",
+            "type": "number"
+          },
+          "saving_low_usd": {
+            "title": "Saving Low Usd",
+            "type": "number"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "saving_low_usd",
+          "saving_base_usd",
+          "saving_high_usd",
+          "groups_change",
+          "groups_keep",
+          "groups_wait",
+          "groups_hidden",
+          "groups_unknown",
+          "sentence"
+        ],
+        "title": "AdvisorSummary",
         "type": "object"
       },
       "AgentInsightsOut": {
@@ -1285,6 +1531,29 @@
         "title": "AuthConfig",
         "type": "object"
       },
+      "AutoJoinIn": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "landing_group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Group Id"
+          }
+        },
+        "title": "AutoJoinIn",
+        "type": "object"
+      },
       "BasisRow": {
         "properties": {
           "label": {
@@ -1806,6 +2075,125 @@
           "basis"
         ],
         "title": "ChangesOut",
+        "type": "object"
+      },
+      "ChatChannelOut": {
+        "properties": {
+          "address_ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last 4 characters of the saved address. The address itself is never shown",
+            "title": "Address Ending"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "failed_in_a_row": {
+            "default": 0,
+            "title": "Failed In A Row",
+            "type": "integer"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "last_post_failed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain words on why the last post failed; empty when the last post worked",
+            "title": "Last Post Failed"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'slack' or 'teams' once connected",
+            "title": "Service"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Name"
+          }
+        },
+        "required": [
+          "connected",
+          "help"
+        ],
+        "title": "ChatChannelOut",
+        "type": "object"
+      },
+      "ChatChannelPut": {
+        "properties": {
+          "url": {
+            "description": "The incoming-webhook address from Slack or Teams. Kept secret: never shown again",
+            "maxLength": 700,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ChatChannelPut",
+        "type": "object"
+      },
+      "ChatTestOut": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChatChannelOut"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "channel"
+        ],
+        "title": "ChatTestOut",
         "type": "object"
       },
       "CheckBasisOut": {
@@ -3645,6 +4033,131 @@
         "title": "DifferenceOut",
         "type": "object"
       },
+      "DomainIn": {
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "DomainIn",
+        "type": "object"
+      },
+      "DomainOut": {
+        "properties": {
+          "auto_join_enabled": {
+            "title": "Auto Join Enabled",
+            "type": "boolean"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "domain_id": {
+            "format": "uuid",
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "landing_group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Group Id"
+          },
+          "landing_group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Group Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "txt_line": {
+            "title": "Txt Line",
+            "type": "string"
+          },
+          "txt_name": {
+            "title": "Txt Name",
+            "type": "string"
+          },
+          "txt_value": {
+            "title": "Txt Value",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "domain_id",
+          "domain",
+          "verified",
+          "auto_join_enabled",
+          "txt_name",
+          "txt_value",
+          "txt_line"
+        ],
+        "title": "DomainOut",
+        "type": "object"
+      },
+      "DomainsOut": {
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainOut"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "free_mail_note": {
+            "title": "Free Mail Note",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupChoice"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "joins_as": {
+            "title": "Joins As",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domains",
+          "groups",
+          "free_mail_note",
+          "joins_as"
+        ],
+        "title": "DomainsOut",
+        "type": "object"
+      },
       "EventOut": {
         "properties": {
           "action": {
@@ -4185,6 +4698,25 @@
           "published"
         ],
         "title": "GroupAnalyticsOut",
+        "type": "object"
+      },
+      "GroupChoice": {
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name"
+        ],
+        "title": "GroupChoice",
         "type": "object"
       },
       "GroupCreate": {
@@ -7848,6 +8380,41 @@
           "kind"
         ],
         "title": "NewsSourceOut",
+        "type": "object"
+      },
+      "NextBestPlan": {
+        "properties": {
+          "cost_month_usd": {
+            "title": "Cost Month Usd",
+            "type": "number"
+          },
+          "difference_month_usd": {
+            "description": "Positive: costs more per month than the advised plan",
+            "title": "Difference Month Usd",
+            "type": "number"
+          },
+          "fit_status": {
+            "description": "fits, tight or extra_usage",
+            "title": "Fit Status",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "cost_month_usd",
+          "difference_month_usd",
+          "fit_status",
+          "text"
+        ],
+        "title": "NextBestPlan",
         "type": "object"
       },
       "NotBuilt": {
@@ -16342,6 +16909,87 @@
           "note"
         ],
         "title": "TreeOut",
+        "type": "object"
+      },
+      "TrendCheck": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "recent_daily_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Daily Usd"
+          },
+          "recheck_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recheck In Days"
+          },
+          "state": {
+            "description": "rising or steady",
+            "title": "State",
+            "type": "string"
+          },
+          "usual_daily_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Daily Usd"
+          },
+          "which": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "3_days or 2_weeks when rising",
+            "title": "Which"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "TrendCheck",
         "type": "object"
       },
       "UiFlagsPatch": {
@@ -25718,6 +26366,267 @@
         ]
       }
     },
+    "/v1/organisations/{org_id}/domains": {
+      "get": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "list_domains_v1_organisations__org_id__domains_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Company domains for joining by address",
+        "tags": [
+          "join by company address"
+        ]
+      },
+      "post": {
+        "description": "Needs: an owner or admin. Free-mail domains are refused.",
+        "operationId": "add_domain_v1_organisations__org_id__domains_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a company domain",
+        "tags": [
+          "join by company address"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/domains/{domain_id}": {
+      "delete": {
+        "description": "Needs: an owner or admin. Stops joining by that address at once.",
+        "operationId": "remove_domain_v1_organisations__org_id__domains__domain_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a company domain",
+        "tags": [
+          "join by company address"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/domains/{domain_id}/auto-join": {
+      "put": {
+        "description": "Needs: an owner or admin. Can only be switched on for a proven domain.",
+        "operationId": "set_auto_join_v1_organisations__org_id__domains__domain_id__auto_join_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoJoinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch joining by company address on or off",
+        "tags": [
+          "join by company address"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/domains/{domain_id}/verify": {
+      "post": {
+        "description": "Needs: an owner or admin. Looks for the token in a DNS TXT record on the domain; proves the domain when found.",
+        "operationId": "verify_domain_v1_organisations__org_id__domains__domain_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check the DNS record for a domain",
+        "tags": [
+          "join by company address"
+        ]
+      }
+    },
     "/v1/organisations/{org_id}/events": {
       "get": {
         "description": "The company's audit trail, newest first: who did what and when. Labels and ids only, never prompt or run text.",
@@ -27392,6 +28301,188 @@
           }
         },
         "summary": "Change heads-up settings",
+        "tags": [
+          "heads-up controls"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/notifications/chat": {
+      "delete": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "delete_chat_v1_organisations__org_id__notifications_chat_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChannelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect Slack or Teams",
+        "tags": [
+          "heads-up controls"
+        ]
+      },
+      "get": {
+        "description": "Needs: an owner or admin. Never returns the address.",
+        "operationId": "get_chat_v1_organisations__org_id__notifications_chat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChannelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Slack or Teams heads-ups: status",
+        "tags": [
+          "heads-up controls"
+        ]
+      },
+      "put": {
+        "description": "Needs: an owner or admin. Only Slack and Teams incoming-webhook addresses are accepted.",
+        "operationId": "put_chat_v1_organisations__org_id__notifications_chat_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatChannelPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChannelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Slack or Teams",
+        "tags": [
+          "heads-up controls"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/notifications/chat/test": {
+      "post": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "test_chat_v1_organisations__org_id__notifications_chat_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send a test message to Slack or Teams",
         "tags": [
           "heads-up controls"
         ]

@@ -892,6 +892,43 @@ CREATE TABLE org_alert_mutes (                      -- a heads-up snoozed until 
 );
 CREATE UNIQUE INDEX uq_org_alert_mutes ON org_alert_mutes (org_id, kind, mode, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
+CREATE TABLE org_chat_channels (                    -- a company's Slack or Teams incoming webhook, encrypted (0061)
+    org_id       UUID PRIMARY KEY REFERENCES organisations(org_id) ON DELETE CASCADE,
+    service      TEXT NOT NULL CONSTRAINT org_chat_channels_service_check CHECK (service IN ('slack','teams')),
+    url_encrypted TEXT NOT NULL,
+    url_last4    TEXT NOT NULL,
+    fail_count   INTEGER NOT NULL DEFAULT 0,
+    last_error   TEXT,
+    last_ok_at   TIMESTAMPTZ,
+    baseline_at  TIMESTAMPTZ,
+    connected_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    connected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE org_chat_posts (                       -- one row per heads-up posted to the channel, so each is posted once (0061)
+    org_id       UUID NOT NULL REFERENCES organisations(org_id) ON DELETE CASCADE,
+    alert_key    TEXT NOT NULL,
+    status       TEXT NOT NULL CONSTRAINT org_chat_posts_status_check CHECK (status IN ('pending','sent','failed','skipped')),
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, alert_key)
+);
+
+
+CREATE TABLE org_domains (                          -- a company's email domain, proved by a DNS TXT record, for auto-join (0060)
+    domain_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id            UUID NOT NULL REFERENCES organisations(org_id) ON DELETE CASCADE,
+    domain            TEXT NOT NULL CONSTRAINT org_domains_domain_check CHECK (domain = lower(domain) AND domain LIKE '%.%'),
+    token             TEXT NOT NULL,
+    verified_at       TIMESTAMPTZ,
+    auto_join_enabled BOOLEAN NOT NULL DEFAULT false,
+    landing_group_id  UUID REFERENCES teams(team_id) ON DELETE SET NULL,
+    created_by        UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_org_domains UNIQUE (org_id, domain),
+    CONSTRAINT org_domains_switch_check CHECK (NOT auto_join_enabled OR verified_at IS NOT NULL)
+);
+CREATE UNIQUE INDEX uq_org_domains_verified ON org_domains (domain) WHERE verified_at IS NOT NULL;
 
 CREATE TABLE group_daily_trends (                    -- daily list-price spend and calls per company group (0058)
     org_id       UUID NOT NULL REFERENCES organisations(org_id) ON DELETE CASCADE,

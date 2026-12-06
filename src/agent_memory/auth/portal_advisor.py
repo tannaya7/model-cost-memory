@@ -185,8 +185,27 @@ def _rows(pairs, loaded: data.Loaded) -> list[AdvisorRow]:
             advice = f"{data.renewal_sentence(f)} {advice}"
         out.append(AdvisorRow(group_id=f.group_id, group_name=f.name, status="shown", advice=advice, cost_now_usd=a.cost_now,
                               cost_then_usd=a.cost_recommended, saving_low_usd=a.saving_low, saving_base_usd=a.saving_base,
-                              saving_high_usd=a.saving_high, confidence=a.confidence, why=why[:5]))
+                              saving_high_usd=a.saving_high, confidence=a.confidence, why=why[:5], verdict=a.verdict,
+                              verdict_text=a.verdict_text, breakdown=AdvisorBreakdown(**_bd(a)) if a.breakdown else None,
+                              next_best=_nb(a), trend=TrendCheck(**{k: v for k, v in a.trend.items() if k in TrendCheck.model_fields}) if a.trend else None))
     return out
+
+
+def _bd(a) -> dict:
+    return {k: v for k, v in a.breakdown.items() if k in AdvisorBreakdown.model_fields}
+
+
+def _nb(a):
+    n = a.next_best
+    if not n:
+        return None
+    return NextBestPlan(plan=n["plan"], cost_month_usd=n["cost_month"], difference_month_usd=n["difference_month"], fit_status=n["fit_status"], text=n["text"])
+
+
+def _summary(roll) -> AdvisorSummary:
+    return AdvisorSummary(saving_low_usd=roll.saving_low, saving_base_usd=roll.saving_base, saving_high_usd=roll.saving_high,
+                          groups_change=roll.groups_change, groups_keep=roll.groups_keep, groups_wait=roll.groups_wait, groups_hidden=roll.groups_hidden,
+                          groups_unknown=roll.groups_unknown, sentence=roll.sentence)
 
 
 @router.get(O + "/advisor", response_model=AdvisorOut, summary="Plan advice per group", description="Needs: advisor.view.")
@@ -198,7 +217,7 @@ async def advisor(org_id: uuid.UUID, period: str = "30d", user: User = Depends(c
     if mine is not None:  # a manager: their own groups only, and no company-wide saving
         return AdvisorOut(period=period, rows=_rows([(f, a) for f, a in pairs if f.group_id in mine], loaded))
     shown = roll.groups_advised > 0
-    return AdvisorOut(period=period, rows=_rows(pairs, loaded), saving_low_usd=roll.saving_low if shown else None,
+    return AdvisorOut(period=period, rows=_rows(pairs, loaded), summary=_summary(roll) if shown else None, saving_low_usd=roll.saving_low if shown else None,
                       saving_high_usd=roll.saving_high if shown else None, depends_on_unseen_use_usd=roll.depends_on_unseen if shown else None)
 
 

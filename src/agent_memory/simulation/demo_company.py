@@ -34,6 +34,9 @@ from ..costing import Price, compute_cost
 
 DEFAULT_SEED = 20261202
 DAYS = 90
+RECENT_SURGE_GROUP = "g_email_crew"  # 6 people, so it is always a shown group
+RECENT_SURGE_DAYS = 3
+RECENT_SURGE_PER_PERSON_USD = 7.0  # extra list-price dollars per person per day: about $42 a day for the crew
 COMPANY_NAME = "Northwind Labs"
 EMAIL_DOMAIN = "example.invalid"
 
@@ -359,6 +362,14 @@ def build_demo_company(seed: int = DEFAULT_SEED, today: date | None = None) -> D
                 else:  # the ticket sorter only ever runs its own sorting job
                     project = rng.choice([x for x in person["project_ids"] if x != "pr_ticket_sorter"])
                 add_event(d, person, project, model, kind, budget * share)
+    # the planted "higher than usual" team: Email help crew's last 3 days cost several times its usual, every person adds a fixed
+    # extra budget on each of those days (a separate generator, so nothing above is shifted)
+    rng = random.Random(f"{seed}:recent-surge")
+    for d in days[-RECENT_SURGE_DAYS:]:
+        for person in (p for p in people if p["group_id"] == RECENT_SURGE_GROUP):
+            for kind, share, model, forced in _MIXES[mix_by_group[RECENT_SURGE_GROUP]]:
+                project = forced if forced in person["project_ids"] else person["project_ids"][0]
+                add_event(d, person, project, model, kind, RECENT_SURGE_PER_PERSON_USD * share)
     # the planted spike: a runaway agent loop on a Tuesday (about 8,500 premium calls from one project)
     shape = _CALL_SHAPE["agent"]
     spike_calls = 8500

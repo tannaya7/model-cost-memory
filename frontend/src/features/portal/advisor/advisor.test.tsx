@@ -336,3 +336,16 @@ describe("Plan advisor: the sample company saves nothing", () => {
     w.stop();
   });
 });
+
+describe("Plan advisor: deeper advice", () => {
+  it("shows the company summary, a verdict, the next best plan and a Why this advice breakdown", async () => {
+    renderAdvisor();
+    const summary = await screen.findByTestId("advisor-company-summary");
+    expect(within(summary).getByText(/Groups to change/)).toBeInTheDocument();
+    expect(within(summary).getByText(/Groups to keep as they are/)).toBeInTheDocument();
+    const row = (await screen.findAllByText(/Next best/))[0].closest("[data-depth]") as HTMLElement;
+    expect(row).toBeTruthy();
+    await userEvent.click(within(row).getByRole("button", { name: /Show why this advice/ }));
+    expect(within(row).getByText(/Confidence:/)).toBeInTheDocument();
+  });
+});

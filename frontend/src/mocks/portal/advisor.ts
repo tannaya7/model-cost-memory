@@ -94,6 +94,37 @@ function rowFor(g: G): AdvisorRow {
     saving_low_usd: base === null ? null : base === 0 ? 0 : ratio(g.ratio[0], base),
     saving_base_usd: base, saving_high_usd: base === null ? null : base === 0 ? 0 : ratio(g.ratio[1], base),
     confidence: now === null ? "low" : g.confidence, why: whyFor(g, now),
+    ...depthFor(g, now, then, base),
+  };
+}
+
+/** The deeper advice: change / keep, the next best plan and the "why this advice" numbers. Sales has no price, so it gets none. */
+function depthFor(g: G, now: number | null, then: number | null, base: number | null): Partial<AdvisorRow> {
+  if (now === null || then === null || base === null) return {};
+  const keep = base === 0;
+  const target = planById(g.recommend)?.name ?? "this plan";
+  const current = planById(accountOf(g)?.plan_id)?.name ?? "this plan";
+  const next = PLANS.find((p) => p.plan_id !== g.recommend && p.plan_id !== accountOf(g)?.plan_id && p.fee_usd_month !== null);
+  const nextCost = next ? cost(g, next.plan_id) : null;
+  return {
+    trend: { state: "steady", which: null, recent_daily_usd: 12, usual_daily_usd: 12, ratio: 1, recheck_in_days: null, note: null },
+    verdict: keep ? "keep" : "change",
+    verdict_text: keep ? `${current} is already the right plan for this group.` : `Move to ${target}.`,
+    next_best: next && nextCost !== null
+      ? { plan: next.name, cost_month_usd: nextCost, difference_month_usd: nextCost - then, fit_status: "tight", text: `Next best: ${next.name}. It would be tight for this group, at about ${money(nextCost)} a month. Estimate.` }
+      : null,
+    breakdown: {
+      people: seatsOf(g), seats: seatsOf(g), weekly_use_per_person_usd: 8, allowance_per_seat_week_usd: 30, typical_share_of_allowance: 0.26,
+      busiest_share_of_allowance: 0.3, weeks_hit_limit: 0, weeks_observed: 4, saving_low_usd: null, saving_base_usd: base, saving_high_usd: null,
+      confidence: g.confidence, confidence_notes: [], label: "Estimate",
+      lines: [
+        `${seatsOf(g)} people used AI here, on ${seatsOf(g)} paid ${current} seats.`,
+        "A typical person used about $8 a week at list price, about 25 percent of one seat's allowance (the busiest week about 30 percent).",
+        "The group did not reach its allowance in any of the last 4 weeks.",
+        keep ? "Staying costs the same as today, so there is nothing to save by moving." : `Moving would save about ${money(Math.abs(base))} a month. Estimate.`,
+        `Confidence: ${g.confidence}.`,
+      ],
+    },
   };
 }
 
@@ -104,7 +135,14 @@ export function buildAdvisor(period = "30d"): AdvisorOut {
   const low = sum((r) => r.saving_low_usd);
   const high = sum((r) => r.saving_high_usd);
   const unseen = counted.filter((r) => (r.saving_base_usd ?? 0) > 0 && (r.cost_then_usd ?? 0) < (r.cost_now_usd ?? 0) && r.group_id !== "g-eng").reduce((a, r) => a + (r.saving_base_usd ?? 0), 0);
-  return { period, rows, saving_low_usd: low, saving_high_usd: high, depends_on_unseen_use_usd: unseen, label: "Estimate" };
+  const shown = rows.filter((r) => r.status === "shown" && r.verdict);
+  const summary = {
+    saving_low_usd: low, saving_base_usd: sum((r) => r.saving_base_usd), saving_high_usd: high,
+    groups_change: shown.filter((r) => r.verdict === "change").length, groups_keep: shown.filter((r) => r.verdict === "keep").length, groups_wait: 0,
+    groups_hidden: rows.filter((r) => r.status !== "shown").length, groups_unknown: rows.filter((r) => r.status === "shown" && !r.verdict).length,
+    sentence: "Estimate.", label: "Estimate",
+  };
+  return { period, rows, summary, saving_low_usd: low, saving_high_usd: high, depends_on_unseen_use_usd: unseen, label: "Estimate" };
 }
 
 function whatIf(body: WhatIfIn): WhatIfOut {

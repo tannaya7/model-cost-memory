@@ -18,7 +18,7 @@ export const ROUTES: Record<string, string> = {
   home: "home", tree: "tree", breakdown: "breakdown", advisor: "advisor", models_mix: "models/mix", alerts: "alerts", members: "members",
   invites: "invites", accounts: "accounts", managers: "managers", privacy: "privacy", "privacy_acknowledgement-status": "privacy/acknowledgement-status",
   onboarding_status: "onboarding/status", notice: "notice", me: "me", me_usage: "me/usage", me_team: "me/team", "connect-line": "connect-line",
-  "keys-to-review": "keys-to-review", notifications: "notifications",
+  "keys-to-review": "keys-to-review", notifications: "notifications", notifications_chat: "notifications/chat", domains: "domains",
 };
 
 /** Is this sample a refusal (the persona may not ask)? */

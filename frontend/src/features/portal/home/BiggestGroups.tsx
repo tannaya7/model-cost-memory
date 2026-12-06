@@ -5,6 +5,7 @@ import type { BiggestGroup } from "../api/types";
 import { HOME } from "../copy";
 import { Explain } from "../shared/Explain";
 import { HiddenGroup } from "../shared/HiddenGroup";
+import { TrendSpark } from "../shared/TrendSpark";
 import { wholePct } from "../shared/format";
 import { usePortal } from "../shell/context";
 
@@ -36,6 +37,7 @@ export function BiggestGroups({ groups, smallerUsd }: { groups: BiggestGroup[]; 
                     </span>
                     <span className="tabular shrink-0 text-ink">{usd(g.spend_usd)} <span className="text-dim">({wholePct(g.share)})</span></span>
                   </span>
+                  {g.trend && <TrendSpark trend={g.trend} className="mt-1" />}
                   <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3">
                     <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, Math.round(g.share * 100))}%` }} />
                   </span>

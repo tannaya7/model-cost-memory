@@ -1173,3 +1173,50 @@ class OrgAlertMute(Base):
     until: Mapped[datetime | None] = mapped_column(Timestamp)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+
+
+class OrgDomain(Base):
+    """A company's email domain, proved by a DNS TXT record (verified_at), with the owner's auto-join switch and landing group (0060).
+    A domain, a token and times: no person."""
+
+    __tablename__ = "org_domains"
+
+    domain_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=NEW_UUID)
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"))
+    domain: Mapped[str] = mapped_column(Text)
+    token: Mapped[str] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    auto_join_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    landing_group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("teams.team_id", ondelete="SET NULL"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+
+
+class OrgChatChannel(Base):
+    """A company's Slack or Teams incoming webhook: the address encrypted, only its last 4 characters readable (0061)."""
+
+    __tablename__ = "org_chat_channels"
+
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"), primary_key=True)
+    service: Mapped[str] = mapped_column(Text)
+    url_encrypted: Mapped[str] = mapped_column(Text)
+    url_last4: Mapped[str] = mapped_column(Text)
+    fail_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_ok_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    baseline_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    connected_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    connected_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+
+
+class OrgChatPost(Base):
+    """One heads-up posted (or tried) to the channel, keyed by kind, group and week, so it is posted once (0061). No person, no figures."""
+
+    __tablename__ = "org_chat_posts"
+
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"), primary_key=True)
+    alert_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    status: Mapped[str] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_attempt_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)

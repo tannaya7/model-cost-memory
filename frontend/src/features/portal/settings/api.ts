@@ -18,6 +18,11 @@ export type NotifyChange = { kinds?: Record<string, boolean>; digest?: Digest };
 /** One line of History. The detail is never shown: only the label, who, when and what it was about. */
 export type HistoryEvent = { event_id: string; action: string; actor: string | null; at: string; target: string | null; detail: Record<string, unknown> };
 
+/** Join by company address (auth/portal_domains.py). */
+export type CompanyDomain = { domain_id: string; domain: string; verified: boolean; auto_join_enabled: boolean; landing_group_id: string | null; landing_group_name: string | null;
+  txt_name: string; txt_value: string; txt_line: string; note: string | null };
+export type DomainsAnswer = { domains: CompanyDomain[]; groups: Array<{ group_id: string; name: string }>; free_mail_note: string; joins_as: string };
+
 const key = (orgId: string, name: string) => ["portal", orgId, "settings", name] as const;
 const on = (orgId: string) => Boolean(orgId);
 
@@ -50,4 +55,36 @@ export function useSetPrice() {
       apiFetch<PlanRow>("/v1/plans/catalog", send("PUT", { plan_key: plan.plan_key, provider: plan.provider, name: plan.name, seat_kind: plan.seat_kind, fee_usd_month: price })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["portal", "settings", "plans"] }),
   });
+}
+
+const domainsKey = (orgId: string) => key(orgId, "domains");
+export const useDomains = (orgId: string) => useQuery({ queryKey: domainsKey(orgId), queryFn: () => apiFetch<DomainsAnswer>(`${org(orgId)}/domains`), enabled: on(orgId), retry: false });
+/** Add, check, switch and remove a domain. Every answer refreshes the list. */
+export function useDomainActions(orgId: string) {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: domainsKey(orgId) });
+  return {
+    add: useMutation({ mutationFn: (domain: string) => apiFetch<CompanyDomain>(`${org(orgId)}/domains`, send("POST", { domain })), onSuccess: done }),
+    check: useMutation({ mutationFn: (id: string) => apiFetch<CompanyDomain>(`${org(orgId)}/domains/${id}/verify`, { method: "POST" }), onSuccess: done }),
+    setJoin: useMutation({
+      mutationFn: ({ id, enabled, group }: { id: string; enabled: boolean; group: string | null }) =>
+        apiFetch<CompanyDomain>(`${org(orgId)}/domains/${id}/auto-join`, send("PUT", { enabled, landing_group_id: group })), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => apiFetch<void>(`${org(orgId)}/domains/${id}`, { method: "DELETE" }), onSuccess: done }),
+  };
+}
+
+/** Slack and Teams heads-ups (auth/portal_chat_alerts.py). The address is never sent back: only 'connected' and its last 4 characters. */
+export type ChatChannel = { connected: boolean; service: "slack" | "teams" | null; service_name: string | null; address_ending: string | null;
+  last_post_failed: string | null; failed_in_a_row: number; last_ok_at: string | null; help: string };
+export type ChatTest = { ok: boolean; message: string; channel: ChatChannel };
+const chatKey = (orgId: string) => key(orgId, "chat");
+export const useChat = (orgId: string, enabled: boolean) => useQuery({ queryKey: chatKey(orgId), queryFn: () => apiFetch<ChatChannel>(`${org(orgId)}/notifications/chat`), enabled: on(orgId) && enabled, retry: false });
+export function useChatActions(orgId: string) {
+  const qc = useQueryClient();
+  const set = (d: ChatChannel) => qc.setQueryData(chatKey(orgId), d);
+  return {
+    connect: useMutation({ mutationFn: (url: string) => apiFetch<ChatChannel>(`${org(orgId)}/notifications/chat`, send("PUT", { url })), onSuccess: set }),
+    test: useMutation({ mutationFn: () => apiFetch<ChatTest>(`${org(orgId)}/notifications/chat/test`, { method: "POST" }), onSuccess: (d) => set(d.channel) }),
+    disconnect: useMutation({ mutationFn: () => apiFetch<ChatChannel>(`${org(orgId)}/notifications/chat`, { method: "DELETE" }), onSuccess: set }),
+  };
 }
