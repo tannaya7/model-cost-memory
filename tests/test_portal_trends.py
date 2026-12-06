@@ -42,6 +42,7 @@ def sample_on(monkeypatch):
     monkeypatch.setenv("DEV_LOGIN", "true")
     portal_demo.reset_demo_state()
     portal_story.clear_cache()
+    portal_trends._TRIED.clear()  # an earlier test's empty try must not stop this one's first fill
     yield
     portal_demo.reset_demo_state()
     portal_story.clear_cache()

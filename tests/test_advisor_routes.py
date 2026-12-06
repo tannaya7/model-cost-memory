@@ -70,7 +70,7 @@ async def test_a_hidden_group_gets_no_advice_and_no_numbers(client, session):
         assert all(row[k] is None for k in ("cost_now_usd", "cost_then_usd", "saving_low_usd", "saving_base_usd", "saving_high_usd", "confidence"))
     assert "Fewer than 5" in rows["Tiny"]["advice"] and "last 7 days" in rows["Design"]["advice"]
     assert rows["Product"]["status"] == "shown" and rows["Product"]["saving_base_usd"] == pytest.approx(960, abs=3)
-    assert "500" not in json.dumps(rows["Tiny"])
+    assert "500" not in json.dumps({k: v for k, v in rows["Tiny"].items() if k != "group_id"})  # the random id may contain those digits
     # the what-if for a hidden group compares fees only and says so
     plan = pid["claude_pro"]
     wi = (await client.post(base + "/advisor/whatif", json={"choices": [{"group_id": small, "plan_id": plan}]})).json()

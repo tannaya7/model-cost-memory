@@ -3,7 +3,7 @@
 from agent_memory.models import Base
 
 
-def test_the_forty_eight_tables_exist():
+def test_the_orm_tables_exist():
     assert set(Base.metadata.tables) == {
         "projects", "jobs", "runs", "recommendations", "outbox", "model_catalog", "alerts", "retests", "provider_keys",
         "users", "flow_events", "model_prices", "usage_limits", "recommendation_summaries", "scheduler_heartbeats",
@@ -15,6 +15,8 @@ def test_the_forty_eight_tables_exist():
         "email_outbox", "email_suppressions", "org_node_closure", "org_node_roles", "org_privacy_changes", "team_extra_usage",
         "org_accounts", "org_account_nodes", "plan_catalog", "plan_advice_snapshots", "advisor_settings", "advisor_scenarios",
         "join_codes",
+        # migrations 0058-0059: daily trends, in-app notification settings, snoozed or muted alerts
+        "group_daily_trends", "org_notification_settings", "org_alert_mutes",
     }
 
 
