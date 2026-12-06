@@ -31,7 +31,7 @@ function serveAs(p: Persona) {
   for (const [stem, path] of Object.entries(ROUTES)) {
     const body = REAL[stem]?.[p];
     if (body === undefined) continue;
-    const status = isRefusal(body) ? (stem === "notifications" ? 501 : 403) : 200;
+    const status = isRefusal(body) ? 403 : 200;
     server.use(http.get(`*/v1/organisations/:org/${path}`, () => HttpResponse.json(body as object, { status })));
   }
   server.use(http.get("*/v1/organisations/:org/rollups", () => HttpResponse.json({})), http.get("*/v1/organisations/:org/events", () => HttpResponse.json([])));

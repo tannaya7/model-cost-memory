@@ -1004,6 +1004,30 @@
         "title": "AgentUsageOut",
         "type": "object"
       },
+      "AlertControlsOut": {
+        "properties": {
+          "muted_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MutedKind"
+            },
+            "title": "Muted Kinds",
+            "type": "array"
+          },
+          "snoozed": {
+            "items": {
+              "$ref": "#/components/schemas/SnoozedAlert"
+            },
+            "title": "Snoozed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "snoozed",
+          "muted_kinds"
+        ],
+        "title": "AlertControlsOut",
+        "type": "object"
+      },
       "AlertOut": {
         "description": "A regression, silent drop or deprecation that needs a person's attention.",
         "properties": {
@@ -1112,6 +1136,36 @@
               "$ref": "#/components/schemas/PortalAlert"
             },
             "title": "Alerts",
+            "type": "array"
+          },
+          "can_manage": {
+            "default": false,
+            "description": "True for owners and admins: they may snooze, mute and un-mute",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "muted_kinds": {
+            "default": [],
+            "description": "Kinds of heads-up the company muted until someone un-mutes them",
+            "items": {
+              "$ref": "#/components/schemas/MutedKind"
+            },
+            "title": "Muted Kinds",
+            "type": "array"
+          },
+          "open_count": {
+            "default": 0,
+            "description": "How many heads-ups are open right now (snoozed, muted and switched-off ones are not counted)",
+            "title": "Open Count",
+            "type": "integer"
+          },
+          "snoozed": {
+            "default": [],
+            "description": "Heads-ups put to sleep for a day or a week; they come back by themselves",
+            "items": {
+              "$ref": "#/components/schemas/SnoozedAlert"
+            },
+            "title": "Snoozed",
             "type": "array"
           }
         },
@@ -1949,6 +2003,17 @@
           },
           "published": {
             "$ref": "#/components/schemas/Published"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupTrend"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a group whose figures are shown"
           }
         },
         "required": [
@@ -4100,6 +4165,17 @@
           },
           "published": {
             "$ref": "#/components/schemas/Published"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupTrend"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily use for the last 14 days, only when the figures are shown"
           }
         },
         "required": [
@@ -4336,6 +4412,39 @@
           "seats"
         ],
         "title": "GroupPlanPut",
+        "type": "object"
+      },
+      "GroupTrend": {
+        "description": "The last 14 complete days for a group the engine shows, and whether recent use jumped above the group's own usual. Sums only.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spike in plain words; null when there is none",
+            "title": "Note"
+          },
+          "points": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/agent_memory__auth__portal_schemas__TrendPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "spike": {
+            "default": false,
+            "description": "Use in the last 3 days is at least twice this group's usual and over $10 a day",
+            "title": "Spike",
+            "type": "boolean"
+          }
+        },
+        "title": "GroupTrend",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -7348,6 +7457,40 @@
         "title": "ModelVersionSeen",
         "type": "object"
       },
+      "MuteIn": {
+        "properties": {
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MuteIn",
+        "type": "object"
+      },
+      "MutedKind": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "kind_label"
+        ],
+        "title": "MutedKind",
+        "type": "object"
+      },
       "MyProject": {
         "properties": {
           "counted": {
@@ -8062,64 +8205,108 @@
       },
       "NotificationsOut": {
         "properties": {
-          "email_alerts": {
-            "title": "Email Alerts",
+          "can_edit": {
+            "default": false,
+            "description": "True for owners and admins",
+            "title": "Can Edit",
             "type": "boolean"
           },
-          "limit_warnings": {
-            "title": "Limit Warnings",
-            "type": "boolean"
+          "digest": {
+            "description": "A summary of open heads-ups, shown in the app. Nothing is emailed",
+            "enum": [
+              "off",
+              "daily",
+              "weekly"
+            ],
+            "title": "Digest",
+            "type": "string"
           },
-          "weekly_summary": {
-            "title": "Weekly Summary",
-            "type": "boolean"
+          "kinds": {
+            "description": "Every kind of heads-up, and whether it is switched on for the company",
+            "items": {
+              "$ref": "#/components/schemas/NotifyKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "where": {
+            "description": "Plain words on where heads-ups show up",
+            "title": "Where",
+            "type": "string"
           }
         },
         "required": [
-          "email_alerts",
-          "weekly_summary",
-          "limit_warnings"
+          "kinds",
+          "digest",
+          "where"
         ],
         "title": "NotificationsOut",
         "type": "object"
       },
       "NotificationsPut": {
         "properties": {
-          "email_alerts": {
+          "digest": {
             "anyOf": [
               {
-                "type": "boolean"
+                "enum": [
+                  "off",
+                  "daily",
+                  "weekly"
+                ],
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Email Alerts"
+            "title": "Digest"
           },
-          "limit_warnings": {
+          "kinds": {
             "anyOf": [
               {
-                "type": "boolean"
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Limit Warnings"
-          },
-          "weekly_summary": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weekly Summary"
+            "description": "Switch heads-up kinds on or off by kind name; kinds left out do not change",
+            "title": "Kinds"
           }
         },
         "title": "NotificationsPut",
+        "type": "object"
+      },
+      "NotifyKind": {
+        "properties": {
+          "help": {
+            "description": "One plain line on when this heads-up appears",
+            "title": "Help",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "help",
+          "on"
+        ],
+        "title": "NotifyKind",
         "type": "object"
       },
       "ObservationOut": {
@@ -14549,6 +14736,95 @@
         "title": "SnapshotsSaved",
         "type": "object"
       },
+      "SnoozeIn": {
+        "properties": {
+          "days": {
+            "default": 1,
+            "description": "Sleep for 1 day or 7 days",
+            "enum": [
+              1,
+              7
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group the heads-up is about; leave out for a company-wide one",
+            "title": "Group Id"
+          },
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "SnoozeIn",
+        "type": "object"
+      },
+      "SnoozedAlert": {
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it is about, when there is one",
+            "title": "Group Name"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "until": {
+            "description": "It comes back after this time",
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "kind_label",
+          "group_id",
+          "until"
+        ],
+        "title": "SnoozedAlert",
+        "type": "object"
+      },
       "SpendOut": {
         "properties": {
           "job": {
@@ -15486,7 +15762,7 @@
           },
           "weekly_trend": {
             "items": {
-              "$ref": "#/components/schemas/TrendPoint"
+              "$ref": "#/components/schemas/agent_memory__auth__team_schemas__TrendPoint"
             },
             "title": "Weekly Trend",
             "type": "array"
@@ -16068,31 +16344,6 @@
         "title": "TreeOut",
         "type": "object"
       },
-      "TrendPoint": {
-        "properties": {
-          "share_used": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Share Used"
-          },
-          "week_start": {
-            "title": "Week Start",
-            "type": "string"
-          }
-        },
-        "required": [
-          "week_start",
-          "share_used"
-        ],
-        "title": "TrendPoint",
-        "type": "object"
-      },
       "UiFlagsPatch": {
         "additionalProperties": false,
         "description": "Only these three true/false flags can be saved; anything else is refused.",
@@ -16132,6 +16383,35 @@
           }
         },
         "title": "UiFlagsPatch",
+        "type": "object"
+      },
+      "UnmuteIn": {
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a group: wake that one snoozed heads-up. Without: un-mute the whole kind and wake its snoozed ones",
+            "title": "Group Id"
+          },
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "UnmuteIn",
         "type": "object"
       },
       "UsageKindsOut": {
@@ -17034,6 +17314,55 @@
           "created_at"
         ],
         "title": "ScenarioOut",
+        "type": "object"
+      },
+      "agent_memory__auth__portal_schemas__TrendPoint": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "spend_usd": {
+            "title": "Spend Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "spend_usd",
+          "calls"
+        ],
+        "title": "TrendPoint",
+        "type": "object"
+      },
+      "agent_memory__auth__team_schemas__TrendPoint": {
+        "properties": {
+          "share_used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Used"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "share_used"
+        ],
+        "title": "TrendPoint",
         "type": "object"
       },
       "agent_memory__insights__planner__CostPerSuccessOut": {
@@ -24991,6 +25320,168 @@
         ]
       }
     },
+    "/v1/organisations/{org_id}/alerts/mute": {
+      "post": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "mute_v1_organisations__org_id__alerts_mute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertControlsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mute one kind of heads-up for the company",
+        "tags": [
+          "heads-up controls"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/alerts/snooze": {
+      "post": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "snooze_v1_organisations__org_id__alerts_snooze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertControlsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze a heads-up for 1 or 7 days",
+        "tags": [
+          "heads-up controls"
+        ]
+      }
+    },
+    "/v1/organisations/{org_id}/alerts/unmute": {
+      "post": {
+        "description": "Needs: an owner or admin.",
+        "operationId": "unmute_v1_organisations__org_id__alerts_unmute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnmuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertControlsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Wake a snoozed heads-up, or un-mute a kind",
+        "tags": [
+          "heads-up controls"
+        ]
+      }
+    },
     "/v1/organisations/{org_id}/breakdown": {
       "get": {
         "description": "Needs: analytics.view (a manager: own part only).",
@@ -26812,7 +27303,7 @@
     },
     "/v1/organisations/{org_id}/notifications": {
       "get": {
-        "description": "Needs: admin.",
+        "description": "Needs: analytics.view (not an employee). Owners and admins may change them.",
         "operationId": "get_notifications_v1_organisations__org_id__notifications_get",
         "parameters": [
           {
@@ -26846,25 +27337,15 @@
               }
             },
             "description": "Validation Error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotBuilt"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Email heads-up settings",
+        "summary": "Heads-up settings",
         "tags": [
-          "company analytics"
+          "heads-up controls"
         ]
       },
       "put": {
-        "description": "Needs: admin.",
+        "description": "Needs: an owner or admin.",
         "operationId": "put_notifications_v1_organisations__org_id__notifications_put",
         "parameters": [
           {
@@ -26908,21 +27389,11 @@
               }
             },
             "description": "Validation Error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotBuilt"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Change email heads-up settings",
+        "summary": "Change heads-up settings",
         "tags": [
-          "company analytics"
+          "heads-up controls"
         ]
       }
     },

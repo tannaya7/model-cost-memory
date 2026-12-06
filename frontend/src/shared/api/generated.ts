@@ -1772,6 +1772,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organisations/{org_id}/alerts/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mute one kind of heads-up for the company
+         * @description Needs: an owner or admin.
+         */
+        post: operations["mute_v1_organisations__org_id__alerts_mute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze a heads-up for 1 or 7 days
+         * @description Needs: an owner or admin.
+         */
+        post: operations["snooze_v1_organisations__org_id__alerts_snooze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts/unmute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a snoozed heads-up, or un-mute a kind
+         * @description Needs: an owner or admin.
+         */
+        post: operations["unmute_v1_organisations__org_id__alerts_unmute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organisations/{org_id}/breakdown": {
         parameters: {
             query?: never;
@@ -2339,13 +2399,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Email heads-up settings
-         * @description Needs: admin.
+         * Heads-up settings
+         * @description Needs: analytics.view (not an employee). Owners and admins may change them.
          */
         get: operations["get_notifications_v1_organisations__org_id__notifications_get"];
         /**
-         * Change email heads-up settings
-         * @description Needs: admin.
+         * Change heads-up settings
+         * @description Needs: an owner or admin.
          */
         put: operations["put_notifications_v1_organisations__org_id__notifications_put"];
         post?: never;
@@ -3543,6 +3603,13 @@ export interface components {
              */
             works_like_agent?: string | null;
         };
+        /** AlertControlsOut */
+        AlertControlsOut: {
+            /** Muted Kinds */
+            muted_kinds: components["schemas"]["MutedKind"][];
+            /** Snoozed */
+            snoozed: components["schemas"]["SnoozedAlert"][];
+        };
         /**
          * AlertOut
          * @description A regression, silent drop or deprecation that needs a person's attention.
@@ -3596,6 +3663,30 @@ export interface components {
         AlertsOut: {
             /** Alerts */
             alerts: components["schemas"]["PortalAlert"][];
+            /**
+             * Can Manage
+             * @description True for owners and admins: they may snooze, mute and un-mute
+             * @default false
+             */
+            can_manage: boolean;
+            /**
+             * Muted Kinds
+             * @description Kinds of heads-up the company muted until someone un-mutes them
+             * @default []
+             */
+            muted_kinds: components["schemas"]["MutedKind"][];
+            /**
+             * Open Count
+             * @description How many heads-ups are open right now (snoozed, muted and switched-off ones are not counted)
+             * @default 0
+             */
+            open_count: number;
+            /**
+             * Snoozed
+             * @description Heads-ups put to sleep for a day or a week; they come back by themselves
+             * @default []
+             */
+            snoozed: components["schemas"]["SnoozedAlert"][];
         };
         /** AssumptionOut */
         AssumptionOut: {
@@ -3978,6 +4069,8 @@ export interface components {
             /** Name */
             name: string;
             published: components["schemas"]["Published"];
+            /** @description Only for a group whose figures are shown */
+            trend?: components["schemas"]["GroupTrend"] | null;
         };
         /**
          * CohortOut
@@ -4985,6 +5078,8 @@ export interface components {
             /** Plan Fit */
             plan_fit?: string | null;
             published: components["schemas"]["Published"];
+            /** @description Daily use for the last 14 days, only when the figures are shown */
+            trend?: components["schemas"]["GroupTrend"] | null;
         };
         /** GroupCreate */
         GroupCreate: {
@@ -5062,6 +5157,28 @@ export interface components {
             seat_group_id?: string | null;
             /** Seats */
             seats: number;
+        };
+        /**
+         * GroupTrend
+         * @description The last 14 complete days for a group the engine shows, and whether recent use jumped above the group's own usual. Sums only.
+         */
+        GroupTrend: {
+            /**
+             * Note
+             * @description The spike in plain words; null when there is none
+             */
+            note?: string | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["agent_memory__auth__portal_schemas__TrendPoint"][];
+            /**
+             * Spike
+             * @description Use in the last 3 days is at least twice this group's usual and over $10 a day
+             * @default false
+             */
+            spike: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -6388,6 +6505,18 @@ export interface components {
             /** Runs */
             runs: number;
         };
+        /** MuteIn */
+        MuteIn: {
+            /** Kind */
+            kind: string;
+        };
+        /** MutedKind */
+        MutedKind: {
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+        };
         /** MyProject */
         MyProject: {
             /** Counted */
@@ -6699,21 +6828,54 @@ export interface components {
         };
         /** NotificationsOut */
         NotificationsOut: {
-            /** Email Alerts */
-            email_alerts: boolean;
-            /** Limit Warnings */
-            limit_warnings: boolean;
-            /** Weekly Summary */
-            weekly_summary: boolean;
+            /**
+             * Can Edit
+             * @description True for owners and admins
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Digest
+             * @description A summary of open heads-ups, shown in the app. Nothing is emailed
+             * @enum {string}
+             */
+            digest: "off" | "daily" | "weekly";
+            /**
+             * Kinds
+             * @description Every kind of heads-up, and whether it is switched on for the company
+             */
+            kinds: components["schemas"]["NotifyKind"][];
+            /**
+             * Where
+             * @description Plain words on where heads-ups show up
+             */
+            where: string;
         };
         /** NotificationsPut */
         NotificationsPut: {
-            /** Email Alerts */
-            email_alerts?: boolean | null;
-            /** Limit Warnings */
-            limit_warnings?: boolean | null;
-            /** Weekly Summary */
-            weekly_summary?: boolean | null;
+            /** Digest */
+            digest?: ("off" | "daily" | "weekly") | null;
+            /**
+             * Kinds
+             * @description Switch heads-up kinds on or off by kind name; kinds left out do not change
+             */
+            kinds?: {
+                [key: string]: boolean;
+            } | null;
+        };
+        /** NotifyKind */
+        NotifyKind: {
+            /**
+             * Help
+             * @description One plain line on when this heads-up appears
+             */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
         };
         /**
          * ObservationOut
@@ -9432,6 +9594,43 @@ export interface components {
             /** Saved */
             saved: number;
         };
+        /** SnoozeIn */
+        SnoozeIn: {
+            /**
+             * Days
+             * @description Sleep for 1 day or 7 days
+             * @default 1
+             * @enum {integer}
+             */
+            days: 1 | 7;
+            /**
+             * Group Id
+             * @description The group the heads-up is about; leave out for a company-wide one
+             */
+            group_id?: string | null;
+            /** Kind */
+            kind: string;
+        };
+        /** SnoozedAlert */
+        SnoozedAlert: {
+            /** Group Id */
+            group_id: string | null;
+            /**
+             * Group Name
+             * @description The group it is about, when there is one
+             */
+            group_name?: string | null;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /**
+             * Until
+             * Format: date-time
+             * @description It comes back after this time
+             */
+            until: string;
+        };
         /** SpendOut */
         SpendOut: {
             /** Job */
@@ -9822,7 +10021,7 @@ export interface components {
             tokens: number;
             week: components["schemas"]["WeekShare"];
             /** Weekly Trend */
-            weekly_trend: components["schemas"]["TrendPoint"][];
+            weekly_trend: components["schemas"]["agent_memory__auth__team_schemas__TrendPoint"][];
         };
         /** TokenPartOut */
         TokenPartOut: {
@@ -10081,13 +10280,6 @@ export interface components {
              */
             your_group_id: string | null;
         };
-        /** TrendPoint */
-        TrendPoint: {
-            /** Share Used */
-            share_used: number | null;
-            /** Week Start */
-            week_start: string;
-        };
         /**
          * UiFlagsPatch
          * @description Only these three true/false flags can be saved; anything else is refused.
@@ -10099,6 +10291,16 @@ export interface components {
             tour_seen?: boolean | null;
             /** Welcome Seen */
             welcome_seen?: boolean | null;
+        };
+        /** UnmuteIn */
+        UnmuteIn: {
+            /**
+             * Group Id
+             * @description With a group: wake that one snoozed heads-up. Without: un-mute the whole kind and wake its snoozed ones
+             */
+            group_id?: string | null;
+            /** Kind */
+            kind: string;
         };
         /** UsageKindsOut */
         UsageKindsOut: {
@@ -10446,6 +10648,25 @@ export interface components {
              * Format: uuid
              */
             scenario_id: string;
+        };
+        /** TrendPoint */
+        agent_memory__auth__portal_schemas__TrendPoint: {
+            /** Calls */
+            calls: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Spend Usd */
+            spend_usd: number;
+        };
+        /** TrendPoint */
+        agent_memory__auth__team_schemas__TrendPoint: {
+            /** Share Used */
+            share_used: number | null;
+            /** Week Start */
+            week_start: string;
         };
         /** CostPerSuccessOut */
         agent_memory__insights__planner__CostPerSuccessOut: {
@@ -13938,6 +14159,111 @@ export interface operations {
             };
         };
     };
+    mute_v1_organisations__org_id__alerts_mute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snooze_v1_organisations__org_id__alerts_snooze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmute_v1_organisations__org_id__alerts_unmute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnmuteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     breakdown_v1_organisations__org_id__breakdown_get: {
         parameters: {
             query?: {
@@ -15119,15 +15445,6 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotBuilt"];
-                };
-            };
         };
     };
     put_notifications_v1_organisations__org_id__notifications_put: {
@@ -15161,15 +15478,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotBuilt"];
                 };
             };
         };

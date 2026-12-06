@@ -41,7 +41,8 @@ export type GroupPatch = { name?: string; kind?: string | null; parent_id?: stri
 export type BulkGroup = { ref: string; name: string; kind?: string | null; parent_ref?: string | null; parent_id?: string | null };
 
 // ---- GET /v1/organisations/{id}/tree/nodes/{group}/analytics?period= ------------------------
-export type ChildSummary = { group_id: string; name: string; published: Published };
+export type GroupTrend = { points: Array<{ day: string; spend_usd: number; calls: number }>; spike: boolean; note: string | null };
+export type ChildSummary = { group_id: string; name: string; published: Published; trend?: GroupTrend | null };
 export type ModelShare = { model: string; share_of_calls: number; share_of_cost: number };
 export type GroupAnalytics = {
   group_id: string;
@@ -53,6 +54,7 @@ export type GroupAnalytics = {
   other_small_groups: Published | null;
   limit_status: string | null;
   plan_fit: string | null;
+  trend?: GroupTrend | null;
   explain: string;
 };
 

@@ -69,8 +69,11 @@ TABLE: dict[tuple[str, str], str] = {
     ('GET', '/v1/admin/plan-requests'): OPERATOR_ONLY,
     ('PATCH', '/v1/projects/{project_id}/plan'): OPERATOR_ONLY,
     ('GET', '/v1/organisations/{org_id}/breakdown/export.csv'): ADMIN_ONLY,
-    ('GET', '/v1/organisations/{org_id}/notifications'): NOT_BUILT,
-    ('PUT', '/v1/organisations/{org_id}/notifications'): NOT_BUILT,
+    ('GET', '/v1/organisations/{org_id}/notifications'): FIGURES,
+    ('PUT', '/v1/organisations/{org_id}/notifications'): ADMIN_ONLY,
+    ('POST', '/v1/organisations/{org_id}/alerts/snooze'): ADMIN_ONLY,
+    ('POST', '/v1/organisations/{org_id}/alerts/mute'): ADMIN_ONLY,
+    ('POST', '/v1/organisations/{org_id}/alerts/unmute'): ADMIN_ONLY,
     ('POST', '/v1/plans/catalog'): PROJECT_OR_ADMIN_SETTINGS,
     ('PUT', '/v1/plans/catalog'): PROJECT_OR_ADMIN_SETTINGS,
     ('DELETE', '/v1/organisations/{org_id}/accounts/{account_id}'): ADMIN_ONLY,
@@ -236,6 +239,4 @@ TABLE: dict[tuple[str, str], str] = {
 DEMO_ROUTES = {("GET", "/v1/demo/company"), ("GET", "/v1/demo/personas"), ("POST", "/v1/demo/session"), ("POST", "/v1/demo/start")}
 
 # Where today's behaviour is not what docs/company_portal/06_master_plan.md says. Encoded as it is; changing a permission means changing the row above.
-PLAN_DIFFS = {
-    "DIFF-5 not built": "notifications answers 501 for everyone",
-}
+PLAN_DIFFS: dict[str, str] = {}

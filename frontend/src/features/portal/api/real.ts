@@ -8,7 +8,10 @@ export type RealPublished = {
   figures?: { calls?: number; tokens?: number; cost_usd?: number } | null;
   series?: Array<{ start: string; calls?: number; tokens?: number; cost_usd?: number }>;
 };
-export type RealChild = { group_id?: string; name?: string; published?: RealPublished };
+export type RealTrend = { points?: Array<{ day: string; spend_usd?: number; calls?: number }>; spike?: boolean; note?: string | null };
+export type RealChild = { group_id?: string; name?: string; published?: RealPublished; trend?: RealTrend | null };
+/** The plain-words line for a group whose last days jumped above its own usual, or null. */
+export const spikeNote = (t?: RealTrend | null): string | null => (t && t.spike ? (typeof t.note === "string" && t.note) || "Use is well above this group's usual." : null);
 export type RealHome = {
   period?: string;
   tiles?: Array<{ key: string; label?: string; value: number | null; explain?: string; low?: number | null; high?: number | null; tag?: string | null; note?: string | null; text?: string | null; depends_on_unseen?: number | null }>;
@@ -65,7 +68,7 @@ export function homeFromReal(raw: RealHome | null | undefined, period: Period): 
   const total = num(spent) || listed.reduce((s, g) => s + num(g.published?.figures?.cost_usd), 0) + num(other?.published?.figures?.cost_usd);
   const biggest: BiggestGroup[] = listed.map((g) =>
     isShown(g.published)
-      ? { id: g.group_id ?? "", name: g.name ?? "Group", status: "shown" as const, spend_usd: num(g.published?.figures?.cost_usd), share: total > 0 ? num(g.published?.figures?.cost_usd) / total : 0, includes_smaller_groups: !!g.published?.includes_small_groups }
+      ? { id: g.group_id ?? "", name: g.name ?? "Group", status: "shown" as const, spend_usd: num(g.published?.figures?.cost_usd), share: total > 0 ? num(g.published?.figures?.cost_usd) / total : 0, includes_smaller_groups: !!g.published?.includes_small_groups, spike_note: spikeNote(g.trend) }
       : { id: g.group_id ?? "", name: g.name ?? "Group", status: "hidden" as const, reason: reasonOf(g.published) },
   );
   const steps: NextStep[] = (Array.isArray(h.next_steps) ? h.next_steps : []).map((raw, i) => {

@@ -143,10 +143,25 @@ class GroupPlanPut(Model):
 Period = Literal["7d", "30d", "90d", "this_month", "last_month"]
 
 
+class TrendPoint(Model):
+    day: date
+    spend_usd: float
+    calls: int
+
+
+class GroupTrend(Model):
+    """The last 14 complete days for a group the engine shows, and whether recent use jumped above the group's own usual. Sums only."""
+
+    points: list[TrendPoint] = []
+    spike: bool = Field(default=False, description="Use in the last 3 days is at least twice this group's usual and over $10 a day")
+    note: str | None = Field(default=None, description="The spike in plain words; null when there is none")
+
+
 class ChildSummary(Model):
     group_id: uuid.UUID
     name: str
     published: Published
+    trend: GroupTrend | None = Field(default=None, description="Only for a group whose figures are shown")
 
 
 class ModelShare(Model):
@@ -165,6 +180,7 @@ class GroupAnalyticsOut(Model):
     other_small_groups: Published | None = Field(default=None, description="The merged row for small groups, so totals reconcile")
     limit_status: str | None = Field(default=None, description="Lasts, At risk, Used up or Not stated")
     plan_fit: str | None = None
+    trend: GroupTrend | None = Field(default=None, description="Daily use for the last 14 days, only when the figures are shown")
     explain: str = Field(default="", description="One plain sentence about what this page's numbers are")
 
 
@@ -239,20 +255,59 @@ class PortalAlert(Model):
     severity: str | None = Field(default=None, description="act: worth doing something soon; look: worth a look")
 
 
+class SnoozedAlert(Model):
+    kind: str
+    kind_label: str
+    group_id: uuid.UUID | None
+    group_name: str | None = Field(default=None, description="The group it is about, when there is one")
+    until: datetime = Field(description="It comes back after this time")
+
+
+class MutedKind(Model):
+    kind: str
+    kind_label: str
+
+
 class AlertsOut(Model):
     alerts: list[PortalAlert]
+    open_count: int = Field(default=0, description="How many heads-ups are open right now (snoozed, muted and switched-off ones are not counted)")
+    snoozed: list[SnoozedAlert] = Field(default=[], description="Heads-ups put to sleep for a day or a week; they come back by themselves")
+    muted_kinds: list[MutedKind] = Field(default=[], description="Kinds of heads-up the company muted until someone un-mutes them")
+    can_manage: bool = Field(default=False, description="True for owners and admins: they may snooze, mute and un-mute")
+
+
+class NotifyKind(Model):
+    kind: str
+    label: str
+    help: str = Field(description="One plain line on when this heads-up appears")
+    on: bool
 
 
 class NotificationsOut(Model):
-    email_alerts: bool
-    weekly_summary: bool
-    limit_warnings: bool
+    kinds: list[NotifyKind] = Field(description="Every kind of heads-up, and whether it is switched on for the company")
+    digest: Literal["off", "daily", "weekly"] = Field(description="A summary of open heads-ups, shown in the app. Nothing is emailed")
+    where: str = Field(description="Plain words on where heads-ups show up")
+    can_edit: bool = Field(default=False, description="True for owners and admins")
 
 
 class NotificationsPut(Model):
-    email_alerts: bool | None = None
-    weekly_summary: bool | None = None
-    limit_warnings: bool | None = None
+    kinds: dict[str, bool] | None = Field(default=None, description="Switch heads-up kinds on or off by kind name; kinds left out do not change")
+    digest: Literal["off", "daily", "weekly"] | None = None
+
+
+class SnoozeIn(Model):
+    kind: str = Field(min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    group_id: uuid.UUID | None = Field(default=None, description="The group the heads-up is about; leave out for a company-wide one")
+    days: Literal[1, 7] = Field(default=1, description="Sleep for 1 day or 7 days")
+
+
+class MuteIn(Model):
+    kind: str = Field(min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+
+
+class UnmuteIn(Model):
+    kind: str = Field(min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    group_id: uuid.UUID | None = Field(default=None, description="With a group: wake that one snoozed heads-up. Without: un-mute the whole kind and wake its snoozed ones")
 
 
 # ------------------------------------------------------------------------------------------------------------------------------

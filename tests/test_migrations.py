@@ -384,3 +384,25 @@ async def test_0057_small_mode_gate_upgrades_and_downgrades_on_a_populated_datab
             await conn.execute(text("DELETE FROM org_privacy_changes"))
             await conn.execute(text("DELETE FROM organisations WHERE org_id = :o"), {"o": org})
             await conn.execute(text("DELETE FROM users WHERE user_id = :u"), {"u": user})
+
+
+async def test_0058_trends_table_upgrades_and_downgrades(engine, migrated_url, monkeypatch):
+    import asyncio
+
+    from alembic import command
+    from alembic.config import Config
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("DATABASE_URL", migrated_url)
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "migrations"))
+    async with engine.connect() as conn:
+        cols = {r[0] for r in (await conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = 'group_daily_trends'"))).all()}
+    assert {"org_id", "group_id", "day", "spend", "calls"} <= cols
+    try:
+        await asyncio.to_thread(command.downgrade, cfg, "0057")
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("SELECT to_regclass('public.group_daily_trends')")) is None
+    finally:
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+    async with engine.connect() as conn:
+        assert await conn.scalar(text("SELECT to_regclass('public.group_daily_trends')")) is not None

@@ -167,6 +167,11 @@ async def run_catalog_sync(
     return True
 
 
+async def run_trend_refresh(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> int:
+    from .insights.portal_trends import refresh_all
+    return await refresh_all(sessions)
+
+
 def build_scheduler(sessions: async_sessionmaker[AsyncSession], settings: Settings | None = None) -> AsyncIOScheduler:
     settings = settings or get_settings()
     scheduler = AsyncIOScheduler()
@@ -184,6 +189,7 @@ def build_scheduler(sessions: async_sessionmaker[AsyncSession], settings: Settin
         (run_token_bursts, {"hours": 1}, "token-burst"),
         (run_limit_alerts, {"hours": 1}, "limit-alerts"),
         (run_call_outliers, {"hours": 1}, "call-outliers"),
+        (run_trend_refresh, {"hours": 1}, "trend-refresh"),
     ]
     for fn, every, job_id in jobs:
         scheduler.add_job(tracked(job_id, fn), "interval", **every, args=[sessions, settings], id=job_id, **common)

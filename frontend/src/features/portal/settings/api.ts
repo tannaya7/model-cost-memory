@@ -11,7 +11,10 @@ export type PrivacyAnswer = { mode: "protected" | "small"; min_group: number; no
   pending_mode?: "protected" | "small" | null; pending_min_group?: number | null; still_to_accept?: number | null;
   grace_days?: number; starts_by?: string | null; explanation?: string; pending_note?: string | null };
 export type PrivacyChange = { mode: "protected" | "small"; min_group?: number; grace_days?: number };
-export type NotifyAnswer = { email_alerts: boolean; weekly_summary: boolean; limit_warnings: boolean };
+export type NotifyKind = { kind: string; label: string; help: string; on: boolean };
+export type Digest = "off" | "daily" | "weekly";
+export type NotifyAnswer = { kinds: NotifyKind[]; digest: Digest; where: string; can_edit: boolean };
+export type NotifyChange = { kinds?: Record<string, boolean>; digest?: Digest };
 /** One line of History. The detail is never shown: only the label, who, when and what it was about. */
 export type HistoryEvent = { event_id: string; action: string; actor: string | null; at: string; target: string | null; detail: Record<string, unknown> };
 
@@ -36,7 +39,7 @@ export function useSetPrivacy(orgId: string) {
 export function useSetNotify(orgId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<NotifyAnswer>) => apiFetch<NotifyAnswer>(`${org(orgId)}/notifications`, send("PUT", patch)),
+    mutationFn: (patch: NotifyChange) => apiFetch<NotifyAnswer>(`${org(orgId)}/notifications`, send("PUT", patch)),
     onSuccess: (d) => qc.setQueryData(key(orgId, "notify"), d),
   });
 }

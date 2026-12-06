@@ -70,7 +70,7 @@ fastapi==0.162.5
     # via tokenheron-server (pyproject.toml)
 fasteners==0.20
     # via pgserver
-filelock==4.2.10
+filelock==4.3.3
     # via
     #   huggingface-hub
     #   torch

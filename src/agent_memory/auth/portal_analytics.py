@@ -22,13 +22,13 @@ from ..db import get_session
 from ..insights.company import MIN_CELL
 from ..insights.disclosure import HIDDEN_REMAINDER, window_allowed
 from ..insights.disclosure_params import SMALL_COMPANY_PARAMS
-from ..insights import portal_story
+from ..insights import portal_story, portal_trends
 from ..insights.portal_adapter import OTHER_NAME, Combined, combine, figures, load_snapshot
 from ..models import Alert, Job, Membership, OrgEvent, OrgInvite, Organisation, Project, Run, Team, User
 from .access import current_user
 from .portal_schemas import *  # noqa: F401,F403  (the frozen request and response shapes)
-from .portal_schemas import NotBuilt, not_built
-from . import privacy_mode
+from .portal_schemas import NotBuilt
+from . import portal_alert_controls, privacy_mode
 from .orgs import _require_role
 from .privacy import JOB_ROLES
 from .scope import manager_group, require_scoped, visible_group_ids
@@ -172,10 +172,20 @@ async def group_analytics(org_id: uuid.UUID, group_id: uuid.UUID, period: str = 
                             children=kids, other_small_groups=other,
                             explain=("These are AI calls, tokens and cost at list price for this group and the groups inside it. "
                                      + (FOOTER if pub.status == "shown" else (pub.reason or ""))))
+    await attach_trends(session, org_id, done, [out] + out.children)
     if pub.status == "shown":
         out.limit_status = await _limit_status(session, group)
         out.plan_fit = FIT_WORDS[(await team_sizing(session, group))["verdict"]]
     return out
+
+
+async def attach_trends(session: AsyncSession, org_id: uuid.UUID, done: Combined, items: list) -> None:
+    """Put the 14-day trend and spike flag on each item (a ChildSummary or a GroupAnalyticsOut) whose group the engine shows. Others get none."""
+    trends = await portal_trends.trends_for(session, org_id, done)
+    for it in items:
+        t = trends.get(it.group_id)
+        if t is not None:
+            it.trend = GroupTrend(points=[TrendPoint(day=d, spend_usd=round(s, 2), calls=c) for d, s, c in t.points], spike=t.spike, note=t.note)
 
 
 async def _model_hint_saving(session: AsyncSession, org_id: uuid.UUID) -> float | None:
@@ -228,6 +238,7 @@ async def home(org_id: uuid.UUID, period: str = "30d", user: User = Depends(curr
     by_group = [c for c in kids if c.group_id in set(_direct_children(done, top)) | set(r.shown_children)]
     if other is not None:
         by_group.append(ChildSummary(group_id=uuid.uuid5(uuid.NAMESPACE_URL, f"other-small-groups:{top}"), name=OTHER_NAME, published=other))
+    await attach_trends(session, org_id, done, by_group)
     alerts_out = await _alerts(session, org_id, done, visible, mine, story)
     steps: list[str] = []
     if mine is None:
@@ -505,24 +516,15 @@ async def _alerts(session: AsyncSession, org_id: uuid.UUID, done: Combined, visi
         out.append(PortalAlert(kind=a.kind.lower(), group_id=team_id if team_id in done.snap.groups else None, message=f"{titles[a.kind]} in {where}.", at=a.created_at,
                                title=f"{titles[a.kind]} in {where}", why=_alert_why(a, task), group_name=where if team_id in done.snap.groups else None,
                                severity="look"))
+    out = await portal_alert_controls.hide_controlled(session, org_id, out, now)  # snoozed, muted and switched-off kinds stay out of the list and the count
     return sorted(out, key=lambda x: (x.severity != "act", -x.at.timestamp()))
 
 
 @router.get(O + "/alerts", response_model=AlertsOut, summary="Heads-ups for the company", description="Needs: analytics.view (a manager: own part only).")
 async def alerts(org_id: uuid.UUID, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)) -> AlertsOut:
-    _, mine, visible = await _guard(session, user, org_id, "analytics.view")
+    role, mine, visible = await _guard(session, user, org_id, "analytics.view")
     done, _, _ = await _view(session, org_id, "30d")
-    return AlertsOut(alerts=await _alerts(session, org_id, done, visible, mine))
-
-
-@router.get(O + "/notifications", response_model=NotificationsOut, summary="Email heads-up settings", description="Needs: admin.")
-async def get_notifications(org_id: uuid.UUID) -> NotificationsOut:
-    not_built()
-
-
-@router.put(O + "/notifications", response_model=NotificationsOut, summary="Change email heads-up settings", description="Needs: admin.")
-async def put_notifications(org_id: uuid.UUID, body: NotificationsPut) -> NotificationsOut:
-    not_built()
+    return await portal_alert_controls.add_to_alerts(session, org_id, AlertsOut(alerts=await _alerts(session, org_id, done, visible, mine)), role)
 
 
 @router.get(O + "/privacy", response_model=PrivacyOut, summary="Privacy mode and minimum group size", description="Needs: notice.view. Owners and admins also see how many people still have to accept.")
