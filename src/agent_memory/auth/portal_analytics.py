@@ -27,7 +27,7 @@ from ..insights.portal_adapter import OTHER_NAME, Combined, combine, figures, lo
 from ..models import Alert, Job, Membership, OrgEvent, OrgInvite, Organisation, Project, Run, Team, User
 from .access import current_user
 from .portal_schemas import *  # noqa: F401,F403  (the frozen request and response shapes)
-from .portal_schemas import NotBuilt, not_built
+from .portal_schemas import NotBuilt
 from . import portal_alert_controls, privacy_mode
 from .orgs import _require_role
 from .privacy import JOB_ROLES
