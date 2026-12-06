@@ -300,7 +300,7 @@ export const HINTS = {
   "notice.banner": "Your company asked to change its privacy rules. You must accept the new notice.",
   "notice.accept": "Records that you read the new notice. It lets the change start.",
   "settings.domains": "People who sign in with a verified address at your company's web address join as employees. You prove it is yours first.",
-  "settings.chat": "Posts a short message to a Slack or Microsoft Teams channel when a heads-up appears. The message names the group and says the same plain sentence you see here. It never names a person.",
+  "settings.chat": "Posts a short message to a Slack or Teams channel when a heads-up appears. It names the group, never a person.",
   "settings.notify": "Choose which heads-ups show up in the app. A heads-up you switch off is left out of the list and the count.",
   "settings.emailStatus": "Heads-ups show inside the app. We do not send email.",
   "settings.plans": "What each plan costs per seat, so we can compare. Prices change.",

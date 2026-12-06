@@ -36,7 +36,7 @@ def test_the_database_password_comes_from_the_environment_and_has_no_default():
 def test_caddy_proxies_the_api_without_buffering_and_serves_the_app():
     caddyfile = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf8")
     assert "flush_interval -1" in caddyfile  # Server-Sent Events must not be buffered
-    assert "reverse_proxy api:8000" in caddyfile and "try_files {path} /index.html" in caddyfile
+    assert "reverse_proxy api:8000" in caddyfile and "try_files {path}" in caddyfile and "rewrite * /index.html" in caddyfile
     assert "{$DOMAIN}" in caddyfile
 
 
