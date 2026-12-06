@@ -1,0 +1,28 @@
+{
+  "available": true,
+  "basis": "api_equivalent_share",
+  "fee_for_period_usd": 20.0,
+  "items": [
+    {
+      "allocated_usd": 17.4,
+      "api_equivalent_usd": 28.41,
+      "job": "invoice-extract",
+      "runs": 961,
+      "share": 0.87
+    },
+    {
+      "allocated_usd": 2.6,
+      "api_equivalent_usd": 4.26,
+      "job": "ticket-classify",
+      "runs": 1530,
+      "share": 0.13
+    }
+  ],
+  "note": "An estimate: your monthly plan fee shared across your AI tasks by how much each one used at list price. It is not a bill.",
+  "pay_mode": "subscription",
+  "period_days": 30,
+  "plan_fee_usd_month": 20.0,
+  "reason": null,
+  "total_api_equivalent_usd": 32.67,
+  "unpriced_runs": 0
+}

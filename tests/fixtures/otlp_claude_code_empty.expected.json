@@ -1,0 +1,23 @@
+{
+ "resourceLogs": [
+  {
+   "scopeLogs": [
+    {
+     "logRecords": [
+      {
+       "body": {
+        "stringValue": "claude_code.api_request"
+       },
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "timeUnixNano": "1767225600000000001"
+      }
+     ],
+     "scope": {
+      "name": "com.anthropic.claude_code.events"
+     }
+    }
+   ]
+  }
+ ]
+}

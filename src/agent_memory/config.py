@@ -54,6 +54,10 @@ def _int(name: str, default: int) -> int:
     return int(os.environ.get(name, default))
 
 
+def _bool(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = ""
@@ -99,17 +103,66 @@ class Settings:
     retest_concurrency: int = 2
     retest_default_sample: int = 50
     retest_auto_budget_usd: float = 1.0  # budget of a re-test the system starts on its own
+    # Automatic replays (a new model appears, the engine is unsure, a provider key is first added) start a paid replay with no
+    # confirmation for that replay. They are OFF on every server unless the operator sets AUTO_REPLAYS=true: while off, a project
+    # cannot be switched to them and the scheduler starts nothing by itself. Replays a person previews and confirms always work.
+    auto_replays: bool = False
     # Secret for encrypting stored provider keys and signing session cookies. Required in production.
     secret_key: str = ""
     # Google sign-in (Week 11). Without a client id, sign-in is off and the project key is used.
     google_client_id: str = ""
     google_client_secret: str = ""
     public_url: str = "http://localhost:5174"  # where the web app is served; the OAuth redirect comes back here
+    domain: str = ""  # the server's domain name (Caddy's); set means a real server, never a laptop
     dev_login: bool = False  # local development only: sign in as any email without Google
     # A project anyone may read without a key (the public demo); empty means none.
     demo_project_id: str = ""
-    # Optional two-sentence recommendation summary (Claude). Off unless a key is set.
-    summary_model: str = "claude-haiku-5-5"
+    # The owner confirms the public demo project holds ONLY sample data. A public server refuses to start with a demo project unless this is set.
+    demo_project_is_synthetic: bool = False
+    # The sample company ("Northwind Labs") anyone may look at without signing in, read-only. Empty means none. A public server refuses to start
+    # with one unless the owner confirms (DEMO_ORG_IS_SYNTHETIC=true) that it holds ONLY made-up data; the data itself is checked too (auth/portal_demo.py).
+    demo_org_id: str = ""
+    demo_org_is_synthetic: bool = False
+    # Optional two-sentence recommendation summary, from any OpenAI-compatible endpoint (Gemini's free
+    # tier by default). Off unless SUMMARY_API_KEY or GEMINI_API_KEY is set. Written once per verdict and
+    # stored; at most summary_daily_limit calls a day across the server.
+    summary_model: str = "gemini-3.5-flash-lite"
+    summary_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    summary_effort: str = "minimal"  # Gemini 3.x cannot switch thinking off; empty sends no reasoning_effort
+    summary_daily_limit: int = 200
+    # The operator's own incoming webhook (Slack, Discord, ...): a failing scheduled job posts there,
+    # at most once an hour per job (heartbeat.py). Empty: failures are only logged and shown as overdue.
+    operator_webhook_url: str = ""
+    # What a person is told when they ask for Pro: how to pay the service owner outside the app. Empty: a plain default sentence.
+    pro_payment_instructions: str = ""
+    # Outbound URLs (webhooks, re-test endpoints) must be public addresses unless this is on (urls.py).
+    allow_private_urls: bool = False
+    # Read the providers' own deprecation pages once a day for model notices (notices/service.py). Public pages only;
+    # nothing about any project is sent. Off with MODEL_NOTICES_ENABLED=false.
+    model_notices_enabled: bool = True
+    # Abuse limits (ratelimit.py). Requests per minute per project key, and per IP for requests without
+    # one; runs a project may record per UTC day; live-stream connections per IP and in all.
+    rate_limit_key_per_minute: int = 1200
+    rate_limit_ip_per_minute: int = 120
+    runs_per_day_per_project: int = 200_000
+    streams_per_ip: int = 3
+    streams_total: int = 200
+    # Emails (comma separated) allowed to switch a project between free and pro. Empty: nobody (entitlements.py).
+    admin_emails: str = ""
+    # Email (mailer.py). Provider "none" (the default) sends nothing at all; "log" only writes messages to the server log (a laptop);
+    # "smtp" and "resend" really send. Secrets (SMTP_PASSWORD, RESEND_API_KEY) come from the environment only and are never logged.
+    email_provider: str = "none"
+    email_from: str = ""  # "TokenHeron <hello@your-domain>" or a bare address; a domain with SPF, DKIM and DMARC set up
+    email_reply_to: str = ""
+    email_postal_address: str = ""  # printed in the footer of every non-transactional message (commercial mail laws ask for it)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    resend_api_key: str = ""
+    email_daily_limit: int = 200  # messages sent in a UTC day, all recipients together
+    email_per_recipient_daily: int = 5  # messages sent to one address in a UTC day
     extras: dict[str, str] = field(default_factory=dict)
 
     @classmethod
@@ -144,10 +197,138 @@ class Settings:
             google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
             public_url=os.environ.get("PUBLIC_URL", cls.public_url).rstrip("/"),
-            dev_login=os.environ.get("DEV_LOGIN", "").lower() in ("1", "true", "yes"),
+            domain=os.environ.get("DOMAIN", "").strip(),
+            dev_login=_bool("DEV_LOGIN"),
+            auto_replays=_bool("AUTO_REPLAYS"),
             demo_project_id=os.environ.get("DEMO_PROJECT_ID", ""),
+            demo_project_is_synthetic=_bool("DEMO_PROJECT_IS_SYNTHETIC"),
+            demo_org_id=os.environ.get("DEMO_ORG_ID", "").strip(),
+            demo_org_is_synthetic=_bool("DEMO_ORG_IS_SYNTHETIC"),
             summary_model=os.environ.get("SUMMARY_MODEL", cls.summary_model),
+            summary_base_url=os.environ.get("SUMMARY_BASE_URL", cls.summary_base_url),
+            summary_effort=os.environ.get("SUMMARY_EFFORT", cls.summary_effort),
+            summary_daily_limit=_int("SUMMARY_DAILY_LIMIT", 200),
+            allow_private_urls=_bool("ALLOW_PRIVATE_URLS"),
+            model_notices_enabled=os.environ.get("MODEL_NOTICES_ENABLED", "true").strip().lower() not in ("0", "false", "no"),
+            operator_webhook_url=os.environ.get("OPERATOR_WEBHOOK_URL", ""),
+            pro_payment_instructions=os.environ.get("PRO_PAYMENT_INSTRUCTIONS", "").strip()[:1000],
+            rate_limit_key_per_minute=_int("RATE_LIMIT_KEY_PER_MINUTE", 1200),
+            rate_limit_ip_per_minute=_int("RATE_LIMIT_IP_PER_MINUTE", 120),
+            runs_per_day_per_project=_int("RUNS_PER_DAY_PER_PROJECT", 200_000),
+            streams_per_ip=_int("STREAMS_PER_IP", 3),
+            streams_total=_int("STREAMS_TOTAL", 200),
+            admin_emails=os.environ.get("ADMIN_EMAILS", ""),
+            email_provider=os.environ.get("EMAIL_PROVIDER", "none").strip().lower() or "none",
+            email_from=os.environ.get("EMAIL_FROM", "").strip(),
+            email_reply_to=os.environ.get("EMAIL_REPLY_TO", "").strip(),
+            email_postal_address=os.environ.get("EMAIL_POSTAL_ADDRESS", "").strip(),
+            smtp_host=os.environ.get("SMTP_HOST", "").strip(),
+            smtp_port=_int("SMTP_PORT", 587),
+            smtp_user=os.environ.get("SMTP_USER", ""),
+            smtp_password=os.environ.get("SMTP_PASSWORD", ""),
+            smtp_starttls=os.environ.get("SMTP_STARTTLS", "true").strip().lower() not in ("0", "false", "no"),
+            resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
+            email_daily_limit=_int("EMAIL_DAILY_LIMIT", 200),
+            email_per_recipient_daily=_int("EMAIL_PER_RECIPIENT_DAILY", 5),
         )
+
+    @property
+    def admin_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.admin_emails.split(",") if e.strip())
+
+    @property
+    def is_public(self) -> bool:
+        """Served over https: a real deployment, not a laptop."""
+        return self.public_url.strip().lower().startswith("https://")
+
+    @property
+    def is_local(self) -> bool:
+        """PUBLIC_URL points at this machine (and no DOMAIN is set): a laptop, not a server."""
+        host = (urlsplit(self.public_url.strip()).hostname or "").lower()
+        return not self.domain and host in ("localhost", "127.0.0.1", "::1")
+
+
+MIN_SECRET_KEY_LENGTH = 32
+EMAIL_PROVIDERS = ("none", "log", "smtp", "resend")
+
+
+class UnsafeSettings(RuntimeError):
+    """The settings would run a public server unsafely; the process refuses to start."""
+
+
+def startup_problems(settings: Settings) -> list[str]:
+    """What makes these settings unsafe to serve with. Empty when they are fine.
+
+    A SECRET_KEY, when set, must be long enough to resist guessing (it signs sign-in cookies and
+    protects stored provider keys). On a public (https) server it is required, and the development
+    switches that skip sign-in or the private-address check are refused."""
+    problems = []
+    if settings.secret_key and len(settings.secret_key) < MIN_SECRET_KEY_LENGTH:
+        problems.append(f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters "
+                        "(generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\")")
+    if settings.is_public:
+        if not settings.secret_key:
+            problems.append("SECRET_KEY is required on a server whose PUBLIC_URL is https")
+        if settings.allow_private_urls:
+            problems.append("ALLOW_PRIVATE_URLS lets projects make this server call its own network; "
+                            "it is refused when PUBLIC_URL is https")
+    if settings.demo_project_id and settings.is_public and not settings.demo_project_is_synthetic:
+        problems.append("DEMO_PROJECT_ID makes one project's prompts and answers readable by anyone without signing in; on a public server it "
+                        "is refused unless DEMO_PROJECT_IS_SYNTHETIC=true confirms that project holds only sample data")
+    problems.extend(demo_org_config_problems(settings))
+    if settings.dev_login and (settings.is_public or not settings.is_local):
+        problems.append("DEV_LOGIN lets anyone sign in as any email; it is refused when PUBLIC_URL is https, "
+                        "when DOMAIN is set, or when PUBLIC_URL is not localhost")
+    problems.extend(email_problems(settings))
+    return problems
+
+
+def demo_org_config_problems(settings: Settings) -> list[str]:
+    """The sample-company settings that are unsafe. The data checks (flagged made-up, every member address ends in example.invalid) need the
+    database, so they live in auth/portal_demo.py and run when the server first serves the sample and every time a visitor starts one."""
+    if not settings.demo_org_id:
+        return []
+    import uuid
+
+    problems = []
+    try:
+        uuid.UUID(settings.demo_org_id)
+    except ValueError:
+        problems.append("DEMO_ORG_ID must be the id of the sample company (a long id made of letters, digits and dashes)")
+    if settings.is_public and not settings.demo_org_is_synthetic:
+        problems.append("DEMO_ORG_ID lets anyone look at one company's figures without signing in; on a public server it is refused "
+                        "unless DEMO_ORG_IS_SYNTHETIC=true confirms that company holds only made-up data")
+    return problems
+
+
+def email_problems(settings: Settings) -> list[str]:
+    """Email settings that would send mail wrongly. A provider name nobody knows is refused everywhere; a public server that sends
+    real mail also needs a sender address and a postal address (printed in the footer of non-transactional mail)."""
+    problems = []
+    provider = settings.email_provider
+    if provider not in EMAIL_PROVIDERS:
+        problems.append(f"EMAIL_PROVIDER must be one of {', '.join(EMAIL_PROVIDERS)} (got '{provider}')")
+        return problems
+    if provider in ("smtp", "resend") and settings.is_public:
+        from email.utils import parseaddr  # imported here: the standard library's email package is not needed otherwise
+
+        if "@" not in parseaddr(settings.email_from)[1]:
+            problems.append(f"EMAIL_PROVIDER={provider} on a public server needs EMAIL_FROM, a sender address on your own domain")
+        if not settings.email_postal_address:
+            problems.append(f"EMAIL_PROVIDER={provider} on a public server needs EMAIL_POSTAL_ADDRESS, which is printed in the footer of "
+                            "non-transactional emails")
+        if provider == "smtp" and not settings.smtp_host:
+            problems.append("EMAIL_PROVIDER=smtp needs SMTP_HOST")
+        if provider == "resend" and not settings.resend_api_key:
+            problems.append("EMAIL_PROVIDER=resend needs RESEND_API_KEY")
+    return problems
+
+
+def check_startup(settings: Settings | None = None) -> None:
+    """Raise UnsafeSettings listing every problem (the API and the scheduler call this first)."""
+    problems = startup_problems(settings or get_settings())
+    if problems:
+        raise UnsafeSettings("Refusing to start: " + "; ".join(problems))
 
 
 def get_settings() -> Settings:

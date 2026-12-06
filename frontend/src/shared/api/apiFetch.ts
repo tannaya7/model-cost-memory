@@ -79,14 +79,15 @@ function describeDetail(detail: unknown): string {
 }
 
 /** Relative paths only (e.g. "/v1/jobs"), so the app works from the same origin as the API. */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   const headers = new Headers(init.headers);
   const key = getApiKey();
   if (key && !headers.has("X-API-Key")) {
     headers.set("X-API-Key", key);
   }
   const project = getActiveProject();
-  if (project && !headers.has("X-Project-Id")) {
+  const remembered = Boolean(project) && !headers.has("X-Project-Id");
+  if (remembered) {
     headers.set("X-Project-Id", project);
   }
   if (init.body && !headers.has("Content-Type")) {
@@ -105,6 +106,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     }
   }
 
+  // The project this browser remembered is not one of this account's (it was deleted, or another account was used here before):
+  // forget it and ask again once, so the screen shows the account's own project instead of a "not found".
+  if (res.status === 404 && remembered && !retried && /No such project among yours/i.test(typeof body === "string" ? body : JSON.stringify(body ?? ""))) {
+    setActiveProject("");
+    return apiFetch<T>(path, init, true);
+  }
+
   if (!res.ok) {
     const detail =
       body && typeof body === "object" && "detail" in body
@@ -118,3 +126,40 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   return body as T;
 }
+
+export interface Download {
+  blob: Blob;
+  filename: string;
+  rows: number;
+  /** How many text values the server prefixed with an apostrophe so a spreadsheet would not run them as formulas. */
+  neutralized: number;
+}
+
+/** GET a file (a CSV). Sends the same key and project as apiFetch and fails the same way (a refusal is an ApiError with its reason). */
+export async function apiDownload(path: string): Promise<Download> {
+  const headers = new Headers();
+  const key = getApiKey();
+  if (key) headers.set("X-API-Key", key);
+  const project = getActiveProject();
+  if (project) headers.set("X-Project-Id", project);
+  const res = await fetch(path, { headers, credentials: "same-origin" });
+  if (!res.ok) {
+    const text = await res.text();
+    let body: unknown = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = text;
+    }
+    const detail = body && typeof body === "object" && "detail" in body ? describeDetail((body as { detail: unknown }).detail) : res.statusText;
+    throw new ApiError(res.status, detail || `Request failed (${res.status})`, body);
+  }
+  const named = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "");
+  return {
+    blob: await res.blob(),
+    filename: named?.[1] ?? "export.csv",
+    rows: Number(res.headers.get("X-Export-Rows") ?? 0),
+    neutralized: Number(res.headers.get("X-Export-Neutralized") ?? 0),
+  };
+}
+

@@ -45,8 +45,7 @@ def family_key(model: str, model_version: str) -> str:
 async def current_versions(session: AsyncSession, job_id=None) -> dict[tuple, str]:
     """For every (job, model family), or only one job's: the version production is using now."""
     query = select(Run.job_id, Run.model, Run.model_version, Run.run_kind, func.max(Run.created_at))
-    if job_id is not None:
-        query = query.where(Run.job_id == job_id)
+    query = query.where(Run.job_id == job_id) if job_id is not None else query.where(Run.job_id.is_not(None))
     rows = (
         await session.execute(query.group_by(Run.job_id, Run.model, Run.model_version, Run.run_kind))
     ).all()

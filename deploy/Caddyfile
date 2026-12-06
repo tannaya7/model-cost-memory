@@ -1,27 +1,60 @@
 # Caddy: automatic HTTPS (Let's Encrypt), the web app, and the API on one origin.
-# DOMAIN is set in .env (for example mcm.example.xyz). Both A/AAAA records must point at this server.
+# DOMAIN is set in .env (for example tokenheron.example.xyz). Both A/AAAA records must point at this server.
 {$DOMAIN} {
 	encode gzip
 
 	# The API and sign-in. flush_interval -1 turns off buffering so Server-Sent Events arrive live.
-	@api path /v1/* /auth/* /healthz
+	@api path /v1/* /auth/* /healthz /healthz/*
 	handle @api {
+		# Refuse oversized bodies before they reach the API (which also checks: ratelimit.py, 5 MB).
+		request_body {
+			max_size 5MB
+		}
 		reverse_proxy api:8000 {
 			flush_interval -1
 		}
 	}
 
-	# Everything else is the built web app (frontend/dist). Unknown paths fall back to index.html
-	# so client-side routes such as /runs work when reloaded.
+	# Everything else is the built web app (frontend/dist). Three cases, in this order:
+	#   1. a real file (assets, favicon, the _proto folder): served as it is;
+	#   2. an address the app really has (the @app_route list below): index.html with status 200, so
+	#      client-side routes such as /demo/company/x/home work when reloaded;
+	#   3. anything else: the same index.html (so the friendly "We could not find that page" screen
+	#      shows) but with status 404, which tells search engines and link checkers the page is not there.
+	# The @app_route list mirrors frontend/src/App.tsx. scripts/check_spa_routes.py fails CI when a route
+	# in the router is missing here, so add a route in both places. (Query strings are not part of the path.)
+	# Needs Caddy 2.7 or newer for "status" in file_server (docker compose exec caddy caddy version).
 	handle {
 		root * /srv/frontend
-		try_files {path} /index.html
-		file_server
+		@real_file file {
+			try_files {path}
+		}
+		handle @real_file {
+			file_server
+		}
+		@app_route path_regexp ^/(|signin|key|projects|projects/new|projects/[^/]+|welcome|company/new|company/[^/]+|company/[^/]+/(overview|teams|sizing|home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|join/[^/]+|demo|demo/company/[^/]+|demo/company/[^/]+/(home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|p/[^/]+(/.*)?|jobs|jobs/[^/]+|models|compare|budget|agents|costs|planner|coverage|activity|settings|retest|retest/[^/]+|runs|alerts|news|flow|spend|history|limits)/?$
+		handle @app_route {
+			rewrite * /index.html
+			file_server
+		}
+		handle {
+			rewrite * /index.html
+			file_server {
+				status 404
+			}
+		}
 	}
 
+	# The web app loads everything from this origin (no CDNs, no third-party scripts), so the policy can be
+	# strict: no other site may run script here or show the app in a frame. Inline styles stay allowed
+	# because the charts and animations set them; inline scripts do not.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
 	}
 }

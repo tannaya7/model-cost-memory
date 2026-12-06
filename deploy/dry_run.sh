@@ -32,18 +32,26 @@ api() { curl --fail-with-body --silent --show-error --insecure "https://localhos
 echo "--- the web app is served, and client-side routes fall back to it"
 curl --fail --silent --insecure https://localhost/ | grep -q '<div id="root">'
 curl --fail --silent --insecure https://localhost/runs | grep -q '<div id="root">'
+curl --fail --silent --insecure https://localhost/demo/company/x/home | grep -q '<div id="root">'
+# A real route answers 200; a junk address answers 404 but still shows the friendly page (same index.html).
+[ "$(curl --silent --insecure -o /dev/null -w '%{http_code}' https://localhost/signin)" = 200 ]
+[ "$(curl --silent --insecure -o /dev/null -w '%{http_code}' https://localhost/no-such-page)" = 404 ]
+curl --silent --insecure https://localhost/no-such-page | grep -q '<div id="root">'
 curl --silent --insecure -o /dev/null -D - https://localhost/ | grep -qi '^strict-transport-security'
 echo "--- the API answers through Caddy"
 api /healthz
 
+# The model must be one the catalog still lists as in service. gemini-2.5-flash was used before, but Google's earliest
+# shutdown date for it (1 Dec 2026) passed, so the engine rightly calls it RETIRED ("never recommended") and the verdict became
+# INSUFFICIENT_EVIDENCE. That is the date moving, not a code change: use a current model so this check does not age out.
 echo "--- define a job and record 30 runs"
 api /v1/jobs -X POST -H 'content-type: application/json' -d '{"name": "invoice-extract",
   "check_kind": "ANSWER_KEY", "check_config": {"fields": ["total"]}}' > /dev/null
 for i in $(seq 1 30); do
   total=$([ "$i" -le 27 ] && echo 120.5 || echo 99)   # 27 pass, 3 fail
   api /v1/runs -X POST -H 'content-type: application/json' -d "{\"run_id\": \"$(cat /proc/sys/kernel/random/uuid)\",
-    \"job\": \"invoice-extract\", \"prompt\": \"Invoice $i: extract the total\", \"model\": \"gemini-2.5-flash\",
-    \"model_version\": \"gemini-2.5-flash\", \"provider\": \"gemini\", \"tokens_in\": 400, \"tokens_out\": 40,
+    \"job\": \"invoice-extract\", \"prompt\": \"Invoice $i: extract the total\", \"model\": \"gemini-4-hydrogen\",
+    \"model_version\": \"gemini-4-hydrogen\", \"provider\": \"gemini\", \"tokens_in\": 400, \"tokens_out\": 40,
     \"output\": \"{\\\"total\\\": $total}\", \"expected\": {\"total\": 120.5}}" > /dev/null
 done
 
@@ -62,8 +70,8 @@ started=$(date +%s.%N)
 elapsed() { python3 -c 'import sys, time; print(f"{time.time() - float(sys.argv[1]):.1f}")' "$started"; }
 for i in $(seq 31 40); do
   api /v1/runs -X POST -H 'content-type: application/json' -d "{\"run_id\": \"$(cat /proc/sys/kernel/random/uuid)\",
-    \"job\": \"invoice-extract\", \"prompt\": \"Invoice $i: extract the total\", \"model\": \"gemini-2.5-flash\",
-    \"model_version\": \"gemini-2.5-flash\", \"provider\": \"gemini\", \"output\": \"{\\\"total\\\": 120.5}\",
+    \"job\": \"invoice-extract\", \"prompt\": \"Invoice $i: extract the total\", \"model\": \"gemini-4-hydrogen\",
+    \"model_version\": \"gemini-4-hydrogen\", \"provider\": \"gemini\", \"output\": \"{\\\"total\\\": 120.5}\",
     \"expected\": {\"total\": 120.5}}" > /dev/null
 done
 until [ "$(api '/v1/runs?job=invoice-extract&limit=200' | python3 -c \
@@ -91,7 +99,7 @@ fi
 
 echo "--- backup and restore (deploy/README.md: proving the backups work)"
 ./deploy/backup.sh
-./deploy/restore.sh "$(ls -t backups/mcm-*.dump | head -1)" | tee /tmp/restore.log
+./deploy/restore.sh "$(ls -t backups/tokenheron-*.dump | head -1)" | tee /tmp/restore.log
 grep -q '^runs: 40$' /tmp/restore.log
 
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -v '<none>'

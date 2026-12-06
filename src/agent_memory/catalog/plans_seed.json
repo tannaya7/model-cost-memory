@@ -1,0 +1,97 @@
+{
+  "_note": "Dated default plan catalog for the plan advisor. Only rows with a price here were read from the provider's page on 2026-12-02 (docs/company_portal/02_plan_advisor.md section 2). Rows with fee_usd_month null are NOT verified: the admin types the price. Re-check every price before it ships as a default; prices change. allowance_usd_month is a published dollar figure (Copilot AI credits, 1 credit = $0.01); every other allowance is unpublished and is estimated from the admin's own readings.",
+  "as_of": "2026-12-02",
+  "plans": [
+    {
+      "plan_id": "claude_pro", "provider": "anthropic", "name": "Claude Pro", "seat_kind": "individual",
+      "fee_usd_month": 20, "fee_note": "Monthly price. Annual billing shows $17 a month ($200 up front).",
+      "multiple_of_reference": 1, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "list 2026-12-02", "source_url": "https://claude.com/pricing", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "claude_max_5x", "provider": "anthropic", "name": "Claude Max", "seat_kind": "individual",
+      "fee_usd_month": 100, "fee_note": "Monthly only. Shown as 5 times the Pro usage.",
+      "multiple_of_reference": 5, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "list 2026-12-02", "source_url": "https://claude.com/pricing", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "claude_team_standard", "provider": "anthropic", "name": "Claude Team standard seat", "seat_kind": "team_standard",
+      "fee_usd_month": 25, "fee_note": "Monthly price per seat. Annual billing shows $20. Usage is 'more than Pro' and is not quantified, so its size is unknown.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 2, "max_seats": 150,
+      "source_label": "list 2026-12-02", "source_url": "https://claude.com/pricing", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "claude_team_premium", "provider": "anthropic", "name": "Claude Team premium seat", "seat_kind": "team_premium",
+      "fee_usd_month": 125, "fee_note": "Monthly price per seat. Annual billing shows $100. Shown as 5 times a standard seat, not 5 times Pro, so its size against Pro is unknown.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 2, "max_seats": 150,
+      "source_label": "list 2026-12-02", "source_url": "https://claude.com/pricing", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "copilot_pro", "provider": "github", "name": "Copilot Pro", "seat_kind": "individual",
+      "fee_usd_month": 10, "fee_note": "Includes $15 of AI credits a month. Extra usage is a dollar budget at $0.01 per credit.",
+      "multiple_of_reference": null, "allowance_usd_month": 15, "allowance_source": "published",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "list 2026-12-02", "source_url": "https://github.com/features/copilot/plans", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "copilot_pro_plus", "provider": "github", "name": "Copilot Pro+", "seat_kind": "individual",
+      "fee_usd_month": 39, "fee_note": "Includes $70 of AI credits a month.",
+      "multiple_of_reference": null, "allowance_usd_month": 70, "allowance_source": "published",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "list 2026-12-02", "source_url": "https://github.com/features/copilot/plans", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "copilot_max", "provider": "github", "name": "Copilot Max", "seat_kind": "individual",
+      "fee_usd_month": 100, "fee_note": "Includes $200 of AI credits a month.",
+      "multiple_of_reference": null, "allowance_usd_month": 200, "allowance_source": "published",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "list 2026-12-02", "source_url": "https://github.com/features/copilot/plans", "as_of": "2026-12-02", "label": null
+    },
+    {
+      "plan_id": "claude_enterprise", "provider": "anthropic", "name": "Claude Enterprise", "seat_kind": "enterprise",
+      "fee_usd_month": null, "fee_note": "Not verified: the page was unclear. Minimum 20 seats was shown.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 20, "max_seats": null,
+      "source_label": "type the price", "source_url": "https://claude.com/pricing", "as_of": null, "label": "type the price"
+    },
+    {
+      "plan_id": "chatgpt_plus", "provider": "openai", "name": "ChatGPT Plus", "seat_kind": "individual",
+      "fee_usd_month": null, "fee_note": "Not verified: the page showed no price.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "type the price", "source_url": "https://chatgpt.com/pricing", "as_of": null, "label": "type the price"
+    },
+    {
+      "plan_id": "chatgpt_pro", "provider": "openai", "name": "ChatGPT Pro", "seat_kind": "individual",
+      "fee_usd_month": null, "fee_note": "Not verified: the page showed no price.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "type the price", "source_url": "https://chatgpt.com/pricing", "as_of": null, "label": "type the price"
+    },
+    {
+      "plan_id": "chatgpt_business", "provider": "openai", "name": "ChatGPT Business", "seat_kind": "team_standard",
+      "fee_usd_month": null, "fee_note": "Not verified: the page showed no price. Minimum 2 users was shown.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 2, "max_seats": null,
+      "source_label": "type the price", "source_url": "https://chatgpt.com/pricing", "as_of": null, "label": "type the price"
+    },
+    {
+      "plan_id": "google_ai_pro", "provider": "google", "name": "Google AI Pro", "seat_kind": "individual",
+      "fee_usd_month": null, "fee_note": "Not verified: the page showed no price. Personal accounts only.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "type the price", "source_url": "https://one.google.com/about/google-ai-plans/", "as_of": null, "label": "type the price"
+    },
+    {
+      "plan_id": "cursor", "provider": "cursor", "name": "Cursor", "seat_kind": "individual",
+      "fee_usd_month": null, "fee_note": "Not verified: the pricing page could not be read.",
+      "multiple_of_reference": null, "allowance_usd_month": null, "allowance_source": "unknown",
+      "min_seats": 1, "max_seats": null,
+      "source_label": "type the price", "source_url": null, "as_of": null, "label": "type the price"
+    }
+  ]
+}

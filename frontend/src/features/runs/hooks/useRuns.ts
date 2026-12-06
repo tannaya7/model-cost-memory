@@ -6,6 +6,8 @@ export interface RunsFiltersState {
   model?: string;
   outcome?: string;
   recommendation?: string;
+  sort?: "newest" | "tokens" | "cost";
+  days?: number;
 }
 
 export function useRuns(filters: RunsFiltersState) {
@@ -17,6 +19,8 @@ export function useRuns(filters: RunsFiltersState) {
         model: filters.model || undefined,
         outcome: filters.outcome && filters.outcome !== "ALL" ? filters.outcome : undefined,
         recommendation: filters.recommendation,
+        sort: filters.sort,
+        days: filters.days,
         limit: 50,
         cursor: pageParam ?? undefined,
       }),

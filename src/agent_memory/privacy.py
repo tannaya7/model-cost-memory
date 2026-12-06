@@ -36,6 +36,21 @@ def _short(value: Any) -> str | None:
     return None if value is None else str(value)[:MAX_FIELD_CHARS]
 
 
+SAMPLE_CHARS = 500
+
+
+def sample_text(prompt: str | None) -> str | None:
+    """A short example of a group's text for the person naming it, or None when the app sent no text. In the default privacy mode the
+    recorder sends only a bracketed placeholder such as "[not sent]", which is not text. Whitespace is collapsed and the result cut
+    at 500 characters."""
+    if not prompt:
+        return None
+    collapsed = " ".join(prompt[:4 * SAMPLE_CHARS].split())
+    if not collapsed or (collapsed.startswith("[") and collapsed.endswith("]") and len(collapsed) <= 80):
+        return None
+    return collapsed[:SAMPLE_CHARS]
+
+
 def sanitize_tool_calls(calls: list[Any] | None, *, keep_arguments: bool = False) -> list[dict[str, Any]] | None:
     """Reduce tool calls to their names and ids (and arguments only when `keep_arguments`)."""
     if calls is None:
@@ -48,6 +63,13 @@ def sanitize_tool_calls(calls: list[Any] | None, *, keep_arguments: bool = False
         if name is None and call_id is None:
             continue
         entry: dict[str, Any] = {"name": name, "id": call_id}
+        # Where an MCP call came from, kept as labels only: the server the provider named, that the provider (not just
+        # the tool's name) said so, and whether the call failed. Never the arguments or the result.
+        server = _short(call.get("server"))
+        if server and call.get("source") == "provider":
+            entry["server"], entry["source"] = server, "provider"
+        if isinstance(call.get("failed"), bool):
+            entry["failed"] = call["failed"]
         if keep_arguments:
             arguments = _first(call, _ARGUMENT_KEYS)
             if arguments is not None:
