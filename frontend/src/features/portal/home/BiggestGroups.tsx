@@ -31,6 +31,7 @@ export function BiggestGroups({ groups, smallerUsd }: { groups: BiggestGroup[]; 
                   <span className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 break-words font-semibold text-ink">
                       {g.name}
+                      {g.spike_note && <span title={g.spike_note} className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-semibold text-warn">Higher than usual</span>}
                       {g.includes_smaller_groups && <span className="ml-1 text-[12px] font-normal text-dim">({HOME.biggest.includes})</span>}
                     </span>
                     <span className="tabular shrink-0 text-ink">{usd(g.spend_usd)} <span className="text-dim">({wholePct(g.share)})</span></span>

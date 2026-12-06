@@ -101,7 +101,7 @@ export function ManagerScreen() {
                   <li key={c.group_id}>
                     {isShown(c.published) ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-rule px-3 py-2">
-                        <span className="min-w-0 break-words text-sm font-semibold text-ink">{c.name}</span>
+                        <span className="min-w-0 break-words text-sm font-semibold text-ink">{c.name}{c.trend?.spike && <span title={c.trend.note ?? undefined} className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-semibold text-warn">Higher than usual</span>}</span>
                         <span className="tabular text-sm text-ink">{usd(c.published.figures.cost_usd)}</span>
                         <Link className="text-sm font-semibold text-accent hover:underline" to={`${base}/tree?node=${encodeURIComponent(c.group_id)}`}>{MANAGER.open}<span className="sr-only"> {c.name}</span></Link>
                       </div>

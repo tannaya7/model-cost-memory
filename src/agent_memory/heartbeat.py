@@ -47,6 +47,7 @@ INTERVALS = {
     "token-burst": timedelta(hours=1),
     "limit-alerts": timedelta(hours=1),
     "call-outliers": timedelta(hours=1),
+    "trend-refresh": timedelta(hours=1),
     "budget-alerts": timedelta(hours=1),  # checked every hour since the budget forecast work
     "model-notices": timedelta(days=1),
     "retirement-alerts": timedelta(days=1),

@@ -240,8 +240,8 @@ app.include_router(orgs_routes.router)
 app.include_router(privacy_routes.router)
 app.include_router(teams_routes.router)
 # The company portal (docs/company_portal/06_master_plan.md): the company layout is built; the other routers are stubs that answer 501 until their lane fills them.
-from .auth import portal_advisor, portal_analytics, portal_demo, portal_join, portal_managers, tree_routes  # noqa: E402
-for _portal_router in (tree_routes.router, portal_analytics.router, portal_advisor.router, portal_managers.router, portal_join.router, portal_demo.router):
+from .auth import portal_advisor, portal_alert_controls, portal_analytics, portal_demo, portal_join, portal_managers, tree_routes  # noqa: E402
+for _portal_router in (tree_routes.router, portal_analytics.router, portal_alert_controls.router, portal_advisor.router, portal_managers.router, portal_join.router, portal_demo.router):
     app.include_router(_portal_router)
 app.include_router(otlp_routes.router)
 app.include_router(email_routes.router)

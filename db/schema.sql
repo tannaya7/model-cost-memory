@@ -871,3 +871,35 @@ ALTER TABLE projects ADD COLUMN seat_org_id UUID REFERENCES organisations(org_id
 CREATE UNIQUE INDEX uq_projects_seat ON projects (owner_user_id, seat_org_id) WHERE kind = 'seat' AND seat_org_id IS NOT NULL;
 ALTER TABLE org_invites ADD COLUMN token_enc TEXT;          -- the invite token, encrypted, so the link can be shown again (0056)
 ALTER TABLE org_invites ADD COLUMN refreshed_at TIMESTAMPTZ;
+
+CREATE TABLE org_notification_settings (            -- which in-app heads-up kinds a company turned off, and its digest wish (0059)
+    org_id     UUID PRIMARY KEY REFERENCES organisations(org_id) ON DELETE CASCADE,
+    kinds_off  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    digest     TEXT NOT NULL DEFAULT 'off' CONSTRAINT org_notification_settings_digest_check CHECK (digest IN ('off','daily','weekly')),
+    updated_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE org_alert_mutes (                      -- a heads-up snoozed until a time, or a whole kind muted (0059)
+    mute_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id     UUID NOT NULL REFERENCES organisations(org_id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    group_id   UUID REFERENCES teams(team_id) ON DELETE CASCADE,
+    mode       TEXT NOT NULL CONSTRAINT org_alert_mutes_mode_check CHECK (mode IN ('snooze','mute')),
+    until      TIMESTAMPTZ,
+    created_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT org_alert_mutes_until_check CHECK ((mode = 'snooze') = (until IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_org_alert_mutes ON org_alert_mutes (org_id, kind, mode, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid));
+
+
+CREATE TABLE group_daily_trends (                    -- daily list-price spend and calls per company group (0058)
+    org_id       UUID NOT NULL REFERENCES organisations(org_id) ON DELETE CASCADE,
+    group_id     UUID NOT NULL REFERENCES teams(team_id) ON DELETE CASCADE,
+    day          DATE NOT NULL,
+    spend        NUMERIC(14,4) NOT NULL DEFAULT 0 CONSTRAINT group_daily_trends_spend_check CHECK (spend >= 0),
+    calls        INT NOT NULL DEFAULT 0 CONSTRAINT group_daily_trends_calls_check CHECK (calls >= 0),
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_group_daily_trends PRIMARY KEY (group_id, day)
+);
+CREATE INDEX idx_group_daily_trends_org_day ON group_daily_trends (org_id, day DESC);

@@ -28,7 +28,7 @@ export type SpendSeries = {
   points: SeriesPoint[];
 };
 
-export type BiggestGroupShown = GroupRef & { spend_usd: number; share: number; includes_smaller_groups: boolean };
+export type BiggestGroupShown = GroupRef & { spend_usd: number; share: number; includes_smaller_groups: boolean; spike_note?: string | null };
 export type BiggestGroup = GroupRef & Hidable<Omit<BiggestGroupShown, "id" | "name">>;
 
 export type NextStepKind = "invites_not_joined" | "plan_too_small" | "plan_too_big" | "no_cap" | "group_not_connected" | "notice_not_read";

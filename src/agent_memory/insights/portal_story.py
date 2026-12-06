@@ -191,6 +191,8 @@ async def build(session: AsyncSession, org_id: uuid.UUID, done: Combined, now: d
     alerts = _plan_alerts(done, advice, now)
     alerts += await _limit_alerts(session, done, daily, now, {a.group_id for a in alerts if a.kind == "over_weekly_limit"})
     alerts += _spikes(done, daily, now)
+    from . import portal_trends  # a group's last 3 days against its own usual 14 (new, from the daily trends table)
+    alerts += await portal_trends.trend_alerts(session, org_id, done, now, {a.group_id for a in alerts if a.kind == "spend_spike"})
     story = Story(advice, sorted(alerts, key=lambda x: (x.severity != "act", -x.at.timestamp())))
     _CACHE[org_id] = (time.monotonic(), story)
     return story

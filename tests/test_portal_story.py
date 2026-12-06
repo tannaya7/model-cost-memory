@@ -110,8 +110,8 @@ async def test_an_employee_is_refused_the_alerts_and_the_home_page(web):
 EMPLOYEE_OPEN = ("/me", "/me/usage", "/me/team", "/privacy", "/notice", "/connect-line")
 EMPLOYEE_REFUSED = ("/tree", "/advisor", "/accounts", "/members", "/overview", "/savings", "/breakdown", "/models/mix", "/alerts", "/home",
                     "/invites", "/advisor/scenarios", "/advisor/snapshots", "/managers", "/events", "/teams")
-MANAGER_OPEN = ("/overview", "/savings", "/home", "/tree", "/breakdown", "/models/mix", "/alerts", "/members", "/invites", "/advisor", "/accounts", "/me", "/privacy")
-MANAGER_REFUSED = ("/advisor/scenarios", "/managers", "/events", "/teams", "/rollups", "/breakdown/export.csv", "/notifications")
+MANAGER_OPEN = ("/overview", "/savings", "/home", "/tree", "/breakdown", "/models/mix", "/alerts", "/members", "/invites", "/advisor", "/accounts", "/me", "/privacy", "/notifications")
+MANAGER_REFUSED = ("/advisor/scenarios", "/managers", "/events", "/teams", "/rollups", "/breakdown/export.csv")
 ADMIN_OPEN = ("/home", "/tree", "/breakdown", "/models/mix", "/alerts", "/members", "/invites", "/advisor", "/accounts", "/overview", "/managers", "/teams")
 
 

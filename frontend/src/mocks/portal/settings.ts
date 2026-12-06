@@ -35,10 +35,24 @@ export const mustAccept = (org: string): boolean => {
   return isMockMode() && org === "northwind" && as === "employee";
 };
 export const acceptNotice = (org: string) => { accepted.add(org); const m = modeFor(org); if (m.still_to_accept) m.still_to_accept -= 1; };
-const notifs = new Map<string, { email_alerts: boolean; weekly_summary: boolean; limit_warnings: boolean }>();
-const notifFor = (org: string) => {
-  if (!notifs.has(org)) notifs.set(org, { email_alerts: true, weekly_summary: true, limit_warnings: true });
-  return notifs.get(org) as { email_alerts: boolean; weekly_summary: boolean; limit_warnings: boolean };
+type Notif = { kinds: Array<{ kind: string; label: string; help: string; on: boolean }>; digest: "off" | "daily" | "weekly"; where: string; can_edit: boolean };
+const KINDS: Array<[string, string, string]> = [
+  ["spend_spike", "Spending jumped", "A group spent about three times a usual day on one day."],
+  ["plan_too_small", "A plan looks too small", "A group's use is close to or above what its plan covers."],
+  ["plan_too_big", "A plan looks too big", "A group pays for more than it uses, so a cheaper plan could save money."],
+  ["over_weekly_limit", "Weekly plan limit passed", "A group went over its weekly plan limit, often or last week."],
+  ["limit_used_up", "Weekly limit used up", "A group has used all of its weekly limit."],
+  ["limit_running_low", "Weekly limit running low", "A group may use up its weekly limit before it resets."],
+  ["budget", "Spending limit warning", "A project is close to the spending limit you set."],
+  ["model_retiring", "A model is being shut down", "A model your tasks use is about to be shut down."],
+];
+const notifs = new Map<string, Notif>();
+const notifFor = (org: string): Notif => {
+  if (!notifs.has(org)) {
+    notifs.set(org, { kinds: KINDS.map(([kind, label, help]) => ({ kind, label, help, on: true })), digest: "off", can_edit: true,
+      where: "Heads-ups show in the app: on the Home page and on the Heads-ups page. Nothing is sent by email." });
+  }
+  return notifs.get(org) as Notif;
 };
 export const resetSettingsMock = () => (modes.clear(), notifs.clear(), accepted.clear());
 
@@ -79,8 +93,11 @@ export const settingsHandlers = [
     const org = String(params.org);
     const blocked = await gate(org);
     if (blocked) return blocked;
-    Object.assign(notifFor(org), await request.json());
-    return HttpResponse.json(notifFor(org));
+    const b = (await request.json()) as { kinds?: Record<string, boolean>; digest?: Notif["digest"] };
+    const n = notifFor(org);
+    for (const k of n.kinds) if (b.kinds && k.kind in b.kinds) k.on = b.kinds[k.kind];
+    if (b.digest) n.digest = b.digest;
+    return HttpResponse.json(n);
   }),
   http.get("*/v1/organisations/:org/events", async ({ params }) => (await gate(String(params.org))) ?? HttpResponse.json(params.org === "emptyhistory" ? [] : EVENTS)),
   http.put("*/v1/plans/catalog", async ({ request }) => {

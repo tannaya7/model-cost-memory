@@ -194,7 +194,7 @@ def _fill(value, o, g):
 
 
 # The routes that still answer 501 (every other entry in STUBS was filled by its lane and is covered by that lane's own tests).
-STILL_STUBS = {("GET", "/v1/organisations/{o}/notifications"), ("PUT", "/v1/organisations/{o}/notifications")}
+STILL_STUBS: set = set()  # notifications was the last one: it now has its own tests (test_alert_controls.py)
 
 
 async def test_every_stub_route_answers_501_in_plain_words(client):

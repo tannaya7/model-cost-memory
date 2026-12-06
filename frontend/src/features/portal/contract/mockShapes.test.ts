@@ -10,8 +10,7 @@ afterAll(() => server.close());
 
 /** The browser-only sample site and the real server must answer in the SAME shapes. */
 describe("the sample site answers in the real server's shapes", () => {
-  // Notifications are not built on the server yet (501): there is no real shape to copy.
-  for (const [name, path] of Object.entries(ROUTES).filter(([n]) => n !== "notifications")) {
+  for (const [name, path] of Object.entries(ROUTES)) {
     it(`${name}`, async () => {
       const res = await fetch(`http://localhost/v1/organisations/northwind/${path}${name === "home" || name === "advisor" || name === "models_mix" || name === "me_usage" ? "?period=30d" : name === "breakdown" ? "?by=team" : ""}`);
       expect(res.status, `${path} is not answered by the sample site`).toBe(200);

@@ -83,12 +83,14 @@ describe("Settings", () => {
     expect(screen.getByRole("button", { name: "Switch to Small company mode" })).toBeDisabled();
     expect(screen.queryByTestId("owner-switch")).toBeNull();
   });
-  it("notifications: email shown as not set up yet with the reason", async () => {
+  it("notifications: heads-ups are in the app only, a kind can be switched off and a summary chosen", async () => {
     show("admin");
     await tab("Notifications");
-    expect(await screen.findByText("Email: not set up yet")).toBeInTheDocument();
-    expect(screen.getByText(/Sending email is not switched on/)).toBeInTheDocument();
-    const sw = await screen.findByRole("switch", { name: "Send a summary every Monday" });
+    expect(await screen.findByText("In the app only")).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing is sent by email/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Every week" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Every week" })).toHaveAttribute("aria-pressed", "true"));
+    const sw = await screen.findByRole("switch", { name: "Spending jumped" });
     expect(sw).toHaveAttribute("aria-checked", "true");
     await userEvent.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
@@ -144,7 +146,7 @@ describe("Settings: the sample company saves nothing", () => {
     const w = watchDemoWrites(server);
     showDemo("admin");
     await tab("Notifications");
-    const sw = await screen.findByRole("switch", { name: "Send a summary every Monday" });
+    const sw = await screen.findByRole("switch", { name: "Spending jumped" });
     await userEvent.click(sw);
     expect(w.blocked).toEqual([SAMPLE]);
     expect(w.writes).toEqual([]);
@@ -166,7 +168,7 @@ describe("Settings: the sample company saves nothing", () => {
     const w = watchDemoWrites(server);
     show("admin");
     await tab("Notifications");
-    const sw = await screen.findByRole("switch", { name: "Send a summary every Monday" });
+    const sw = await screen.findByRole("switch", { name: "Spending jumped" });
     await userEvent.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
     expect(w.blocked).toEqual([]);

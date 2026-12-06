@@ -1133,3 +1133,43 @@ class PlanAdviceSnapshot(Base):
     inputs_hash: Mapped[str | None] = mapped_column(Text)
     rule_version: Mapped[str | None] = mapped_column(Text)
     applied_at: Mapped[datetime | None] = mapped_column(Timestamp)
+
+
+class GroupDailyTrend(Base):
+    """Daily list-price spend and calls per company group (0058), rebuilt from runs by insights/portal_trends.py. Sums only: no person."""
+
+    __tablename__ = "group_daily_trends"
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("teams.team_id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    spend: Mapped[Decimal] = mapped_column(Numeric(14, 4), server_default=text("0"))
+    calls: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    refreshed_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+
+class OrgNotificationSettings(Base):
+    """Which in-app heads-up kinds a company turned off, and its digest wish (0059). Nothing is emailed."""
+
+    __tablename__ = "org_notification_settings"
+
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"), primary_key=True)
+    kinds_off: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    digest: Mapped[str] = mapped_column(Text, server_default="off")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
+
+
+class OrgAlertMute(Base):
+    """A heads-up snoozed until a time (mode snooze, until set), or a whole kind muted for the company (mode mute, until NULL). Kind, group and
+    times only: no person, no figures (0059)."""
+
+    __tablename__ = "org_alert_mutes"
+
+    mute_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=NEW_UUID)
+    org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organisations.org_id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("teams.team_id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(Text)
+    until: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=NOW)
