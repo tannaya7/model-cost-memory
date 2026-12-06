@@ -7,6 +7,7 @@ import { STATES, TREE } from "../copy";
 import { StackedChart } from "../breakdown/StackedChart";
 import { Explain } from "../shared/Explain";
 import { EmptyPanel, ErrorPanel, HiddenPanel, LoadingPanel } from "../shared/StatePanels";
+import { TrendSpark } from "../shared/TrendSpark";
 import { StatTile } from "../shared/StatTile";
 import { useGroupAnalytics } from "./hooks";
 import { pathTo, type LayoutIndex } from "./model";
@@ -117,6 +118,13 @@ function Shown({ d, group, c }: { d: GroupAnalytics; group: LayoutGroup; c: Comm
           {advisorTo && <Link to={advisorTo} className="text-[13px] font-semibold text-accent-2 underline-offset-2 hover:underline">{TREE.tileSavingLink}</Link>}
         </StatTile>
       </div>
+      {d.trend && d.trend.points.length > 1 && (
+        <div data-part="group-trend" className="flex flex-col gap-1 rounded-[12px] border border-rule px-3 py-2">
+          <span className="text-[13px] font-semibold text-ink">Spend each day, last {d.trend.points.length} days</span>
+          <TrendSpark trend={d.trend} showWords />
+          {d.trend.spike && <span className="text-[13px] font-semibold text-warn">Higher than usual. {d.trend.note}</span>}
+        </div>
+      )}
       {d.published.includes_small_groups && (
         <p className="flex items-center gap-2 text-[13px] text-dim" data-part="includes-small">
           <Pill tone="neutral" icon={false}>{TREE.includesSmallPill}</Pill>

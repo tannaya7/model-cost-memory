@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { configure, screen, waitFor } from "@testing-library/react";
+import { configure, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
 import { portalHandlers } from "../../../mocks/portal";
@@ -95,6 +95,25 @@ describe("Settings", () => {
     await userEvent.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
   });
+  it("Slack or Teams: paste an address, it is never shown again, send a test, disconnect; a wrong address is refused", async () => {
+    show("admin");
+    await tab("Notifications");
+    const box = await screen.findByLabelText("Slack or Teams address");
+    await userEvent.type(box, "https://evil.example.com/hook");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText(/Only Slack \(hooks.slack.com\)/)).toBeInTheDocument();
+    await userEvent.clear(box);
+    await userEvent.type(box, "https://hooks.slack.com/services/T1/B2/secretAB3d");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const on = await screen.findByTestId("chat-connected");
+    expect(on).toHaveTextContent("Connected to Slack");
+    expect(on).toHaveTextContent("ends in AB3d");
+    expect(document.body.textContent).not.toContain("hooks.slack.com/services");
+    await userEvent.click(screen.getByRole("button", { name: "Send test" }));
+    expect(await screen.findByText("Test message sent. Look in your channel.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByLabelText("Slack or Teams address")).toBeInTheDocument();
+  });
   it("plans: a typed price for an unchecked plan, and a bad number is refused", async () => {
     show("admin");
     await tab("Plans and prices");
@@ -173,6 +192,41 @@ describe("Settings: the sample company saves nothing", () => {
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
     expect(w.blocked).toEqual([]);
     expect(w.writes.length).toBeGreaterThan(0);
+    w.stop();
+  });
+  it("join by address: add, copy the line, check, switch on and off", async () => {
+    show("owner");
+    await tab("Join by address");
+    expect(await screen.findByTestId("domain-northwind.example")).toHaveTextContent("Not proven yet");
+    expect(screen.getByText(/TXT\s+tokenheron-verify=/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText(/could not find the line yet/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Your company's web address"), "proven.example");
+    await userEvent.click(screen.getByRole("button", { name: "Add address" }));
+    const row = await screen.findByTestId("domain-proven.example");
+    await userEvent.click(within(row).getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(within(screen.getByTestId("domain-proven.example")).getByText("Proven")).toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Switch joining on" }));
+    expect(await screen.findByText("Joining is on")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Switch joining off" }));
+    expect(await screen.findByText("Joining is off")).toBeInTheDocument();
+  });
+  it("join by address: a free-mail address is refused in plain words", async () => {
+    show("owner");
+    await tab("Join by address");
+    await screen.findByTestId("domain-northwind.example");
+    await userEvent.type(screen.getByLabelText("Your company's web address"), "gmail.com");
+    await userEvent.click(screen.getByRole("button", { name: "Add address" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Free email services/);
+  });
+  it("join by address: the sample company shows the blocked message and makes no call", async () => {
+    const w = watchDemoWrites(server);
+    showDemo("admin");
+    await tab("Join by address");
+    await screen.findByTestId("domain-northwind.example");
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(w.blocked).toEqual([SAMPLE]);
+    expect(w.writes).toEqual([]);
     w.stop();
   });
 });

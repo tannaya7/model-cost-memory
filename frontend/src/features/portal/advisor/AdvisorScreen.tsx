@@ -10,6 +10,7 @@ import { dayLabel } from "../shared/format";
 import { useDemoGuard } from "../demo/demoGuard";
 import { usePortal } from "../shell/context";
 import { AccountsEditor } from "./AccountsEditor";
+import { CompanySummary } from "./AdviceDepth";
 import { AdvisorHeader, AdvisorRowView } from "./AdvisorTable";
 import { money, plansByGroup, rollUp } from "./derive";
 import { useAccounts, useAdvisor, useAdvisorWrites, useCatalog, useWhatIf } from "./hooks";
@@ -98,6 +99,7 @@ export function AdvisorScreen() {
             <EmptyPanel title={ADVISOR.empty.title} why={ADVISOR.empty.why} />
           ) : (
             <>
+              {advice.data.summary && <CompanySummary summary={advice.data.summary} />}
               <Summary
                 n={{ today: roll.today, ifSwitch: live ? roll.today - (live.cost_now_usd ?? 0) + (live.cost_then_usd ?? 0) : roll.advised, source: live ? "tries" : "advice", working: counted.length > 0 && total.isFetching }}
                 headline={headline}

@@ -393,6 +393,57 @@ class AccountNodesPut(Model):
     seat_groups: list[GroupPlanPut]
 
 
+class AdvisorBreakdown(Model):
+    """The plain numbers behind one piece of advice. Group totals only; always an estimate."""
+    people: int
+    seats: int
+    weekly_use_per_person_usd: float
+    allowance_per_seat_week_usd: float
+    typical_share_of_allowance: float = Field(description="0 to 1 and more: a typical week against the plan's allowance")
+    busiest_share_of_allowance: float
+    weeks_hit_limit: int = Field(description="Weeks (of the ones looked at) the group reached its allowance")
+    weeks_observed: int
+    saving_low_usd: float | None = None
+    saving_base_usd: float | None = None
+    saving_high_usd: float | None = None
+    confidence: Confidence | None = None
+    confidence_notes: list[str] = []
+    lines: list[str] = Field(default=[], description="The same breakdown in plain words")
+    label: str = "Estimate"
+
+
+class NextBestPlan(Model):
+    plan: str
+    cost_month_usd: float
+    difference_month_usd: float = Field(description="Positive: costs more per month than the advised plan")
+    fit_status: str = Field(description="fits, tight or extra_usage")
+    text: str
+
+
+class TrendCheck(Model):
+    state: str = Field(description="rising or steady")
+    which: str | None = Field(default=None, description="3_days or 2_weeks when rising")
+    recent_daily_usd: float | None = None
+    usual_daily_usd: float | None = None
+    ratio: float | None = None
+    recheck_in_days: int | None = None
+    note: str | None = None
+
+
+class AdvisorSummary(Model):
+    """The company in one glance: what moving could save per month, and how many groups to change."""
+    saving_low_usd: float
+    saving_base_usd: float
+    saving_high_usd: float
+    groups_change: int
+    groups_keep: int
+    groups_wait: int = Field(description="Use is rising: check again in 2 weeks")
+    groups_hidden: int
+    groups_unknown: int = Field(description="Not enough data, no limit or no price yet")
+    sentence: str
+    label: str = "Estimate"
+
+
 class AdvisorRow(Model):
     group_id: uuid.UUID
     group_name: str
@@ -405,11 +456,17 @@ class AdvisorRow(Model):
     saving_high_usd: float | None = None
     confidence: Confidence | None = None
     why: list[str] = []
+    verdict: str | None = Field(default=None, description="change, keep or wait")
+    verdict_text: str | None = None
+    breakdown: AdvisorBreakdown | None = None
+    next_best: NextBestPlan | None = None
+    trend: TrendCheck | None = None
 
 
 class AdvisorOut(Model):
     period: str
     rows: list[AdvisorRow]
+    summary: AdvisorSummary | None = None
     saving_low_usd: float | None = None
     saving_high_usd: float | None = None
     depends_on_unseen_use_usd: float | None = Field(default=None, description="Part of the saving that rests on use we cannot see")

@@ -7,11 +7,12 @@ import { ScreenHeader } from "../shared/ScreenHeader";
 import { NotAllowedPanel } from "../shared/StatePanels";
 import { usePortal } from "../shell/context";
 import { HistoryCard } from "./HistoryCard";
+import { DomainsCard } from "./DomainsCard";
 import { NotifyCard } from "./NotifyCard";
 import { PlansCard } from "./PlansCard";
 import { PrivacyCard } from "./PrivacyCard";
 
-type Tab = "privacy" | "notifications" | "plans" | "history";
+type Tab = "privacy" | "notifications" | "domains" | "plans" | "history";
 
 /** Screen J: privacy mode, what we send, plan prices and History. Owners and admins only. */
 export function SettingsScreen() {
@@ -31,6 +32,7 @@ export function SettingsScreen() {
             options={[
               { value: "privacy", label: SETTINGS.tabs.privacy },
               { value: "notifications", label: SETTINGS.tabs.notifications },
+              { value: "domains", label: SETTINGS.tabs.domains },
               { value: "plans", label: SETTINGS.tabs.plans },
               { value: "history", label: SETTINGS.tabs.history },
             ]}
@@ -40,6 +42,7 @@ export function SettingsScreen() {
       </div>
       {tab === "privacy" && <PrivacyCard orgId={orgId} isOwner={role === "owner"} />}
       {tab === "notifications" && <NotifyCard orgId={orgId} canEdit={canEdit} />}
+      {tab === "domains" && <DomainsCard orgId={orgId} />}
       {tab === "plans" && <PlansCard canEdit={canEdit} />}
       {tab === "history" && <HistoryCard orgId={orgId} />}
       <Panel className="p-4" aria-label={SETTINGS.keysTitle}>

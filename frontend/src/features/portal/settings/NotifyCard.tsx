@@ -4,6 +4,7 @@ import { cx, Panel, Pill, Skeleton } from "../../../ui/primitives";
 import { SETTINGS } from "../copy";
 import { Explain } from "../shared/Explain";
 import { useDemoGuard } from "../demo/demoGuard";
+import { ChatSection } from "./ChatSection";
 import { useNotify, useSetNotify, type Digest, type NotifyChange } from "./api";
 
 const DIGESTS: Array<{ value: Digest; label: string }> = [
@@ -83,6 +84,7 @@ export function NotifyCard({ orgId, canEdit }: { orgId: string; canEdit: boolean
           </fieldset>
         </>
       )}
+      {q.data && editable && <ChatSection orgId={orgId} />}
       {notReady && <p className="mt-2 text-sm text-dim" data-testid="notify-not-ready">{SETTINGS.notifyNotReady}</p>}
       {msg === "saved" && <p role="status" className="mt-2 text-sm text-ok">{SETTINGS.notifySaved}</p>}
       {msg === "failed" && <p role="alert" className="mt-2 text-sm text-bad">{SETTINGS.notifyFailed}</p>}

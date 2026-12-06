@@ -5,6 +5,7 @@ import { Pill, cx, type Tone } from "../../../ui/primitives";
 import { TREE, type HintKey } from "../copy";
 import { Explain } from "../shared/Explain";
 import { HiddenGroup } from "../shared/HiddenGroup";
+import { TrendSpark } from "../shared/TrendSpark";
 import { wholePct } from "../shared/format";
 import { isShown, type ChildSummary, type ModelShare, type Published } from "./types";
 
@@ -148,8 +149,9 @@ export function ChildrenList({
                   onClick={() => onOpen(c.group_id)}
                   className={cx("flex min-h-11 w-full items-center justify-between gap-3 rounded-[12px] border border-rule px-3 py-2 text-left text-sm hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent")}
                 >
-                  <span className="min-w-0 break-words font-semibold text-ink">{c.name}</span>
+                  <span className="min-w-0 break-words font-semibold text-ink">{c.name}{c.trend?.spike && <span title={c.trend.note ?? undefined} className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-semibold text-warn">Higher than usual</span>}</span>
                   <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    <TrendSpark trend={c.trend} />
                     {c.published.includes_small_groups && <Pill tone="neutral" icon={false}>{TREE.includesSmallPill}</Pill>}
                     <span className="tabular text-dim">{usd(c.published.figures.cost_usd)}</span>
                   </span>

@@ -224,3 +224,20 @@ def test_runs_fast():
     t = time.time()
     build_demo_company(seed=3, today=TODAY)
     assert time.time() - t < 20
+
+
+def test_one_shown_team_is_higher_than_usual_over_its_last_three_days(dc):
+    """The sample tells the spike story: Email help crew (6 people) with the same rule the portal uses."""
+    from agent_memory.insights.portal_trends import judge
+
+    per_day: dict[date, tuple[float, int]] = {}
+    for e in dc.events:
+        if e["group_id"] == "g_email_crew":
+            d = date.fromisoformat(e["day"])
+            old = per_day.get(d, (0.0, 0))
+            per_day[d] = (old[0] + e["cost_usd"], old[1] + e["calls"])
+    assert sum(1 for p in dc.people if p["group_id"] == "g_email_crew") >= 5
+    verdict = judge(per_day, dc.last_day + timedelta(days=1))
+    assert verdict.spike, (verdict.recent_daily, verdict.usual_daily)
+    assert verdict.recent_daily >= 10 and verdict.recent_daily >= 2 * verdict.usual_daily
+

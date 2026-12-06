@@ -34,6 +34,7 @@ from ..models import Job, PlanRequest, Project, RecommendationSummary, Run, Task
 from ..projects import ProjectExists, create_project, rotate_key, slug_for
 from ..recommend.summary import summary_host
 from ..retention import delete_job, delete_project
+from . import portal_domains
 from ..schemas import AdminPlanRequestOut, AuthConfig, PlanRequestOut, DevLogin, ProjectCreate, PlanSwitch, ProjectCreated, ProjectKey, ProjectOut, JobDeleted, ProjectPatch, ToolInputsDeleted, UiFlagsPatch, UserOut
 from ..alerts.notifier import retry_given_up_alerts
 from ..alerts.webhook_store import (
@@ -130,7 +131,12 @@ async def google_callback(request: Request, session: AsyncSession = Depends(get_
         log.warning("google sign-in refused: email not verified")
         return RedirectResponse(f"{get_settings().public_url}/signin?error=unverified", status_code=303)
     next_path = _safe_next(request.session.get("next"))
-    await _sign_in(request, session, info["sub"], info["email"], info.get("name"), info.get("picture"))
+    user = await _sign_in(request, session, info["sub"], info["email"], info.get("name"), info.get("picture"))
+    try:  # a company that proved this address's domain and switched joining on adds the person (only for a provider-verified address)
+        await portal_domains.join_by_domain(session, user, True)
+    except Exception:
+        await session.rollback()
+        log.exception("join by domain failed")
     return RedirectResponse(f"{get_settings().public_url}{next_path}", status_code=303)
 
 

@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,7 @@ def test_the_database_password_comes_from_the_environment_and_has_no_default():
 def test_caddy_proxies_the_api_without_buffering_and_serves_the_app():
     caddyfile = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf8")
     assert "flush_interval -1" in caddyfile  # Server-Sent Events must not be buffered
-    assert "reverse_proxy api:8000" in caddyfile and "try_files {path} /index.html" in caddyfile
+    assert "reverse_proxy api:8000" in caddyfile and "try_files {path}" in caddyfile and "rewrite * /index.html" in caddyfile
     assert "{$DOMAIN}" in caddyfile
 
 
@@ -162,3 +163,10 @@ def test_a_filling_disk_warns_the_operators_webhook_and_a_healthy_one_stays_quie
 def test_the_warning_level_can_be_changed_and_without_a_webhook_it_is_only_printed(tmp_path):
     result, calls = _disk(tmp_path, 60, "DISK_WARN_PERCENT=50\n")
     assert result.returncode == 0 and "60% full" in result.stdout and calls == ""
+
+
+def test_caddy_answers_404_for_unknown_addresses_and_200_for_every_router_route():
+    """scripts/check_spa_routes.py parses App.tsx and the Caddyfile: a route missing from the Caddy list would 404."""
+    script = ROOT / "scripts" / "check_spa_routes.py"
+    result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout

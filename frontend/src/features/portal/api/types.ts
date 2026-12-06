@@ -1,3 +1,4 @@
+import type { TrendPoints } from "../shared/TrendSpark";
 /** Shapes of the company portal's answers, written by hand from the plan (section 4).
  *  A later step regenerates these from the contract. Rules every answer follows:
  *  - A group is either shown with its numbers or hidden with a reason, never both.
@@ -28,7 +29,7 @@ export type SpendSeries = {
   points: SeriesPoint[];
 };
 
-export type BiggestGroupShown = GroupRef & { spend_usd: number; share: number; includes_smaller_groups: boolean; spike_note?: string | null };
+export type BiggestGroupShown = GroupRef & { spend_usd: number; share: number; includes_smaller_groups: boolean; spike_note?: string | null; trend?: TrendPoints | null };
 export type BiggestGroup = GroupRef & Hidable<Omit<BiggestGroupShown, "id" | "name">>;
 
 export type NextStepKind = "invites_not_joined" | "plan_too_small" | "plan_too_big" | "no_cap" | "group_not_connected" | "notice_not_read";

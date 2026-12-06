@@ -4,6 +4,7 @@ import { ADVISOR } from "../copy";
 import type { HintKey } from "../copy";
 import { Explain } from "../shared/Explain";
 import { HiddenGroup } from "../shared/HiddenGroup";
+import { RowDepth } from "./AdviceDepth";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { money, savingWords, type GroupPlan } from "./derive";
 import { useWhatIf } from "./hooks";
@@ -149,6 +150,7 @@ export function AdvisorRowView({
           )}
           {row.confidence && <div className="mt-2"><ConfidenceBadge confidence={row.confidence} group={row.group_name} /></div>}
           <WhyLine reasons={row.why} group={row.group_name} />
+          <RowDepth row={row} />
         </div>
         <div className="min-w-0 max-lg:mt-3">{select}</div>
         <div className="min-w-0 max-lg:mt-3">{result}</div>

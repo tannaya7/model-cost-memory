@@ -68,7 +68,7 @@ export function homeFromReal(raw: RealHome | null | undefined, period: Period): 
   const total = num(spent) || listed.reduce((s, g) => s + num(g.published?.figures?.cost_usd), 0) + num(other?.published?.figures?.cost_usd);
   const biggest: BiggestGroup[] = listed.map((g) =>
     isShown(g.published)
-      ? { id: g.group_id ?? "", name: g.name ?? "Group", status: "shown" as const, spend_usd: num(g.published?.figures?.cost_usd), share: total > 0 ? num(g.published?.figures?.cost_usd) / total : 0, includes_smaller_groups: !!g.published?.includes_small_groups, spike_note: spikeNote(g.trend) }
+      ? { id: g.group_id ?? "", name: g.name ?? "Group", status: "shown" as const, spend_usd: num(g.published?.figures?.cost_usd), share: total > 0 ? num(g.published?.figures?.cost_usd) / total : 0, includes_smaller_groups: !!g.published?.includes_small_groups, spike_note: spikeNote(g.trend), trend: g.trend?.points?.length ? { points: g.trend.points.map((p) => ({ day: p.day, spend_usd: num(p.spend_usd), calls: num(p.calls) })), spike: !!g.trend.spike, note: g.trend.note ?? null } : null }
       : { id: g.group_id ?? "", name: g.name ?? "Group", status: "hidden" as const, reason: reasonOf(g.published) },
   );
   const steps: NextStep[] = (Array.isArray(h.next_steps) ? h.next_steps : []).map((raw, i) => {

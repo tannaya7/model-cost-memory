@@ -33,6 +33,13 @@ API_BEATS_SEATS = 0.80
 COVERAGE_OK = 0.60
 SINGLE_READING_WIDEN, SMALL_READING_WIDEN, SMALL_READING_SHARE = 0.25, 0.40, 0.10
 TYPED_WIDEN = 0.25
+# Rising-use guard (reads the group's daily totals, nothing finer): the last 3 days against the 14 days before them, and the last 14
+# days against the 28 days before those. Either one well above the usual means "do not downgrade yet".
+RISE_RECENT_DAYS, RISE_BASE_DAYS = 3, 14
+RISE_2W_DAYS, RISE_2W_BASE_DAYS = 14, 28
+RISE_RATIO_3D, RISE_RATIO_2W = 1.5, 1.3
+RISE_FLOOR_USD = 5.0  # per day, so a tiny group's small numbers never trip it
+RISE_MIN_BASE_USE_DAYS_3D, RISE_MIN_BASE_USE_DAYS_2W = 5, 10
 
 # States a group can be in.
 ADVICE, STAY, HIDDEN, NOT_ENOUGH_DATA, NEED_LIMIT, TYPE_PRICE = "advice", "stay", "hidden", "not_enough_data", "need_limit", "type_price"
@@ -108,6 +115,7 @@ class GroupInput:
     all_use_tracked_confirmed: bool = False
     recent_membership_change: bool = False
     hidden_reason: str | None = None  # why the caller says not visible, shown in plain words if given
+    daily_usd: list[float] = field(default_factory=list)  # group list-price dollars per complete day, oldest first, last item = yesterday
 
 
 # ---------------------------------------------------------------- outputs
@@ -145,6 +153,11 @@ class GroupAdvice:
     allowance_source: str | None = None
     depends_on_unseen: bool = False
     in_headline: bool = False  # medium or better, counted in the company headline
+    verdict: str | None = None  # "change", "keep" (current plan is right or the change is not worth it) or "wait" (use is rising)
+    verdict_text: str | None = None
+    breakdown: dict[str, Any] | None = None  # the plain "why this advice" numbers
+    next_best: dict[str, Any] | None = None  # the second-best plan and what it costs against the advice
+    trend: dict[str, Any] | None = None  # the rising-use check
 
 
 @dataclass
@@ -161,6 +174,10 @@ class RollUp:
     extra_cost_for_groups_needing_more: float = 0.0
     possible_saving: float = 0.0  # low confidence, kept out of the headline
     possible_groups: int = 0
+    groups_change: int = 0  # advice says move
+    groups_keep: int = 0  # advice says stay as they are
+    groups_wait: int = 0  # use is rising: check again in 2 weeks
+    groups_unknown: int = 0  # not enough data, no limit, or no price yet
     depends_on_unseen: float = 0.0
     sentence: str = ""
 
@@ -269,6 +286,37 @@ def _same(a: _Cand | None, b: _Cand | None) -> bool:
     return a is not None and b is not None and _cname(a) == _cname(b)
 
 
+def check_trend(daily: list[float]) -> dict[str, Any] | None:
+    """Is use rising? Pure, on one group's daily totals (oldest first, last item = yesterday). None when there is too little history.
+    state: "rising" when the last 3 days or the last 2 weeks are well above the group's usual, else "steady"."""
+    d = [max(float(x), 0.0) for x in daily]
+    need3 = RISE_RECENT_DAYS + RISE_BASE_DAYS
+    if len(d) < need3:
+        return None
+    recent3, base3 = d[-RISE_RECENT_DAYS:], d[-need3:-RISE_RECENT_DAYS]
+    r3, u3 = mean(recent3), mean(base3)
+    rising3 = (sum(1 for x in base3 if x > 0) >= RISE_MIN_BASE_USE_DAYS_3D and u3 > 0 and r3 >= RISE_FLOOR_USD and r3 >= RISE_RATIO_3D * u3)
+    need2 = RISE_2W_DAYS + RISE_2W_BASE_DAYS
+    r2 = u2 = None
+    rising2 = False
+    if len(d) >= need2:
+        recent2, base2 = d[-RISE_2W_DAYS:], d[-need2:-RISE_2W_DAYS]
+        r2, u2 = mean(recent2), mean(base2)
+        rising2 = (sum(1 for x in base2 if x > 0) >= RISE_MIN_BASE_USE_DAYS_2W and u2 > 0 and r2 >= RISE_FLOOR_USD and r2 >= RISE_RATIO_2W * u2)
+    which = "3_days" if rising3 else "2_weeks" if rising2 else None
+    out: dict[str, Any] = {"state": "rising" if which else "steady", "which": which, "recent_daily_usd": _round(r3), "usual_daily_usd": _round(u3),
+                           "ratio": _round(r3 / u3) if u3 > 0 else None, "recheck_in_days": 14 if which else None}
+    if r2 is not None:
+        out.update(two_week_daily_usd=_round(r2), two_week_usual_daily_usd=_round(u2))
+    if which == "3_days":
+        out["note"] = (f"Use is rising: the last 3 days cost about {money(r3)} a day, about {r3 / u3:.1f} times this group's usual {money(u3)} a day. "
+                       "Check again in 2 weeks.")
+    elif which == "2_weeks":
+        out["note"] = (f"Use is rising: the last 2 weeks cost about {money(r2)} a day, about {r2 / u2:.1f} times the 4 weeks before "
+                       f"({money(u2)} a day). Check again in 2 weeks.")
+    return out
+
+
 # ---------------------------------------------------------------- the engine
 
 def advise_group(g: GroupInput, catalog: list[Plan]) -> GroupAdvice:
@@ -341,12 +389,16 @@ def advise_group(g: GroupInput, catalog: list[Plan]) -> GroupAdvice:
 
     # Guard rails 1, 2, 7: decide whether to move at all.
     direction, why_stay = "stay", None
+    trend = check_trend(g.daily_usd)
+    waiting = False
     if not _same(rec, cur_c):
         direction = "downgrade" if rec.plan is None or rec.allowance <= a_cur else "upgrade"
         cost_cur, saving = cost_now("base"), cost_now("base") - rec.cost
         if direction == "downgrade":
             enough = n_readings >= 2 or source in ("typed", "published") or g.all_use_tracked_confirmed
-            if weeks_hit >= 2:
+            if trend and trend["state"] == "rising":
+                why_stay, waiting = trend["note"], True
+            elif weeks_hit >= 2:
                 why_stay = (f"This group reached its limit in {weeks_hit} of the last {LOOKBACK_WEEKS} weeks, so a smaller plan is not safe.")
             elif not enough:
                 why_stay = ("A cheaper plan might fit, but we need two readings from your provider's usage page, or a limit you type, "
@@ -375,16 +427,22 @@ def advise_group(g: GroupInput, catalog: list[Plan]) -> GroupAdvice:
 
     # Confidence (02 section 4.4).
     level = 2
+    conf_why: list[str] = []
     if len(u_all) < LOOKBACK_WEEKS:
         level -= 1
+        conf_why.append(f"we have only {len(u_all)} full weeks of use, not {LOOKBACK_WEEKS}")
     if source in ("typed", "readings") and n_readings < 2:
         level -= 1
+        conf_why.append("the plan allowance rests on one typed number or one reading, not two readings")
     if g.contributors / max(seats, 1) < COVERAGE_OK:
         level -= 1
+        conf_why.append("fewer than 6 in 10 paid seats have recorded use")
     if not (_same(choice["low"], choice["base"]) and _same(choice["high"], choice["base"])):
         level -= 1
+        conf_why.append("the best plan changes if the real allowance is smaller or bigger than we assumed")
     if typed_off:
         level -= 1
+        conf_why.append("the extra usage you typed differs from what the recorded use suggests")
     level = max(level, 0)
 
     # Growth what-if.
@@ -417,7 +475,78 @@ def advise_group(g: GroupInput, catalog: list[Plan]) -> GroupAdvice:
         base.labels.append(LABEL_UNSEEN)
     base.reasons = _reasons(base, g, cur_c, why_stay, mean_u, peak_u)
     base.sentence = recommendation_sentence(base, g, why_stay, cur_c)
+    base.trend = trend
+    if trend and trend["state"] == "rising" and not waiting:
+        base.reasons = (base.reasons + [trend["note"]])[:3] if direction == "stay" else base.reasons
+    right = direction == "stay" and not why_stay
+    base.verdict = "wait" if waiting else "change" if direction != "stay" else "keep"
+    base.verdict_text = _verdict_text(base, right, waiting, why_stay)
+    base.next_best = _next_best(scen["base"], final, final.cost)
+    base.breakdown = _breakdown(base, g, cur_c, c, seats, mean_u, weeks_hit, conf_why, source)
     return base
+
+
+def _verdict_text(a: GroupAdvice, right: bool, waiting: bool, why_stay: str | None) -> str:
+    if waiting:
+        return f"Wait: use is rising. Check again in 2 weeks before moving {a.current_plan} to a smaller plan."
+    if a.direction == "stay":
+        if right:
+            return f"Keep {a.current_plan}. It is already the right plan for this group."
+        return f"Keep {a.current_plan} for now. {why_stay}" if why_stay else f"Keep {a.current_plan} for now."
+    if a.direction == "downgrade":
+        return f"Move to {a.recommended_plan}: a smaller plan fits."
+    return f"Move to {a.recommended_plan}: {a.current_plan} is too small for this group."
+
+
+def _fit_words(c: _Cand) -> str:
+    if c.plan is None:
+        return "no seat limits, you pay for each use"
+    if c.status == "fits":
+        return "fits this group"
+    if c.status == "tight":
+        return "would be tight for this group"
+    return "is probably too small, so extra usage is likely"
+
+
+def _next_best(cands: list[_Cand], final: _Cand, final_cost: float) -> dict[str, Any] | None:
+    """The best other plan under the same arithmetic, and the monthly cost difference against the advised one."""
+    alt = _choose([c for c in cands if _cname(c) != _cname(final)])
+    if alt is None:
+        return None
+    diff = alt.cost - final_cost
+    cmp = (f"about {money(diff)} a month more than {_cname(final)}" if diff > 0.5 else
+           f"about {money(diff)} a month less than {_cname(final)}" if diff < -0.5 else f"about the same as {_cname(final)}")
+    return {"plan": _cname(alt), "cost_month": _round(alt.cost), "difference_month": _round(diff), "fit_status": alt.status,
+            "text": f"Next best: {_cname(alt)}. It {_fit_words(alt)}, at about {money(alt.cost)} a month, {cmp}. Estimate."}
+
+
+def _breakdown(a: GroupAdvice, g: GroupInput, cur: _Cand, people: int, seats: int, mean_u: float, weeks_hit: int,
+               conf_why: list[str], source: str) -> dict[str, Any]:
+    """The plain numbers behind one piece of advice. Group totals only: nobody's own figure is in here."""
+    n = a.weeks_observed
+    lines = [
+        f"{people} {'person' if people == 1 else 'people'} used AI here, on {seats} paid {a.current_plan} seat{'s' if seats != 1 else ''}.",
+        f"A typical person used about {money(mean_u)} a week at list price. One {a.current_plan} seat covers about {money(cur.allowance)} a week, "
+        f"so a typical week is about {pct(cur.avg)} percent of the allowance (the busiest week about {pct(cur.peak)} percent).",
+        (f"The group reached its allowance in {weeks_hit} of the last {n} weeks." if weeks_hit else
+         f"The group did not reach its allowance in any of the last {n} weeks."),
+    ]
+    if a.direction in ("downgrade", "upgrade") and a.saving_base is not None:
+        word = "save" if (a.saving_base or 0) >= 0 else "cost"
+        lo, hi = sorted((a.saving_low or 0.0, a.saving_high or 0.0))
+        if (a.saving_base or 0) < 0:
+            lo, hi = -hi, -lo
+        lines.append(f"Moving would {word} about {money(abs(a.saving_base))} a month, between {money(lo)} and {money(hi)}.")
+    elif a.direction == "stay":
+        lines.append("Staying costs the same as today, so there is nothing to save by moving.")
+    lines.append(f"Confidence: {a.confidence}" + (f", because {'; '.join(conf_why)}." if conf_why else ", all the checks agree."))
+    lines.append("Estimate: " + {"readings": "the allowance comes from your readings.", "typed": "the allowance is the one you typed.",
+                                  "published": "the allowance is the one the provider publishes."}.get(source, "the allowance is a guess.")
+                 + " Work outside the apps we record is not counted.")
+    return {"people": people, "seats": seats, "weekly_use_per_person_usd": _round(mean_u), "allowance_per_seat_week_usd": _round(cur.allowance),
+            "typical_share_of_allowance": _round(cur.avg), "busiest_share_of_allowance": _round(cur.peak), "weeks_hit_limit": weeks_hit,
+            "weeks_observed": n, "saving_low_usd": a.saving_low, "saving_base_usd": a.saving_base, "saving_high_usd": a.saving_high,
+            "confidence": a.confidence, "confidence_notes": conf_why, "lines": lines, "label": LABEL_ESTIMATE}
 
 
 def _fits(cands: list[_Cand], rec: _Cand) -> bool:
@@ -460,8 +589,15 @@ def roll_up(results: list[GroupAdvice]) -> RollUp:
             r.groups_hidden += 1
             continue
         if a.cost_now is None:
+            r.groups_unknown += 1
             continue
         r.groups_advised += 1
+        if a.verdict == "wait":
+            r.groups_wait += 1
+        elif a.direction in ("downgrade", "upgrade"):
+            r.groups_change += 1
+        else:
+            r.groups_keep += 1
         if a.direction == "stay" or a.direction is None:
             r.cost_now += a.cost_now
             r.cost_recommended += a.cost_now

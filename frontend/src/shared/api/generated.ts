@@ -1892,6 +1892,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organisations/{org_id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company domains for joining by address
+         * @description Needs: an owner or admin.
+         */
+        get: operations["list_domains_v1_organisations__org_id__domains_get"];
+        put?: never;
+        /**
+         * Add a company domain
+         * @description Needs: an owner or admin. Free-mail domains are refused.
+         */
+        post: operations["add_domain_v1_organisations__org_id__domains_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a company domain
+         * @description Needs: an owner or admin. Stops joining by that address at once.
+         */
+        delete: operations["remove_domain_v1_organisations__org_id__domains__domain_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}/auto-join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch joining by company address on or off
+         * @description Needs: an owner or admin. Can only be switched on for a proven domain.
+         */
+        put: operations["set_auto_join_v1_organisations__org_id__domains__domain_id__auto_join_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the DNS record for a domain
+         * @description Needs: an owner or admin. Looks for the token in a DNS TXT record on the domain; proves the domain when found.
+         */
+        post: operations["verify_domain_v1_organisations__org_id__domains__domain_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organisations/{org_id}/events": {
         parameters: {
             query?: never;
@@ -2409,6 +2493,54 @@ export interface paths {
          */
         put: operations["put_notifications_v1_organisations__org_id__notifications_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notifications/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Slack or Teams heads-ups: status
+         * @description Needs: an owner or admin. Never returns the address.
+         */
+        get: operations["get_chat_v1_organisations__org_id__notifications_chat_get"];
+        /**
+         * Connect Slack or Teams
+         * @description Needs: an owner or admin. Only Slack and Teams incoming-webhook addresses are accepted.
+         */
+        put: operations["put_chat_v1_organisations__org_id__notifications_chat_put"];
+        post?: never;
+        /**
+         * Disconnect Slack or Teams
+         * @description Needs: an owner or admin.
+         */
+        delete: operations["delete_chat_v1_organisations__org_id__notifications_chat_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notifications/chat/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message to Slack or Teams
+         * @description Needs: an owner or admin.
+         */
+        post: operations["test_chat_v1_organisations__org_id__notifications_chat_test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3378,6 +3510,58 @@ export interface components {
             /** Requester Email */
             requester_email: string | null;
         };
+        /**
+         * AdvisorBreakdown
+         * @description The plain numbers behind one piece of advice. Group totals only; always an estimate.
+         */
+        AdvisorBreakdown: {
+            /** Allowance Per Seat Week Usd */
+            allowance_per_seat_week_usd: number;
+            /** Busiest Share Of Allowance */
+            busiest_share_of_allowance: number;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /**
+             * Confidence Notes
+             * @default []
+             */
+            confidence_notes: string[];
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /**
+             * Lines
+             * @description The same breakdown in plain words
+             * @default []
+             */
+            lines: string[];
+            /** People */
+            people: number;
+            /** Saving Base Usd */
+            saving_base_usd?: number | null;
+            /** Saving High Usd */
+            saving_high_usd?: number | null;
+            /** Saving Low Usd */
+            saving_low_usd?: number | null;
+            /** Seats */
+            seats: number;
+            /**
+             * Typical Share Of Allowance
+             * @description 0 to 1 and more: a typical week against the plan's allowance
+             */
+            typical_share_of_allowance: number;
+            /** Weekly Use Per Person Usd */
+            weekly_use_per_person_usd: number;
+            /**
+             * Weeks Hit Limit
+             * @description Weeks (of the ones looked at) the group reached its allowance
+             */
+            weeks_hit_limit: number;
+            /** Weeks Observed */
+            weeks_observed: number;
+        };
         /** AdvisorOut */
         AdvisorOut: {
             /**
@@ -3398,6 +3582,7 @@ export interface components {
             saving_high_usd?: number | null;
             /** Saving Low Usd */
             saving_low_usd?: number | null;
+            summary?: components["schemas"]["AdvisorSummary"] | null;
         };
         /** AdvisorRow */
         AdvisorRow: {
@@ -3406,6 +3591,7 @@ export interface components {
              * @description Plain words. An estimate
              */
             advice?: string | null;
+            breakdown?: components["schemas"]["AdvisorBreakdown"] | null;
             /** Confidence */
             confidence?: ("high" | "medium" | "low") | null;
             /** Cost Now Usd */
@@ -3419,6 +3605,7 @@ export interface components {
             group_id: string;
             /** Group Name */
             group_name: string;
+            next_best?: components["schemas"]["NextBestPlan"] | null;
             /** Saving Base Usd */
             saving_base_usd?: number | null;
             /** Saving High Usd */
@@ -3430,11 +3617,54 @@ export interface components {
              * @enum {string}
              */
             status: "shown" | "hidden_few" | "hidden_dominant" | "hidden_hold" | "rolled_up" | "unknown";
+            trend?: components["schemas"]["TrendCheck"] | null;
+            /**
+             * Verdict
+             * @description change, keep or wait
+             */
+            verdict?: string | null;
+            /** Verdict Text */
+            verdict_text?: string | null;
             /**
              * Why
              * @default []
              */
             why: string[];
+        };
+        /**
+         * AdvisorSummary
+         * @description The company in one glance: what moving could save per month, and how many groups to change.
+         */
+        AdvisorSummary: {
+            /** Groups Change */
+            groups_change: number;
+            /** Groups Hidden */
+            groups_hidden: number;
+            /** Groups Keep */
+            groups_keep: number;
+            /**
+             * Groups Unknown
+             * @description Not enough data, no limit or no price yet
+             */
+            groups_unknown: number;
+            /**
+             * Groups Wait
+             * @description Use is rising: check again in 2 weeks
+             */
+            groups_wait: number;
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /** Saving Base Usd */
+            saving_base_usd: number;
+            /** Saving High Usd */
+            saving_high_usd: number;
+            /** Saving Low Usd */
+            saving_low_usd: number;
+            /** Sentence */
+            sentence: string;
         };
         /** AgentInsightsOut */
         AgentInsightsOut: {
@@ -3738,6 +3968,16 @@ export interface components {
              */
             google: boolean;
         };
+        /** AutoJoinIn */
+        AutoJoinIn: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Landing Group Id */
+            landing_group_id?: string | null;
+        };
         /** BasisRow */
         BasisRow: {
             /** Label */
@@ -3961,6 +4201,53 @@ export interface components {
             splits: components["schemas"]["SplitOut"][];
             /** Task Mix */
             task_mix: components["schemas"]["MixRowOut"][];
+        };
+        /** ChatChannelOut */
+        ChatChannelOut: {
+            /**
+             * Address Ending
+             * @description The last 4 characters of the saved address. The address itself is never shown
+             */
+            address_ending?: string | null;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Failed In A Row
+             * @default 0
+             */
+            failed_in_a_row: number;
+            /** Help */
+            help: string;
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /**
+             * Last Post Failed
+             * @description Plain words on why the last post failed; empty when the last post worked
+             */
+            last_post_failed?: string | null;
+            /**
+             * Service
+             * @description 'slack' or 'teams' once connected
+             */
+            service?: string | null;
+            /** Service Name */
+            service_name?: string | null;
+        };
+        /** ChatChannelPut */
+        ChatChannelPut: {
+            /**
+             * Url
+             * @description The incoming-webhook address from Slack or Teams. Kept secret: never shown again
+             */
+            url: string;
+        };
+        /** ChatTestOut */
+        ChatTestOut: {
+            channel: components["schemas"]["ChatChannelOut"];
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
         };
         /**
          * CheckBasisOut
@@ -4816,6 +5103,48 @@ export interface components {
              */
             status: "GOOD_ENOUGH" | "UNSURE" | "CLEARLY_WORSE";
         };
+        /** DomainIn */
+        DomainIn: {
+            /** Domain */
+            domain: string;
+        };
+        /** DomainOut */
+        DomainOut: {
+            /** Auto Join Enabled */
+            auto_join_enabled: boolean;
+            /** Domain */
+            domain: string;
+            /**
+             * Domain Id
+             * Format: uuid
+             */
+            domain_id: string;
+            /** Landing Group Id */
+            landing_group_id?: string | null;
+            /** Landing Group Name */
+            landing_group_name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Txt Line */
+            txt_line: string;
+            /** Txt Name */
+            txt_name: string;
+            /** Txt Value */
+            txt_value: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** DomainsOut */
+        DomainsOut: {
+            /** Domains */
+            domains: components["schemas"]["DomainOut"][];
+            /** Free Mail Note */
+            free_mail_note: string;
+            /** Groups */
+            groups: components["schemas"]["GroupChoice"][];
+            /** Joins As */
+            joins_as: string;
+        };
         /** EventOut */
         EventOut: {
             /** Action */
@@ -5080,6 +5409,16 @@ export interface components {
             published: components["schemas"]["Published"];
             /** @description Daily use for the last 14 days, only when the figures are shown */
             trend?: components["schemas"]["GroupTrend"] | null;
+        };
+        /** GroupChoice */
+        GroupChoice: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Name */
+            name: string;
         };
         /** GroupCreate */
         GroupCreate: {
@@ -6665,6 +7004,25 @@ export interface components {
             kind: "lab" | "press" | "community";
             /** Source */
             source: string;
+        };
+        /** NextBestPlan */
+        NextBestPlan: {
+            /** Cost Month Usd */
+            cost_month_usd: number;
+            /**
+             * Difference Month Usd
+             * @description Positive: costs more per month than the advised plan
+             */
+            difference_month_usd: number;
+            /**
+             * Fit Status
+             * @description fits, tight or extra_usage
+             */
+            fit_status: string;
+            /** Plan */
+            plan: string;
+            /** Text */
+            text: string;
         };
         /** NotBuilt */
         NotBuilt: {
@@ -10279,6 +10637,29 @@ export interface components {
              * @description Set for a manager: the one group (and the groups inside it) they can see
              */
             your_group_id: string | null;
+        };
+        /** TrendCheck */
+        TrendCheck: {
+            /** Note */
+            note?: string | null;
+            /** Ratio */
+            ratio?: number | null;
+            /** Recent Daily Usd */
+            recent_daily_usd?: number | null;
+            /** Recheck In Days */
+            recheck_in_days?: number | null;
+            /**
+             * State
+             * @description rising or steady
+             */
+            state: string;
+            /** Usual Daily Usd */
+            usual_daily_usd?: number | null;
+            /**
+             * Which
+             * @description 3_days or 2_weeks when rising
+             */
+            which?: string | null;
         };
         /**
          * UiFlagsPatch
@@ -14393,6 +14774,170 @@ export interface operations {
             };
         };
     };
+    list_domains_v1_organisations__org_id__domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_domain_v1_organisations__org_id__domains_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_domain_v1_organisations__org_id__domains__domain_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_auto_join_v1_organisations__org_id__domains__domain_id__auto_join_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoJoinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_domain_v1_organisations__org_id__domains__domain_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     audit_trail_v1_organisations__org_id__events_get: {
         parameters: {
             query?: never;
@@ -15469,6 +16014,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chat_v1_organisations__org_id__notifications_chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_chat_v1_organisations__org_id__notifications_chat_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatChannelPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_v1_organisations__org_id__notifications_chat_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_chat_v1_organisations__org_id__notifications_chat_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTestOut"];
                 };
             };
             /** @description Validation Error */

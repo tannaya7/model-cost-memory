@@ -32,6 +32,11 @@ api() { curl --fail-with-body --silent --show-error --insecure "https://localhos
 echo "--- the web app is served, and client-side routes fall back to it"
 curl --fail --silent --insecure https://localhost/ | grep -q '<div id="root">'
 curl --fail --silent --insecure https://localhost/runs | grep -q '<div id="root">'
+curl --fail --silent --insecure https://localhost/demo/company/x/home | grep -q '<div id="root">'
+# A real route answers 200; a junk address answers 404 but still shows the friendly page (same index.html).
+[ "$(curl --silent --insecure -o /dev/null -w '%{http_code}' https://localhost/signin)" = 200 ]
+[ "$(curl --silent --insecure -o /dev/null -w '%{http_code}' https://localhost/no-such-page)" = 404 ]
+curl --silent --insecure https://localhost/no-such-page | grep -q '<div id="root">'
 curl --silent --insecure -o /dev/null -D - https://localhost/ | grep -qi '^strict-transport-security'
 echo "--- the API answers through Caddy"
 api /healthz
