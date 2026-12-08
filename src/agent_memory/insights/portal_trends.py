@@ -12,6 +12,7 @@ It is a spike when that is at least 2 times the usual and at least $10 a day (li
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -22,7 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..models import GroupDailyTrend, Run
 from .portal_adapter import Combined, load_snapshot
-from .portal_story import StoryAlert, money
+
+if TYPE_CHECKING:  # portal_story is only imported inside functions: importing it at the top made a circle
+    from .portal_story import StoryAlert
 
 HISTORY_DAYS = 60  # complete days kept and rebuilt
 RECENT_DAYS = 3
@@ -104,6 +107,7 @@ async def refresh_all(sessions: async_sessionmaker[AsyncSession]) -> int:
 
 def judge(series: dict[date, tuple[float, int]], today: date) -> Trend:
     """Pure: the sparkline points and the spike verdict for one group's per-day figures."""
+    from .portal_story import money
     days = [today - timedelta(days=i) for i in range(SHOW_DAYS, 0, -1)]
     trend = Trend(points=[(d, series.get(d, (0.0, 0))[0], series.get(d, (0.0, 0))[1]) for d in days])
     recent = [series.get(today - timedelta(days=i), (0.0, 0))[0] for i in range(1, RECENT_DAYS + 1)]
@@ -137,6 +141,7 @@ async def trends_for(session: AsyncSession, org_id: uuid.UUID, done: Combined, n
 
 async def trend_alerts(session: AsyncSession, org_id: uuid.UUID, done: Combined, now: datetime, have: set[uuid.UUID]) -> list[StoryAlert]:
     """One plain 'spike' heads-up per shown group whose recent use jumped above its own usual. `have`: groups that already carry a spike line."""
+    from .portal_story import StoryAlert
     out = []
     trends = await trends_for(session, org_id, done, now)
     flagged = {g for g, t in trends.items() if t.spike}

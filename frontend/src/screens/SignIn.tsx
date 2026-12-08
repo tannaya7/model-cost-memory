@@ -194,6 +194,7 @@ export default function SignIn() {
               <> or <Link to={projectPath("demo")} className="font-semibold text-accent hover:underline">explore the demo</Link></>
             )}
           </p>
+          <p className="mt-3 text-xs text-muted"><Link to="/privacy" className="hover:text-ink">Privacy</Link> · <Link to="/terms" className="hover:text-ink">Terms</Link></p>
         </motion.div>
       </section>
     </main>

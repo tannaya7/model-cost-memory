@@ -53,6 +53,8 @@ const Activity = lazy(() => import("./screens/Activity"));
 const Settings = lazy(() => import("./screens/Settings"));
 const RetestStart = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestStart })));
 const RetestRun = lazy(() => import("./screens/Retest").then((m) => ({ default: m.RetestRun })));
+const Privacy = lazy(() => import("./screens/legal/Privacy"));
+const Terms = lazy(() => import("./screens/legal/Terms"));
 const PageNotFound = lazy(() => import("./screens/PageNotFound"));
 const NotFound = lazy(() => import("./screens/Retest").then((m) => ({ default: m.NotFound })));
 
@@ -100,6 +102,8 @@ const router = createBrowserRouter([
   { path: "/", element: page(<Landing />) },
   { path: "/signin", element: page(<SignIn />) },
   { path: "/key", element: page(<UseKey />) },
+  { path: "/privacy", element: page(<Privacy />) },
+  { path: "/terms", element: page(<Terms />) },
   {
     element: <RequireUser />,
     children: [

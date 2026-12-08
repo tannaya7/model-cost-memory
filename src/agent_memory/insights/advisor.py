@@ -536,7 +536,8 @@ def _breakdown(a: GroupAdvice, g: GroupInput, cur: _Cand, people: int, seats: in
         lo, hi = sorted((a.saving_low or 0.0, a.saving_high or 0.0))
         if (a.saving_base or 0) < 0:
             lo, hi = -hi, -lo
-        lines.append(f"Moving would {word} about {money(abs(a.saving_base))} a month, between {money(lo)} and {money(hi)}.")
+        spread = f", between {money(lo)} and {money(hi)}" if money(lo) != money(hi) else ""  # never "between $5 and $5"
+        lines.append(f"Moving would {word} about {money(abs(a.saving_base))} a month{spread}.")
     elif a.direction == "stay":
         lines.append("Staying costs the same as today, so there is nothing to save by moving.")
     lines.append(f"Confidence: {a.confidence}" + (f", because {'; '.join(conf_why)}." if conf_why else ", all the checks agree."))
@@ -743,8 +744,8 @@ def rollup_sentence(r: RollUp) -> str:
         return "No advice yet. Add your plans and give us a few weeks of use."
     parts = []
     if r.saving_base >= 0:
-        parts.append(f"If you apply every medium or better suggestion, you would save about {money(r.saving_base)} a month "
-                     f"(between {money(r.saving_low)} and {money(r.saving_high)}).")
+        spread = f" (between {money(r.saving_low)} and {money(r.saving_high)})" if money(r.saving_low) != money(r.saving_high) else ""
+        parts.append(f"If you apply every medium or better suggestion, you would save about {money(r.saving_base)} a month{spread}.")
     else:
         parts.append(f"If you apply every medium or better suggestion, you would pay about {money(r.saving_base)} a month more.")
     if r.extra_cost_for_groups_needing_more:

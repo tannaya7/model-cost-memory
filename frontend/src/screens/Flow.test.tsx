@@ -41,36 +41,40 @@ const project = {
 };
 
 describe("landing page", () => {
+  const H1 = /Stand still\.\s*Watch the river\./;
+
   it("explains the product to a visitor and offers sign-in", async () => {
     stubApi({ "/v1/me": signedOut, "/auth/config": { google: true, dev_login: false, demo_project_id: null } });
     at("/", <Route path="/" element={<Landing />} />);
-    expect(await screen.findByRole("heading", { level: 1, name: /Stop paying for a bigger model/ })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Sign in|Get started/ })[0]).toHaveAttribute("href", "/signin");
-    expect(screen.getByRole("heading", { name: /From every AI call to a decision/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: H1 })).toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link).toHaveAttribute("href", "/signin");
+    expect(screen.getByRole("heading", { level: 2, name: /One line\. Then the river starts\./ })).toBeInTheDocument();
   });
 
-  it("has one main landmark, no stray list markup and a focusable, named code box", async () => {
+  it("has one main landmark, one top heading and a named setup box that never claims a published package", async () => {
     stubApi({ "/v1/me": signedOut, "/auth/config": { google: true, dev_login: false, demo_project_id: null } });
     const { container } = at("/", <Route path="/" element={<Landing />} />);
-    await screen.findByRole("heading", { level: 1, name: /Stop paying for a bigger model/ });
+    await screen.findByRole("heading", { level: 1, name: H1 });
     expect(screen.getAllByRole("main")).toHaveLength(1);
-    expect(container.querySelector("dl")).toBeNull();
-    expect(container.querySelector("ol")).toBeNull();
-    expect(screen.getByLabelText("Example code")).toHaveAttribute("tabindex", "0");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("img", { name: /install the package/i })).toHaveTextContent("not on the public package sites yet");
+    expect(container).not.toHaveTextContent("pip install tokenheron$");
+    expect(container).toHaveTextContent("tokenheron.instrument()");
   });
 
   it("stays the front door for a signed-in person, with a way to their projects", async () => {
     stubApi({ "/v1/me": user, "/auth/config": { google: true, dev_login: false, demo_project_id: null } });
     at("/", <Route path="/" element={<Landing />} />);
-    expect(await screen.findByRole("link", { name: "Open your projects" })).toHaveAttribute("href", "/projects");
-    expect(screen.getByRole("heading", { level: 1, name: /Stop paying for a bigger model/ })).toBeInTheDocument();
+    const links = await screen.findAllByRole("link", { name: "Open your projects" });
+    for (const link of links) expect(link).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("heading", { level: 1, name: H1 })).toBeInTheDocument();
   });
 
   it("is not redirected away by a project key left in the browser", async () => {
     localStorage.setItem("mcm_api_key", "th_live_old_key_from_last_month");
     stubApi({ "/v1/me": signedOut, "/auth/config": { google: true, dev_login: false, demo_project_id: null } });
     at("/", <Route path="/" element={<Landing />} />);
-    expect(await screen.findByRole("heading", { level: 1, name: /Stop paying for a bigger model/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: H1 })).toBeInTheDocument();
     expect(screen.queryByTestId("where")).not.toBeInTheDocument();
   });
 });

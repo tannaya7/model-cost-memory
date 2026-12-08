@@ -32,7 +32,7 @@
 		handle @real_file {
 			file_server
 		}
-		@app_route path_regexp ^/(|signin|key|projects|projects/new|projects/[^/]+|welcome|company/new|company/[^/]+|company/[^/]+/(overview|teams|sizing|home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|join/[^/]+|demo|demo/company/[^/]+|demo/company/[^/]+/(home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|p/[^/]+(/.*)?|jobs|jobs/[^/]+|models|compare|budget|agents|costs|planner|coverage|activity|settings|retest|retest/[^/]+|runs|alerts|news|flow|spend|history|limits)/?$
+		@app_route path_regexp ^/(|signin|key|privacy|terms|projects|projects/new|projects/[^/]+|welcome|company/new|company/[^/]+|company/[^/]+/(overview|teams|sizing|home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|join/[^/]+|demo|demo/company/[^/]+|demo/company/[^/]+/(home|tree|breakdown|advisor|models|people|settings|alerts|exports|me|manager)|p/[^/]+(/.*)?|jobs|jobs/[^/]+|models|compare|budget|agents|costs|planner|coverage|activity|settings|retest|retest/[^/]+|runs|alerts|news|flow|spend|history|limits)/?$
 		handle @app_route {
 			rewrite * /index.html
 			file_server
