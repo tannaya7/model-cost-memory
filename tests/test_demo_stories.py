@@ -66,7 +66,9 @@ async def test_story_the_support_team_is_far_over_its_weekly_limit(company, live
     seen = [s["share_used"] for s in shares]
     # about 300 percent every week; the sample's 3-day surge in this team (for the spike heads-up) lifts whichever week holds those days
     assert all(s is not None and 2.0 < s < 6.0 for s in seen), seen
-    state = await sizing.window_state(live, tl, team, list(pids), datetime.now(UTC) - timedelta(days=1))
+    # judge the end of the last full week: early in the current week the team has not had time to use much yet
+    week_start, _ = sizing.current_window(tl, datetime.now(UTC))
+    state = await sizing.window_state(live, tl, team, list(pids), week_start - timedelta(hours=1))
     assert state["state"] in ("EXHAUSTED", "AT_RISK")
 
 
