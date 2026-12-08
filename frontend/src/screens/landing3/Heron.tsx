@@ -92,14 +92,14 @@ export function HeronDefs() {
 export function HeronStage() {
   return (
     <div id="stage" aria-hidden="true">
- <svg viewBox="-70 0 390 480" color="currentColor">
+ <svg viewBox="-70 0 390 480" color="currentColor" aria-hidden="true">
   <use className="pose on" data-p="stand" href="#pose-stand"/><use className="pose" data-p="watch" href="#pose-watch"/><use className="pose" data-p="strike" href="#pose-strike"/><use className="pose" data-p="catch" href="#pose-catch"/>
   </svg>
  {/* The water and the eye move every frame, so they sit on their own layers: the heron itself is not repainted. */}
- <svg viewBox="-70 0 390 480" className="layer">
+ <svg viewBox="-70 0 390 480" className="layer" aria-hidden="true">
   <g mask="url(#wmask)"><path className="wl" d="M-130 388 H400"/><path className="wl b" d="M-130 404 H400"/><path className="wl" d="M-130 424 H400"/><path className="wl b" d="M-130 448 H400"/><path className="wl" d="M-130 474 H400"/></g>
  </svg>
- <svg viewBox="-70 0 390 480" className="layer">
+ <svg viewBox="-70 0 390 480" className="layer" aria-hidden="true">
   <g id="eyeg" style={{transform:"translate(97px,48px)"} as CSSProperties}><circle id="eg1" r="10" fill="url(#eyeGlow)"/><circle id="eg2" r="2" fill="#FFE5D8"/></g>
  </svg>
     </div>

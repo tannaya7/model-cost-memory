@@ -7,7 +7,7 @@ export const HERO = {
   underlined: "worth it.",
   lede: "A heron waits in the water and watches. It moves only when something is worth the effort.",
   ledeBold: "TokenHeron does the same with your AI bill.",
-  ledeEnd: "It remembers what every AI call cost and how well it did, then tells you when a cheaper model would do the job just as well.",
+  ledeEnd: "It remembers what every AI call cost and how well it did, then tells you when a cheaper model would do the work just as well.",
   cta: "Try the sample company",
   signIn: "Sign in",
   cue: "Follow the river down. Seven short stops.",
@@ -98,7 +98,7 @@ export const GATHER = {
 export const WATCH = {
   rule: "Stop 03 / Watch & strike",
   title: ["It remembers what each task costs, and ", "how well it did."] as const,
-  lede: "Every task gets a price tag and a quality score. The heron waits and watches. When a cheaper model does the same job just as well,",
+  lede: "Every task gets a price tag and a quality score. The heron waits and watches. When a cheaper model does the same work just as well,",
   ledeBold: "it strikes.",
   ledeEnd: "It only says so when it is 99% sure, and it keeps your safety checks in place.",
   fig: "Fig. 3: what each task costs a month, and how well it does",
@@ -112,7 +112,7 @@ export const WATCH = {
   strikeKicker: "The heron strikes",
   strikeTitle: "Switch Summaries to a cheaper model",
   strikeBig: "about $212 a month",
-  strikeText: "A cheaper model scored the same quality on Summaries. Same job, smaller bill.",
+  strikeText: "A cheaper model scored the same quality on Summaries. Same work, smaller bill.",
   chips: ["Estimate", "99% sure", "Safety checks kept"] as const,
   caught: "A catch. Not a guess, not a rule of thumb: a saving the heron watched long enough to trust.",
 };

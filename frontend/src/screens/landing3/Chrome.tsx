@@ -5,7 +5,7 @@ import { useTheme } from "../../shared/theme/theme";
 
 function Lock() {
   return (
-    <svg viewBox="0 0 12 12">
+    <svg viewBox="0 0 12 12" aria-hidden="true">
       <rect x="1.5" y="5.5" width="9" height="6" rx="1" />
       <path d="M3.5 5.5V3.5a2.5 2.5 0 015 0v2" />
     </svg>
@@ -66,7 +66,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
 export function Rail() {
   return (
     <div id="rail" aria-hidden="true">
-      <svg id="rsv">
+      <svg id="rsv" aria-hidden="true" focusable="false">
         <g id="riv" />
         <g id="drops" />
       </svg>
