@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { CAPS, NAV, RAIL, THEME_LABEL } from "./copy";
 import { useTheme } from "../../shared/theme/theme";
+import { SignOutConfirm } from "../../ui/SignOutConfirm";
 
 function Lock() {
   return (
@@ -44,7 +45,7 @@ function ThemeButton() {
   );
 }
 
-export function Header({ signedIn }: { signedIn: boolean }) {
+export function Header({ signedIn, onSignedOut }: { signedIn: boolean; onSignedOut: () => void }) {
   return (
     <header className="top">
       <a className="logo" href="#top" aria-label={NAV.home}>
@@ -55,7 +56,19 @@ export function Header({ signedIn }: { signedIn: boolean }) {
         <Link className="hide" to="/demo">
           {NAV.sample}
         </Link>
-        {signedIn ? <Link to="/projects">{NAV.openProjects}</Link> : <Link to="/signin">{NAV.signIn}</Link>}
+        {signedIn ? (
+          <>
+            <Link to="/projects">
+              <span className="wide">Open your </span>
+              <span className="what">projects</span>
+            </Link>
+            <span className="so">
+              <SignOutConfirm triggerClassName="so-btn" onSignedOut={onSignedOut} />
+            </span>
+          </>
+        ) : (
+          <Link to="/signin">{NAV.signIn}</Link>
+        )}
         <ThemeButton />
       </nav>
     </header>

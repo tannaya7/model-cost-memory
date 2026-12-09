@@ -52,6 +52,27 @@ describe("landing page links", () => {
     expect(screen.queryByRole("link", { name: "Live demo" })).toBeNull();
   });
 
+  it("offers Sign in when signed out, and no Sign out", () => {
+    open();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("lets a signed-in person sign out, after asking, and then shows Sign in again", async () => {
+    let signedIn = true;
+    open({
+      "/v1/me": () => (signedIn ? new Response(JSON.stringify({ email: "a@example.com" }), { status: 200 }) : new Response("{}", { status: 401 })),
+      "/auth/logout": () => {
+        signedIn = false;
+        return new Response(null, { status: 204 });
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(signedIn).toBe(true); // nothing is sent until the person confirms
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Sign in" }).length).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
   it("keeps the link to the sample project when the server offers one", async () => {
     open({}, { demo_project_id: "demo-123" });
     expect(await screen.findByRole("link", { name: "Live demo" })).toHaveAttribute("href", "/p/demo");

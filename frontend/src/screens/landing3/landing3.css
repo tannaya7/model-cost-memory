@@ -17,6 +17,13 @@ html:has(.th3){scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 .th3 .nav{display:flex;align-items:center;gap:20px;font-size:14px}
 .th3 .nav a{text-decoration:none;border-bottom:1px solid transparent}
 .th3 .nav a:hover{border-color:currentColor}
+.th3 .so-btn{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid transparent;padding:0;cursor:pointer;white-space:nowrap}
+.th3 .so-btn:hover{border-color:currentColor}
+.th3 .so [role=group]{position:fixed;top:64px;right:12px;margin:0;width:min(320px,calc(100vw - 24px));text-align:left}
+.th3 .so [role=group]{background:var(--bg);border:1.5px solid var(--fg);border-radius:0}
+.th3 .so [role=group] *{color:var(--fg)}
+.th3 .so [role=group] button{border-radius:0;box-shadow:none}
+.th3 .so [role=group] button:last-child{background:var(--fg);color:var(--bg)}
 .th3 .tg{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:none;color:inherit;border:1.5px solid var(--fg);padding:7px 11px;cursor:pointer;display:flex;gap:8px;align-items:center}
 .th3 .tg:hover{background:var(--fg);color:var(--bg)}
 .th3 .tg i{width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
@@ -310,6 +317,8 @@ html:has(.th3){scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media (max-width:480px){
 .th3{font-size:16px}
 .th3 .nav{gap:12px}
+.th3 .nav .wide{display:none}
+.th3 .nav .what{display:inline-block;text-transform:capitalize}
 .th3 .tg span{display:none}
 .th3 header.top{padding:0 12px}
 .th3 .lr{font-size:13px}
@@ -348,3 +357,4 @@ html:has(.th3) body::after{display:none}
 .th3.rm{--beam-anim:none;--coin-anim:none}
 .th3 #seal svg{position:static}
 @media (max-width:600px){.th3 .spark text{font-size:24px}.th3 .spark{overflow:visible}}
+@media (max-width:360px){.th3 .nav{gap:8px;font-size:13px}.th3 header.top{padding:0 8px}}

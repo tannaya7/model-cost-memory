@@ -1,6 +1,6 @@
 /** The landing page: a river of light down the left, a heron at the side, seven short stops, and one honest list at the end.
  *  The look is scoped to this page only (the .th3 class); the light/dark switch is the app's own. */
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useAuthConfig, useMe } from "../../features/auth/hooks/useAuth";
 import { useMotion } from "../../shared/motion/useMotion";
 import { useTheme } from "../../shared/theme/theme";
@@ -20,7 +20,7 @@ import { Hero } from "./Hero";
 import { useGlow, useReveal } from "./hooks";
 import "./landing3.css";
 
-function Page({ calm, signedIn, demoProject }: { calm: boolean; signedIn: boolean; demoProject: boolean }) {
+function Page({ calm, signedIn, demoProject, onSignedOut }: { calm: boolean; signedIn: boolean; demoProject: boolean; onSignedOut: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const engine = useRef<GlowEngine | null>(null);
   const [theme] = useTheme();
@@ -33,7 +33,7 @@ function Page({ calm, signedIn, demoProject }: { calm: boolean; signedIn: boolea
       </a>
       <GlowCanvases />
       <HeronDefs />
-      <Header signedIn={signedIn} />
+      <Header signedIn={signedIn} onSignedOut={onSignedOut} />
       <Rail />
       <div id="tip" role="status" />
       <HeronStage />
@@ -58,6 +58,8 @@ export default function Landing3() {
   const me = useMe();
   const config = useAuthConfig();
   const { calm } = useMotion();
+  // Signing out here keeps you on this page, which would otherwise go on showing the old signed-in answer.
+  const [signedOut, setSignedOut] = useState(false);
   // The page is rebuilt when calm motion is switched, so the still and moving versions never mix.
-  return <Page key={calm ? "calm" : "full"} calm={calm} signedIn={Boolean(me.data)} demoProject={Boolean(config.data?.demo_project_id)} />;
+  return <Page key={calm ? "calm" : "full"} calm={calm} signedIn={Boolean(me.data) && !signedOut} demoProject={Boolean(config.data?.demo_project_id)} onSignedOut={() => setSignedOut(true)} />;
 }
