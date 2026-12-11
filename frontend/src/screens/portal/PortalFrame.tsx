@@ -4,6 +4,7 @@ import { Suspense, useMemo } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { RouteErrorBoundary } from "../../shared/components/RouteErrorBoundary";
 import { ThemeToggle } from "../../ui/ThemeToggle";
+import { SignOutConfirm } from "../../ui/SignOutConfirm";
 import { SHARED } from "../../features/portal/copy";
 import { PortalContext } from "../../features/portal/shell/context";
 import { usePortalContext } from "../../features/portal/shell/usePortalContext";
@@ -36,6 +37,13 @@ export default function PortalFrame() {
             </div>
           </div>
           <main id="portal-main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 md:pt-8">
+            {!value.demo && (
+              <div className="mb-2 flex justify-end">
+                <div className="max-w-sm text-right [&_[role=group]]:text-left">
+                  <SignOutConfirm />
+                </div>
+              </div>
+            )}
             {ready && <NoticeBanner />}
             <RouteErrorBoundary>
               {ready ? (

@@ -16,6 +16,7 @@ export function SignOutConfirm({
   triggerClassName,
   question = SIGN_OUT_QUESTION,
   confirmLabel = "Sign out",
+  onSignedOut,
 }: {
   /** Where to go once signed out. */
   to?: string;
@@ -24,6 +25,8 @@ export function SignOutConfirm({
   triggerClassName?: string;
   question?: string;
   confirmLabel?: string;
+  /** For a page that stays open after signing out and must redraw itself. */
+  onSignedOut?: () => void;
 }) {
   const [asking, setAsking] = useState(false);
   const logout = useLogout();
@@ -35,6 +38,7 @@ export function SignOutConfirm({
       /* signed out either way */
     }
     navigate(to);
+    onSignedOut?.();
   };
   if (!asking) {
     return triggerClassName ? (

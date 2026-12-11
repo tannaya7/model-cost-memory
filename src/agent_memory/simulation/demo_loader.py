@@ -22,6 +22,9 @@ Safety
   model, a price or any row to a table shared by all companies.
 - It only ever deletes and writes rows that belong to the sample company (its organisation id, its made-up people, their projects).
 - It refuses to touch an organisation that is not flagged made-up.
+- A second, independent copy for one person's own account is built with `build_demo_company(salt=...)` and loaded under its own
+  organisation id. The reset is keyed on that organisation id alone (its login keys `demo:<org>:...`, its projects), so a copy never
+  clears or shares rows with the shared sample or with another copy. `attach_owner` then lets a real, existing user see it.
 """
 
 from __future__ import annotations
@@ -65,7 +68,7 @@ from ..models import (
 )
 from ..pricing import PRICED, resolve_price
 from ..security import hash_key
-from .demo_company import EMAIL_DOMAIN, DemoCompany
+from .demo_company import EMAIL_DOMAIN, DemoCompany, seat_project_id
 
 # The sample company's own, fixed id: the same on every machine, so a link or a setting that names it keeps working after a reset.
 DEMO_ORG_ID = uuid.uuid5(uuid.NAMESPACE_URL, "https://tokenheron.example/sample-company/northwind-labs")
@@ -219,7 +222,7 @@ async def reset_demo_org(session: AsyncSession, org_id: uuid.UUID) -> bool:
     ):
         await session.execute(stmt)
     for table in ("advisor_settings", "advisor_scenarios", "plan_advice_snapshots", "org_events", "org_invites", "org_notice_acks",
-                  "org_node_closure"):
+                  "org_node_closure", "join_codes", "org_privacy_changes"):  # the last two: made by a real owner of a copy
         await session.execute(text(f"DELETE FROM {table} WHERE org_id = :o"), {"o": org_id})
     await session.execute(delete(OrgAccount).where(OrgAccount.org_id == org_id))
     await session.execute(delete(PlanCatalog).where(PlanCatalog.org_id == org_id))
@@ -242,6 +245,32 @@ async def reset_demo_org(session: AsyncSession, org_id: uuid.UUID) -> bool:
 def update_null_team_parents(org_id: uuid.UUID):
     from sqlalchemy import update
     return update(Team).where(Team.org_id == org_id).values(parent_id=None)
+
+
+async def attach_owner(session: AsyncSession, org_id: uuid.UUID, user_id: uuid.UUID, role: str = "admin", *, commit: bool = True) -> Membership:
+    """Make a REAL, already existing person an active member of a loaded sample company (so one account can look at its own copy).
+    Never creates a user. Safe to run again: an active membership just gets the role, an ended one is brought back. Refuses a person
+    who does not exist, a company that does not exist, or one that is not flagged made-up. Note that loading the company again clears
+    its memberships, so run this after every load."""
+    if role not in ("admin", "member", "viewer"):
+        raise DemoLoadRefused(f"The role must be admin, member or viewer, not {role!r}.")
+    org = await session.get(Organisation, org_id)
+    if org is None or not org.is_synthetic:
+        raise DemoLoadRefused("That company does not exist or is not marked as made-up, so nobody was attached to it.")
+    user = await session.get(User, user_id)
+    if user is None:
+        raise DemoLoadRefused("That person does not exist. This never creates people, so nobody was attached.")
+    now = datetime.now(UTC)
+    member = await session.get(Membership, (org_id, user_id))
+    if member is None:
+        member = Membership(org_id=org_id, user_id=user_id, role=role, status="active", joined_at=now, created_at=now, share_usage=False)
+        session.add(member)
+    else:
+        member.role, member.status, member.ended_reason, member.ended_at = role, "active", None, None
+    await session.flush()
+    if commit:
+        await session.commit()
+    return member
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -267,7 +296,8 @@ async def _batches(session: AsyncSession, table, rows: list[dict], say: Callable
 async def load_demo_company(session: AsyncSession, dc: DemoCompany, *, org_id: uuid.UUID = DEMO_ORG_ID,
                             say: Callable[[str], None] = lambda _msg: None, commit: bool = True,
                             now: datetime | None = None) -> LoadReport:
-    """Reset the sample company, then write it again from `dc`, all in one transaction. Idempotent: running it twice gives the same company."""
+    """Reset the company under `org_id` (and only that one), then write it again from `dc`, all in one transaction. Idempotent: running it
+    twice gives the same company."""
     import time
 
     started = time.monotonic()
@@ -373,7 +403,7 @@ async def load_demo_company(session: AsyncSession, dc: DemoCompany, *, org_id: u
     projects, project_of = [], {}
     for p in dc.people:
         a = acct_by_id[p["account_id"]]
-        pid = f"northwind-seat-{p['id']}"
+        pid = seat_project_id(dc, p["id"])
         project_of[p["id"]] = pid
         subscription = a["kind"] == "seat_group"
         projects.append({
