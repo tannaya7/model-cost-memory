@@ -125,7 +125,9 @@ async def project_key(session, sessions):
                     model="gemini-3.5-flash", model_version="gemini-3.5-flash-001"))
     await session.commit()
     transport = _transport({LAB.url: httpx.Response(200, content=RSS), BLOG.url: httpx.Response(200, content=ATOM)})
-    await refresh(sessions, feeds=(LAB, BLOG), transport=transport)
+    # the stories are dated November 2026 and the app keeps news for 30 days: use the fixed NOW, never the real clock,
+    # or this fixture breaks on the day those stories turn 30 days old
+    await refresh(sessions, feeds=(LAB, BLOG), transport=transport, now=NOW)
     return key
 
 
