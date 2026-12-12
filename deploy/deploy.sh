@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the current commit on the server: pull, build, migrate, restart.
-#   cd /opt/model-cost-memory && ./deploy/deploy.sh
+#   cd /opt/tokenheron && ./deploy/deploy.sh
 # Migrations are additive, so a release never rewrites run history.
 # DEPLOY_SKIP_PULL=1 deploys the checkout as it is (the CI dry run uses it).
 set -euo pipefail

@@ -9,6 +9,8 @@ Produces, in contract/:
   samples/models.json   an example GET /v1/models response
   samples/recommendation.json   an example GET /v1/jobs/{job}/recommendation response
   samples/spend.json    an example GET /v1/insights/spend response
+  samples/groups.json   an example GET /v1/groups response
+  samples/plan_fee.json an example GET /v1/insights/plan-fee response
 
 The samples are built from the response models themselves, so they cannot drift from the schema; the
 recommendation sample is produced by the engine's own `decide`.
@@ -30,7 +32,7 @@ def build() -> dict[str, str]:
     from agent_memory.config import Settings
     from agent_memory.recommend.engine import FailingRun, JobRecommendation, ModelInput, decide
     from agent_memory.recommend.stats import Sample
-    from agent_memory.schemas import JobOut, ModelOut, ModelPage, RunOut, RunPage, SpendOut
+    from agent_memory.schemas import CallGroupList, CallGroupOut, JobOut, ModelOut, ModelPage, PlanFeeItem, PlanFeeOut, RunOut, RunPage, SpendOut
 
     invoice, ticket = uuid.UUID(int=0x1001), uuid.UUID(int=0x1002)
     jobs = [
@@ -62,17 +64,43 @@ def build() -> dict[str, str]:
     )
 
     seen_at = datetime(2026, 9, 1, tzinfo=UTC)
+    from agent_memory.catalog.official import BASIS, CATALOG_SOURCE
+    from agent_memory.schemas import CatalogInfoOut, ModelReferenceOut, PriceSourceOut
+
+    def reference(check: str, note: str, *, maker=None, checked=None, official=None) -> ModelReferenceOut:
+        return ModelReferenceOut(
+            kind="api_model", maker=maker, docs_url="https://platform.claude.com/docs/en/models/overview" if maker else None,
+            pricing_url="https://platform.claude.com/docs/en/about-claude/pricing" if maker else None,
+            deprecations_url="https://platform.claude.com/docs/en/about-claude/model-deprecations" if maker else None,
+            price_check=check, price_check_note=note, price_checked_at=checked, price_check_stale=False,
+            official_input_per_mtok=official[0] if official else None, official_output_per_mtok=official[1] if official else None,
+            price_basis=BASIS, catalog_source="Entered by hand" if check == "not_checked" and maker is None else CATALOG_SOURCE,
+            catalog_synced_at=seen_at)
+
+    read_at = datetime(2026, 11, 18, 5, 15, tzinfo=UTC)
     models = ModelPage(
+        catalog=CatalogInfoOut(source=CATALOG_SOURCE, last_synced_at=read_at,
+                               note="Prices come from a community-maintained list and refresh daily. Where a maker's own pricing "
+                                    "page can be read, it is compared with this and shown beside it."),
+        official_sources=[PriceSourceOut(source_id="anthropic", name="Anthropic: Pricing", provider="anthropic",
+                                         url="https://platform.claude.com/docs/en/about-claude/pricing", status="OK",
+                                         last_checked_at=read_at, last_ok_at=read_at, detail=None, model_count=18, stale=False)],
+        kind_note="This is a list of API models you can call. Coding tools and subscription apps, such as Cursor or Copilot, are "
+                  "not API endpoints, so they are not listed or ranked here.",
         items=[
             ModelOut(model="acme-large-2026-06-01", model_version="acme-large-2026-06-01", provider="acme",
                      status="ACTIVE", shutdown_date=None, price_in_per_mtok=3.0, price_out_per_mtok=15.0,
-                     source="SYNC", first_seen_at=seen_at, used_by_project=True),
+                     source="SYNC", first_seen_at=seen_at, used_by_project=True,
+                     reference=reference("not_checked", "We do not read this provider's own pages yet, so this price is not confirmed against them.")),
             ModelOut(model="acme-old-2025-01-01", model_version="acme-old-2025-01-01", provider="acme",
                      status="DEPRECATED", shutdown_date=date(2026, 12, 1), price_in_per_mtok=10.0,
-                     price_out_per_mtok=30.0, source="SYNC", first_seen_at=seen_at, used_by_project=True),
+                     price_out_per_mtok=30.0, source="SYNC", first_seen_at=seen_at, used_by_project=True,
+                     reference=reference("confirmed", "The maker's pricing page states the same price.", maker="Anthropic",
+                                         checked=read_at, official=(10.0, 30.0))),
             ModelOut(model="local-llm:3b", model_version="local-llm:3b", provider="ollama", status="ACTIVE",
                      shutdown_date=None, price_in_per_mtok=0.0, price_out_per_mtok=0.0, source="MANUAL",
-                     first_seen_at=seen_at, used_by_project=False),
+                     first_seen_at=seen_at, used_by_project=False,
+                     reference=reference("not_checked", "We do not read this provider's own pages yet, so this price is not confirmed against them.")),
         ],
         next_cursor=None,
     )
@@ -101,8 +129,23 @@ def build() -> dict[str, str]:
         ],
         computed_at=t0, settings=settings,
     ))
+    plan_fee = PlanFeeOut(
+        plan_fee_usd_month=20.0, pay_mode="subscription", period_days=30, fee_for_period_usd=20.0, total_api_equivalent_usd=32.67,
+        unpriced_runs=0, available=True, reason=None,
+        items=[PlanFeeItem(job="invoice-extract", runs=961, api_equivalent_usd=28.41, share=0.87, allocated_usd=17.4),
+               PlanFeeItem(job="ticket-classify", runs=1530, api_equivalent_usd=4.26, share=0.13, allocated_usd=2.6)],
+        note="An estimate: your monthly plan fee shared across your AI tasks by how much each one used at list price. It is not a bill.")
     spend = [SpendOut(job="invoice-extract", runs=961, spend_usd=28.41, share=0.87),
              SpendOut(job="ticket-classify", runs=1530, spend_usd=4.26, share=0.13)]
+
+    groups = CallGroupList(items=[
+        CallGroupOut(group_id=uuid.UUID(int=0x3001), call_site="app/summarise.py:summarise_ticket", model="acme-mini",
+                     run_count=212, first_seen=t0 - timedelta(days=3), last_seen=t0, status="candidate", job=None,
+                     sample_preview=None),
+        CallGroupOut(group_id=uuid.UUID(int=0x3002), call_site="app/extract.py:read_invoice", model="acme-large",
+                     run_count=961, first_seen=t0 - timedelta(days=20), last_seen=t0 - timedelta(hours=2), status="named",
+                     job="invoice-extract", sample_preview="You extract the vendor, invoice number, date and total ..."),
+    ])
 
     def dump(obj) -> str:
         return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
@@ -114,6 +157,8 @@ def build() -> dict[str, str]:
         "samples/models.json": dump(models.model_dump(mode="json")),
         "samples/recommendation.json": dump(recommendation.model_dump(mode="json")),
         "samples/spend.json": dump([s.model_dump(mode="json") for s in spend]),
+        "samples/plan_fee.json": dump(plan_fee.model_dump(mode="json")),
+        "samples/groups.json": dump(groups.model_dump(mode="json")),
     }
 
 

@@ -8,6 +8,7 @@ from typing import Any
 from .answer_key import AnswerKeyChecker
 from .base import CheckResult, Outcome, OutcomeChecker, parse_json
 from .late_label import LateLabelChecker
+from .rules import RulesChecker
 from .schema import SchemaChecker
 
 log = logging.getLogger("agent_memory.checks")
@@ -25,6 +26,8 @@ def build_checker(check_kind: str, check_config: dict[str, Any]) -> OutcomeCheck
         return SchemaChecker(check_config["schema"])
     if check_kind == "LATE_LABEL":
         return LateLabelChecker()
+    if check_kind == "RULES":
+        return RulesChecker(list(check_config["rules"]))
     raise ValueError(f"check kind {check_kind} is not available in this version")
 
 

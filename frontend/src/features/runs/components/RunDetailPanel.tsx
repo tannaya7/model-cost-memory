@@ -1,8 +1,17 @@
-import { useEffect } from "react";
+import { useModalFocus } from "../../../ui/useModalFocus";
+import { jobTitle } from "../../jobs/jobTitle";
 import { useRunDetail } from "../hooks/useRunDetail";
 import { Badge } from "../../../shared/components/Badge";
 import { Skeleton } from "../../../shared/components/Skeleton";
 import { RunLabelForm } from "./RunLabelForm";
+import { HealthFlagPills } from "../../health/HealthFlagPills";
+import { healthFlagsOf } from "../../health/types";
+import { canAdminister, useMyRole } from "../../../app/useMyRole";
+import { useProject } from "../../../app/project";
+import { InlineConfirm } from "../../../ui/InlineConfirm";
+import { Button } from "../../../ui/primitives";
+import { useClearRunText } from "../hooks/useClearRunText";
+import { useState } from "react";
 
 function formatDateTime(iso: string): string {
   try {
@@ -26,6 +35,17 @@ function formatOutput(output: string | null): string {
   }
 }
 
+/** Why a call has or has not got a price, in plain words (list prices, not an invoice). */
+export function priceStatusText(status: string | null | undefined): string | null {
+  if (!status) return null;
+  if (status === "PRICED") return "Priced at the list price on the day of the call.";
+  if (status === "PARTLY_PRICED") return "Priced, but a price-changing label (such as a priority tier) is not counted, so the real price may differ.";
+  if (status === "CALLER_COST") return "The cost was sent by your app. We did not work it out.";
+  if (status === "NO_USAGE") return "The provider did not report token counts, so there is no price.";
+  if (status.startsWith("UNPRICED")) return "No price: the model is unknown to us, or its price was not in force on that day.";
+  return status;
+}
+
 export function RunDetailPanel({
   runId,
   onClose,
@@ -33,18 +53,7 @@ export function RunDetailPanel({
   runId: string | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!runId) return;
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [runId, onClose]);
+  const dialogRef = useModalFocus<HTMLDivElement>(!!runId, onClose);
 
   const { data: run, isPending, isError, error } = useRunDetail(runId);
 
@@ -61,10 +70,12 @@ export function RunDetailPanel({
 
       {/* Slide-over Drawer */}
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="run-detail-title"
-        className="relative z-50 flex h-full w-full max-w-2xl flex-col border-l border-rule bg-surface shadow-2xl overflow-y-auto"
+        className="relative z-50 flex h-full w-full max-w-2xl flex-col border-l border-rule bg-surface shadow-2xl overflow-y-auto focus:outline-none"
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-rule bg-surface px-6 py-4">
@@ -146,13 +157,22 @@ export function RunDetailPanel({
                 </div>
               )}
 
+              {healthFlagsOf(run).length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-dim">
+                  <HealthFlagPills run={run} />
+                  <span>Warning signs only. They are not a check on the answer.</span>
+                </div>
+              )}
+
               {run.outcome === "UNKNOWN" && <RunLabelForm key={run.run_id} runId={run.run_id} />}
 
               {/* Metadata Grid */}
               <div className="grid grid-cols-2 gap-4 rounded-card border border-rule p-4 text-sm sm:grid-cols-3">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-dim">Job</div>
-                  <div className="mt-1 font-medium text-ink">{run.job}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-dim">AI task</div>
+                  <div className="mt-1 font-medium text-ink" title="Name in your code">
+                    {jobTitle(run.job)} <span className="ml-1 rounded-md border border-rule bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-dim">{run.job}</span>
+                  </div>
                 </div>
                 <div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-dim">Model</div>
@@ -208,15 +228,53 @@ export function RunDetailPanel({
                 </div>
               </div>
 
+              {(() => {
+                const rows: Array<[string, string]> = [];
+                const status = priceStatusText(run.price_status);
+                if (status) rows.push(["Price", status]);
+                if (run.reasoning_tokens != null) rows.push(["Reasoning tokens", run.reasoning_tokens.toLocaleString("en")]);
+                if (run.tool_use_input_tokens != null) rows.push(["Tool-result input tokens (not priced)", run.tool_use_input_tokens.toLocaleString("en")]);
+                if (run.effort) rows.push(["Effort setting", run.effort]);
+                if (run.tool_call_count != null) rows.push(["Tool calls", String(run.tool_call_count)]);
+                if (run.usage_shape === "none") rows.push(["Token counts", "The provider did not send token counts for this call, so we do not know them."]);
+                else if (run.usage_shape) rows.push(["How we read the usage", run.usage_shape]);
+                if (run.call_site) rows.push(["Where in your code", run.call_site]);
+                if (rows.length === 0) return null;
+                return (
+                  <dl className="grid gap-x-4 gap-y-2 rounded-card border border-rule p-4 text-sm sm:grid-cols-[max-content_1fr]" data-testid="run-more">
+                    {rows.map(([k, v]) => (
+                      <div key={k} className="contents">
+                        <dt className="text-xs font-semibold uppercase tracking-wider text-dim">{k}</dt>
+                        <dd className="text-ink">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                );
+              })()}
+
+              <ClearTextControl runId={run.run_id} hasText={run.prompt != null || run.output != null} />
+
+              {run.content_removed_at && (
+                <p className="rounded-md border border-rule bg-bg p-3 text-xs text-dim">
+                  The prompt, output and tool calls were removed on{" "}
+                  {new Date(run.content_removed_at).toLocaleDateString()} under this project's retention
+                  setting. The result, cost and tokens are kept.
+                </p>
+              )}
+
               {/* Full Prompt */}
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">
                   Full Prompt
                 </h3>
                 <div className="rounded-md border border-rule bg-bg p-3">
-                  <pre className="font-mono text-xs text-ink whitespace-pre-wrap break-words">
-                    {run.prompt}
-                  </pre>
+                  {run.prompt != null ? (
+                    <pre className="font-mono text-xs text-ink whitespace-pre-wrap break-words">
+                      {run.prompt}
+                    </pre>
+                  ) : (
+                    <p className="italic text-dim text-xs">Removed under the retention setting</p>
+                  )}
                 </div>
               </div>
 
@@ -231,7 +289,9 @@ export function RunDetailPanel({
                       {formatOutput(run.output)}
                     </pre>
                   ) : (
-                    <p className="italic text-dim text-xs">No output recorded</p>
+                    <p className="italic text-dim text-xs">
+                      {run.content_removed_at ? "Removed under the retention setting" : "No output recorded"}
+                    </p>
                   )}
                 </div>
               </div>
@@ -261,5 +321,32 @@ export function RunDetailPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Lets the owner remove this one call's text now instead of waiting for the retention period. Shown only when there is text to remove. */
+export function ClearTextControl({ runId, hasText }: { runId: string; hasText: boolean }) {
+  const role = useMyRole();
+  const { mode } = useProject();
+  const [asking, setAsking] = useState(false);
+  const clear = useClearRunText(runId);
+  if (!hasText || mode !== "owned" || !canAdminister(role)) return null;
+  if (!asking) {
+    return <div><Button variant="ghost" size="sm" onClick={() => setAsking(true)}>Remove this call's text</Button></div>;
+  }
+  return (
+    <InlineConfirm
+      label="Remove this call's text"
+      confirmLabel="Remove the text"
+      cancelLabel="Keep it"
+      danger
+      busy={clear.isPending}
+      busyLabel="Removing…"
+      error={clear.isError ? "We could not remove it. Try again in a moment." : null}
+      onCancel={() => setAsking(false)}
+      onConfirm={() => clear.mutate(undefined, { onSuccess: () => setAsking(false) })}
+    >
+      The question, the answer and any tool inputs of this call are removed now and cannot be brought back. The tokens, cost, time and result stay.
+    </InlineConfirm>
   );
 }

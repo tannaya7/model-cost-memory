@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "model-cost-memory"
+name = "tokenheron-server"
 version = "0.0.1"
 description = "Long-term memory of an AI system's own performance: the cheapest model that passes each job, and regressions after model upgrades."
 readme = "README.md"
@@ -22,11 +22,11 @@ dependencies = [
     "apscheduler",
     "cachetools",
     "httpx",
-    "anthropic",
-    "openai",
+    "openai",         # re-tests, demo data and the optional summary (any OpenAI-compatible endpoint)
     "cryptography",   # stored provider keys are encrypted (re-tests)
     "authlib",        # Google sign-in
     "itsdangerous",   # signed session cookie
+    "defusedxml",     # AI news feeds are parsed without entity expansion or external entities
 ]
 
 [project.optional-dependencies]
@@ -38,7 +38,7 @@ dev = ["pytest", "pytest-asyncio", "hypothesis", "ruff", "pgserver"]   # pgserve
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent_memory = ["prompts/*.md"]   # the recommendation-summary prompt ships with the package
+agent_memory = ["prompts/*.md", "catalog/plans_seed.json"]   # the recommendation-summary prompt ships with the package
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

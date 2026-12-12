@@ -23,7 +23,7 @@ change without the contract changing with it.
 ## Authentication
 
 Every `/v1` route needs the project key, sent as `X-API-Key: <key>` or `Authorization: Bearer <key>`.
-Keys look like `mcm_live_...`. `GET /healthz` needs no key.
+Keys look like `th_live_...`. `GET /healthz` needs no key.
 
 ## Conventions
 

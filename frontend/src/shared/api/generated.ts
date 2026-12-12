@@ -65,7 +65,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Google Login */
+        /**
+         * Google Login
+         * @description Send the person to Google. With `switch`, Google always shows its account chooser, so a person with two emails can pick the
+         *     other one. Nothing is signed out here: the new sign-in replaces this browser's session, and other devices stay as they are.
+         */
         get: operations["google_login_auth_google_login_get"];
         put?: never;
         post?: never;
@@ -84,7 +88,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout */
+        /**
+         * Logout
+         * @description End this session and every copy of its cookie: the counter rises, so a cookie someone else holds stops working too. The same
+         *     counter signs the person out on their other devices; they sign in again there.
+         */
         post: operations["logout_auth_logout_post"];
         delete?: never;
         options?: never;
@@ -101,6 +109,47 @@ export interface paths {
         };
         /** Healthz */
         get: operations["healthz_healthz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/healthz/scheduler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scheduler Health
+         * @description Is the scheduler keeping up? 503 when any job has had no success within its allowance, so an
+         *     uptime monitor can alert on it. Shows job names and ages only, never error text.
+         */
+        get: operations["scheduler_health_healthz_scheduler_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/plan-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plan Requests
+         * @description Projects waiting to be switched to Pro, oldest first. Only for the server owner's accounts (ADMIN_EMAILS). Switch one with PATCH /v1/projects/{id}/plan.
+         */
+        get: operations["list_plan_requests_v1_admin_plan_requests_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -149,6 +198,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/check-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Rules Endpoint
+         * @description The rules of this project's rule-checked tasks, for the package to run itself. ETag and If-None-Match give a cheap 304.
+         */
+        get: operations["check_rules_endpoint_v1_check_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sample company
+         * @description Needs: a sample session.
+         */
+        get: operations["demo_company_v1_demo_company_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The three ways to look at the sample company
+         * @description Needs: nothing. Plain names and one sentence each.
+         */
+        get: operations["demo_personas_v1_demo_personas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start looking at the sample company
+         * @description Needs: nothing (rate-limited). Sets a sample-only cookie; changes are always turned off.
+         */
+        post: operations["demo_session_v1_demo_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start looking at the sample company
+         * @description Needs: nothing (rate-limited). Sets a sample-only cookie; changes are always turned off.
+         */
+        post: operations["demo_start_v1_demo_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email/unsubscribe/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unsubscribe Page
+         * @description A confirmation page. Changes nothing.
+         */
+        get: operations["unsubscribe_page_v1_email_unsubscribe__token__get"];
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description Unsubscribe the address in the token (also the one-click POST a mail program sends).
+         */
+        post: operations["unsubscribe_v1_email_unsubscribe__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/flow": {
         parameters: {
             query?: never;
@@ -179,9 +352,480 @@ export interface paths {
         /**
          * Stream Flow
          * @description Server-Sent Events: each run's steps as they happen. The browser reconnects by itself and
-         *     resumes from Last-Event-ID. Read-only, one short query a second, no WebSockets.
+         *     resumes from Last-Event-ID. Read-only, no WebSockets. Everyone watching a project shares one
+         *     poller (pipeline/flow_hub.py); at most STREAMS_PER_IP connections per IP (429 beyond).
          */
         get: operations["stream_flow_v1_flow_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description Groups of calls that came in without a task name, newest activity first. A group stays out of every task's numbers until it is named.
+         */
+        get: operations["list_groups_v1_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore Group
+         * @description Stop holding calls from this group. Calls already stored stay until normal retention; later ones are accepted, not stored, and still count toward the daily limit.
+         */
+        post: operations["ignore_group_v1_groups__group_id__ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Group
+         * @description Fold a group into another one of the same project: its stored calls and its future calls join the other group. Returns the other group.
+         */
+        post: operations["merge_group_v1_groups__group_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name Group
+         * @description Give a group a task: a new one (`name`, optional `description`, made the same way as POST /v1/jobs) or an existing one
+         *     (`existing_job`). Its stored calls move to the task in one step, and later calls from the same group go there on their own.
+         */
+        post: operations["name_group_v1_groups__group_id__name_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/agent-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Task
+         * @description One task as a tree: each recorded call with its parent and children, unlinked and unstructured calls apart, totals that count
+         *     each call once, and any possible repeated call with the calls themselves as evidence. Scoped to this project: another project's
+         *     trace id is a 404.
+         */
+        get: operations["get_agent_task_v1_insights_agent_task_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/agent-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Tasks
+         * @description The project's largest tasks (calls sharing a trace id), with what each measured, how much of its structure is known, any
+         *     possible repeated call at the chosen threshold, and cohorts of equivalent tasks. Analysis only: nothing is stopped, cancelled
+         *     or reconfigured. A repeated call is a possibility, never a verdict: polling and retries repeat on purpose.
+         */
+        get: operations["get_agent_tasks_v1_insights_agent_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Insights
+         * @description Tokens and spend per agent, the ten heaviest traces (with a retry-loop flag), and what tool
+         *     definitions add to each call. Production runs only.
+         */
+        get: operations["get_agent_insights_v1_insights_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Changes
+         * @description What changed between the last `days` whole days and the same number of days before: calls, tokens, cached share,
+         *     repeated calls, model mix, task mix and spend, with coverage and missing data, plus what else the product recorded in
+         *     the window (a new prompt version, a new model, a list-price change). Observation and context are kept apart; nothing
+         *     here is a cause. Deterministic: no model writes any of it.
+         */
+        get: operations["get_changes_v1_insights_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/cost-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cost Receipt
+         * @description How the spend figure is worked out: currency and period, passed / failed / unchecked / left-out calls,
+         *     how many are unpriced, the dated list prices used, and cost per correct answer with its formula.
+         *     List prices at the time of each call: an estimate, not an invoice.
+         */
+        get: operations["get_cost_receipt_v1_insights_cost_receipt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Coverage
+         * @description How complete and reliable the records TokenHeron RECEIVED are: attempts, usage, prices, checks, duplicates and flagged
+         *     calls, each with its denominator and the reason it is doubtful. It cannot see calls that never reached this product. Read-only.
+         */
+        get: operations["get_coverage_v1_insights_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Daily
+         * @description Production runs, outcomes and spend per UTC day, job and model, oldest first: quality and spend
+         *     over time. Days without runs are absent.
+         */
+        get: operations["get_daily_v1_insights_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Csv
+         * @description The project's daily figures as a CSV file, for admins and owners: one row per day, AI task and model, for exactly the period and
+         *     filters asked for. Aggregates and labels only: no prompt or answer text, no keys, no people. Each row carries its period, filters,
+         *     units and cost basis. Text values a spreadsheet could run as a formula are prefixed with an apostrophe; `X-Export-Neutralized` says how many.
+         */
+        get: operations["export_csv_v1_insights_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Feature Breakdown
+         * @description Calls, tokens, list-price cost and checked answers for each feature label your app sent, with the calls that carried no
+         *     label shown as their own row. The labels are your app's own words: not verified, not a chargeback record. Analysis only.
+         */
+        get: operations["get_feature_breakdown_v1_insights_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/features/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Features Csv
+         * @description Cost by feature label as a CSV file, for admins and owners: one row per label, with calls, tokens, list-price cost, unpriced calls and
+         *     cost per correct answer. Labels are your app's own words and are not verified. Aggregates only: no prompts, answers, keys or people.
+         */
+        get: operations["export_features_csv_v1_insights_features_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latency
+         * @description Time to answer (average and 95th percentile) per task and per model, from production calls that reported a latency.
+         */
+        get: operations["get_latency_v1_insights_latency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/plan-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan Fee
+         * @description Your monthly plan fee shared across your AI tasks in proportion to their list-price usage in the period.
+         *     The fee for the period is the monthly fee x days / 30 (a 30-day month), to the cent. An estimate, not a bill.
+         */
+        get: operations["get_plan_fee_v1_insights_plan_fee_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Planner
+         * @description What a task might cost at traffic levels you type, from its own recorded calls: list-price scenarios with a range where the data
+         *     supports one. Not a bill or a forecast. Nothing is sent to a provider and nothing is changed.
+         */
+        get: operations["get_planner_v1_insights_planner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/planner/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Planner Csv
+         * @description The planner's current result as a CSV file, for admins and owners: one row per model and scenario, with the assumptions, the history
+         *     period, the price versions used and the not-a-bill wording on every row. Unknown figures are empty, never 0. No prompt or answer text.
+         */
+        get: operations["export_planner_csv_v1_insights_planner_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Projection
+         * @description This month's spend so far and a month-end forecast, kept apart. The forecast is a range, says "not enough
+         *     history" instead of guessing from a short or sparse history, and names the timezone, the month's first and last
+         *     day, how many calls have no price, and what can make the figures late. The same figures drive the budget alerts.
+         *     Alert-only: nothing is blocked.
+         */
+        get: operations["get_projection_v1_insights_projection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/prompt-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Prompt Versions
+         * @description One job's prompt versions side by side: calls, tokens, cached share, list-price cost and checked answers.
+         *     Versions are the `prompt_version` values you sent, or, when you sent none, detected from where the start of
+         *     the stored prompt text changed and stayed changed. Production runs only. Shows what changed, not why.
+         */
+        get: operations["get_prompt_versions_v1_insights_prompt_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Prompt Insights
+         * @description Where the tokens went: the biggest contributors by share of billed tokens, with call counts and
+         *     per-call averages, what each total is made of (only where the provider reports it) and how much of a
+         *     prompt is identical in every call. Production runs, over the exact period returned. Token sums cover
+         *     every call; the repeated-text figures are an estimate from the newest calls whose text is still stored.
+         */
+        get: operations["get_prompt_insights_v1_insights_prompts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/insights/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Savings
+         * @description After you changed the model a task runs on: the observed change in cost per correct answer (it can be negative) and, kept apart,
+         *     an estimated counterfactual. Needs 14 comparable days on each side, enough checked calls and a like-for-like prompt mix, else it says
+         *     "not enough comparable data". Recommendations, "promising" labels and trials are never counted. Analysis only: nothing is changed.
+         */
+        get: operations["get_savings_v1_insights_savings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -210,6 +854,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/insights/tool-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tool Servers
+         * @description MCP and tool-server calls recorded in this project, by server and tool, with the tasks they came from, how often, how long the
+         *     requests took and the usage of those whole requests. A server is `provider_reported` only when the provider's own response named
+         *     it; a tool name that merely looks like mcp__server__tool is `likely`. No provider reports tokens per tool, so none is claimed.
+         *     Analysis only: nothing is called, blocked or changed.
+         */
+        get: operations["get_tool_servers_v1_insights_tool_servers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invite
+         * @description Join a company with an invite link. The signed-in address must be the one invited. Joining never moves
+         *     your personal projects. If you left or were removed before, this starts a new membership with the invited role.
+         */
+        post: operations["accept_invite_v1_invites_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{token}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is this invite link good?
+         * @description Needs: nothing (rate-limited). Changes nothing. A link that does not exist gets one plain answer.
+         */
+        get: operations["check_invite_v1_invites__token__check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs": {
         parameters: {
             query?: never;
@@ -228,6 +936,68 @@ export interface paths {
          * @description Define a job and how a correct answer is recognised.
          */
         post: operations["create_job_endpoint_v1_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Job Endpoint
+         * @description Change a job's description, or the rules of a task judged by rules (each edit raises its rules version, so a verdict reached
+         *     with older rules is never trusted). The name never changes, and neither does an answer-key or schema check.
+         */
+        patch: operations["patch_job_endpoint_v1_jobs__job__patch"];
+        trace?: never;
+    };
+    "/v1/jobs/{job}/check-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Check Endpoint
+         * @description Try a task's rules (or unsaved ones sent in check_config) on a sample answer. The sample is judged and dropped.
+         */
+        post: operations["preview_check_endpoint_v1_jobs__job__check_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job Health
+         * @description Calls with a health signal from the tool's own telemetry (a failed tool step, an API error, a refusal). 'Something looks off',
+         *     never a pass/fail and never used as evidence. Calls held in an unnamed group are not counted.
+         */
+        get: operations["get_job_health_v1_jobs__job__health_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -270,6 +1040,28 @@ export interface paths {
          *     each with its run count and 95% interval.
          */
         get: operations["get_job_insights_v1_jobs__job__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task Profile
+         * @description What the recorded calls prove about a task: models, tool use, typical size (measured, no AI). With
+         *     fewer than 25 calls only the count is given. Also the optional AI summary's state; the summary is
+         *     written only when the project switched it on.
+         */
+        get: operations["get_task_profile_v1_jobs__job__profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -333,11 +1125,36 @@ export interface paths {
          * Start Retest
          * @description Queue a re-test: replay sampled past runs on `candidate_model`, spending at most `budget_usd`.
          *
+         *     Needs the single-use `confirmation` from `POST /v1/jobs/{job}/retest/preview` of exactly these values: nothing is sent to
+         *     a provider before a person has seen what would be sent and confirmed it.
+         *
          *     409 with `{"code", "message"}` when it cannot start; `code` is one of consent_off, project_off,
          *     not_checkable, provider_key_required (ask for the key, then try again), cap_reached, already_running.
          *     Poll `GET /v1/jobs/{job}/retest/{id}` for progress.
          */
         post: operations["start_retest_v1_jobs__job__retest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job}/retest/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Retest
+         * @description What a replay would send, to whom, and what it could cost, before anything is called. Makes no provider call and
+         *     changes nothing. When it can start, the answer holds a single-use confirmation for exactly these values; starting the
+         *     replay needs it, and it expires after a few minutes.
+         */
+        post: operations["preview_retest_v1_jobs__job__retest_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -364,6 +1181,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/{job}/retest/{retest_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Retest
+         * @description Stop a trial. One that has not started is closed at once and sends nothing. One that is running starts no new call; the calls
+         *     already in flight finish (they are already paid for) and every result so far is kept. Asking twice is harmless.
+         */
+        post: operations["stop_retest_v1_jobs__job__retest__retest_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{job}/retests": {
         parameters: {
             query?: never;
@@ -378,6 +1216,66 @@ export interface paths {
         get: operations["list_retests_v1_jobs__job__retests_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Task Summary
+         * @description Delete the stored AI summary of this task. It is not written again unless the sample calls change.
+         */
+        delete: operations["delete_task_summary_v1_jobs__job__summary_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/join/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a join code without using it
+         * @description Needs: a join code (rate-limited). Changes nothing: the code stays usable.
+         */
+        post: operations["join_check_v1_join_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/join/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap a join code for a private setup
+         * @description Needs: a join code (rate-limited). Uses the code up. Returns the project key once, to this caller only.
+         */
+        post: operations["join_exchange_v1_join_exchange_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -400,6 +1298,28 @@ export interface paths {
         put?: never;
         /** Create Limit */
         post: operations["create_limit_v1_limits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/limits/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Limit Fit
+         * @description For each usage limit: from its last finished periods, whether the allowance was mostly used (a smaller plan would be too small),
+         *     barely used (a smaller plan might do) or about right. Only your own recorded use and the allowance you entered; another company's plan
+         *     is never named, and the answer says plainly what it cannot see.
+         */
+        get: operations["limit_fit_v1_limits_fit_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -454,10 +1374,36 @@ export interface paths {
         get: operations["me_v1_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete My Account
+         * @description Delete your account and your personal projects with everything recorded under them. Companies you were in keep
+         *     their projects and lose only you. Refused while you are the only owner of a company: hand it over or delete it first.
+         */
+        delete: operations["delete_my_account_v1_me_delete"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/me/ui-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Ui Flags
+         * @description Remember which first-visit guides this person has seen. Only tour_seen and first_results_seen, as
+         *     true or false; any other key or value is refused. Only the flags sent change.
+         */
+        patch: operations["patch_ui_flags_v1_me_ui_flags_patch"];
         trace?: never;
     };
     "/v1/models": {
@@ -480,6 +1426,1593 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News
+         * @description The latest AI news from public feeds (refreshed hourly), newest first. Stories that name a watched
+         *     model carry it in `affects`: the project's models from the last 90 days, one job's with `job`, or one
+         *     `model`. With `job` or `model` only those stories are returned.
+         */
+        get: operations["get_news_v1_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/news/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh News
+         * @description Fetch the feeds now, unless they were fetched in the last 10 minutes (shared by everyone), in
+         *     which case nothing is fetched and `refreshed` is false.
+         */
+        post: operations["refresh_news_v1_news_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notices
+         * @description Deprecation and shutdown notices from the providers' own pages for the models this project ran in the last 30
+         *     days. Each has a checked-at date, the provider's own wording and a link to its exact section. Information only:
+         *     nothing is changed or switched. A notice about a provider's own API is not applied to calls served by another host,
+         *     which sets its own dates.
+         */
+        get: operations["get_notices_v1_notices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Organisation
+         * @description Create a company. You become its owner. Your personal projects stay where they are.
+         */
+        post: operations["create_organisation_v1_organisations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Organisation
+         * @description Owner only. A company with projects cannot be deleted: its projects are never moved or deleted silently.
+         */
+        delete: operations["delete_organisation_v1_organisations__org_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI accounts
+         * @description Needs: advisor.view.
+         */
+        get: operations["list_accounts_v1_organisations__org_id__accounts_get"];
+        put?: never;
+        /**
+         * Add an AI account
+         * @description Needs: accounts.manage.
+         */
+        post: operations["create_account_v1_organisations__org_id__accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive an AI account
+         * @description Needs: accounts.manage.
+         */
+        delete: operations["archive_account_v1_organisations__org_id__accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an AI account
+         * @description Needs: accounts.manage.
+         */
+        patch: operations["patch_account_v1_organisations__org_id__accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/accounts/{account_id}/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say how many seats sit in which group
+         * @description Needs: accounts.manage.
+         */
+        put: operations["put_account_groups_v1_organisations__org_id__accounts__account_id__nodes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan advice per group
+         * @description Needs: advisor.view.
+         */
+        get: operations["advisor_v1_organisations__org_id__advisor_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readings saved for a group
+         * @description Needs: advisor.view.
+         */
+        get: operations["list_readings_v1_organisations__org_id__advisor_readings_get"];
+        put?: never;
+        /**
+         * Save a percent-used reading from your provider's usage page
+         * @description Needs: advisor.edit.
+         */
+        post: operations["add_reading_v1_organisations__org_id__advisor_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved plan scenarios
+         * @description Needs: advisor.view.
+         */
+        get: operations["list_scenarios_v1_organisations__org_id__advisor_scenarios_get"];
+        put?: never;
+        /**
+         * Save a plan scenario
+         * @description Needs: advisor.edit.
+         */
+        post: operations["create_scenario_v1_organisations__org_id__advisor_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved scenario
+         * @description Needs: advisor.edit.
+         */
+        delete: operations["delete_scenario_v1_organisations__org_id__advisor_scenarios__scenario_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/scenarios/{scenario_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a scenario to the company's own records
+         * @description Needs: advisor.edit.
+         */
+        post: operations["apply_scenario_v1_organisations__org_id__advisor_scenarios__scenario_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advice saved earlier
+         * @description Needs: advisor.view.
+         */
+        get: operations["list_snapshots_v1_organisations__org_id__advisor_snapshots_get"];
+        put?: never;
+        /**
+         * Keep today's advice so you can compare later
+         * @description Needs: advisor.edit.
+         */
+        post: operations["save_snapshots_v1_organisations__org_id__advisor_snapshots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/advisor/whatif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What if each group used this plan
+         * @description Needs: advisor.view. A manager may try plans only for groups in their own part. The only POST a sample (demo) session may use: it only calculates and saves nothing.
+         */
+        post: operations["advisor_whatif_v1_organisations__org_id__advisor_whatif_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heads-ups for the company
+         * @description Needs: analytics.view (a manager: own part only).
+         */
+        get: operations["alerts_v1_organisations__org_id__alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mute one kind of heads-up for the company
+         * @description Needs: an owner or admin.
+         */
+        post: operations["mute_v1_organisations__org_id__alerts_mute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze a heads-up for 1 or 7 days
+         * @description Needs: an owner or admin.
+         */
+        post: operations["snooze_v1_organisations__org_id__alerts_snooze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/alerts/unmute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a snoozed heads-up, or un-mute a kind
+         * @description Needs: an owner or admin.
+         */
+        post: operations["unmute_v1_organisations__org_id__alerts_unmute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Total split by group, role or account
+         * @description Needs: analytics.view (a manager: own part only).
+         */
+        get: operations["breakdown_v1_organisations__org_id__breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/breakdown/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the breakdown as a spreadsheet
+         * @description Needs: export.analytics.
+         */
+        get: operations["breakdown_export_v1_organisations__org_id__breakdown_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/connect-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The line to paste in a terminal
+         * @description Needs: any member.
+         */
+        get: operations["connect_line_v1_organisations__org_id__connect_line_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company domains for joining by address
+         * @description Needs: an owner or admin.
+         */
+        get: operations["list_domains_v1_organisations__org_id__domains_get"];
+        put?: never;
+        /**
+         * Add a company domain
+         * @description Needs: an owner or admin. Free-mail domains are refused.
+         */
+        post: operations["add_domain_v1_organisations__org_id__domains_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a company domain
+         * @description Needs: an owner or admin. Stops joining by that address at once.
+         */
+        delete: operations["remove_domain_v1_organisations__org_id__domains__domain_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}/auto-join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch joining by company address on or off
+         * @description Needs: an owner or admin. Can only be switched on for a proven domain.
+         */
+        put: operations["set_auto_join_v1_organisations__org_id__domains__domain_id__auto_join_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/domains/{domain_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the DNS record for a domain
+         * @description Needs: an owner or admin. Looks for the token in a DNS TXT record on the domain; proves the domain when found.
+         */
+        post: operations["verify_domain_v1_organisations__org_id__domains__domain_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Trail
+         * @description The company's audit trail, newest first: who did what and when. Labels and ids only, never prompt or run text.
+         */
+        get: operations["audit_trail_v1_organisations__org_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home page bundle
+         * @description Needs: analytics.view.
+         */
+        get: operations["home_v1_organisations__org_id__home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invites
+         * @description Admins and owners: every invite. A manager: only the invites into their own part, without the address (read only).
+         */
+        get: operations["list_invites_v1_organisations__org_id__invites_get"];
+        put?: never;
+        /**
+         * Create Invite
+         * @description Invite one email address. No email is sent: the link is shown once for you to pass on yourself.
+         */
+        post: operations["create_invite_v1_organisations__org_id__invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/invites/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite many people at once
+         * @description Needs: invites.manage (a manager: own part only, as member or viewer). With dry_run=true nothing is saved.
+         */
+        post: operations["bulk_invites_v1_organisations__org_id__invites_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw Invite */
+        delete: operations["withdraw_invite_v1_organisations__org_id__invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/invites/{invite_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show an invite's link again
+         * @description Needs: invites.manage.
+         */
+        get: operations["invite_link_v1_organisations__org_id__invites__invite_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/invites/{invite_id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new link for an invite
+         * @description Needs: invites.manage. The old link stops working at once.
+         */
+        post: operations["refresh_invite_v1_organisations__org_id__invites__invite_id__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/join/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a join code
+         * @description Needs: a signed-in member for their own code. An admin (a manager: own part only) may make one for another member.
+         */
+        post: operations["join_code_v1_organisations__org_id__join_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/keys-to-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keys Review
+         * @description Admins and owners: company project keys a person who has gone could have seen, and that nobody has replaced since.
+         *     Project names and ids only, never a key. Nothing is replaced for you: replace a key on the project's own screen.
+         */
+        get: operations["keys_review_v1_organisations__org_id__keys_to_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Organisation
+         * @description Leave a company. Your personal projects are untouched; the company keeps its projects. The last owner cannot leave.
+         */
+        post: operations["leave_organisation_v1_organisations__org_id__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who looks after which group
+         * @description Needs: managers.assign.
+         */
+        get: operations["list_managers_v1_organisations__org_id__managers_get"];
+        put?: never;
+        /**
+         * Make someone a manager of a group
+         * @description Needs: managers.assign.
+         */
+        post: operations["add_manager_v1_organisations__org_id__managers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/managers/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change which group a manager looks after
+         * @description Needs: managers.assign.
+         */
+        put: operations["change_manager_v1_organisations__org_id__managers__user_id__put"];
+        post?: never;
+        /**
+         * Take a manager's group away
+         * @description Needs: managers.assign.
+         */
+        delete: operations["remove_manager_v1_organisations__org_id__managers__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me In Company
+         * @description Your own role, job role and notice state in this company. Nobody else's.
+         */
+        get: operations["me_in_company_v1_organisations__org_id__me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/me/job-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Role
+         * @description Say what kind of work you do, or clear it (null). Always your own: nothing in the request can name someone else.
+         */
+        put: operations["set_job_role_v1_organisations__org_id__me_job_role_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/me/projects/{project_id}/team-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Count My Project
+         * @description Count one of your personal projects' TOTALS toward your team, or stop. Off by default. Never text; never shown as yours.
+         */
+        put: operations["count_my_project_v1_organisations__org_id__me_projects__project_id__team_count_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Team
+         * @description Your own team and which of your personal projects count toward it. Nobody else's.
+         */
+        get: operations["my_team_v1_organisations__org_id__me_team_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/me/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own usage
+         * @description Needs: me.view (your own usage only; a user id is refused).
+         */
+        get: operations["my_usage_v1_organisations__org_id__me_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Members
+         * @description Admins and owners: everyone, with addresses and teams. A manager: only the people in their own part, names and roles (no address, and
+         *     a row key that is not the person's real id). A viewer or an employee: refused, the list of names is not theirs to read.
+         */
+        get: operations["list_members_v1_organisations__org_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description End someone's membership. They lose access to the company's projects at once and keep their personal ones.
+         *     Totals of a personal project they counted toward their team are kept as anonymous team totals. The company's projects and
+         *     their keys stay as they are: use the departure route to replace the keys the person could have seen.
+         */
+        delete: operations["remove_member_v1_organisations__org_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Role
+         * @description Owners change any role. Admins may only move members and viewers between those two roles.
+         */
+        patch: operations["change_role_v1_organisations__org_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/members/{user_id}/departure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Depart Member
+         * @description Remove a member and decide what happens to the personal-project totals they counted toward their team: delete them, keep
+         *     them as anonymous team totals (default), or hand the numbers to an admin after all text is deleted. The company project keys they
+         *     could have seen are replaced, and the new keys are shown once, here.
+         */
+        post: operations["depart_member_v1_organisations__org_id__members__user_id__departure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/members/{user_id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Member Team
+         * @description Put a member in a team, or take them out (null). Changing team also switches off the member's counting of personal totals.
+         */
+        put: operations["set_member_team_v1_organisations__org_id__members__user_id__team_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/models/mix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which models each group uses
+         * @description Needs: analytics.view (a manager: own part only).
+         */
+        get: operations["model_mix_v1_organisations__org_id__models_mix_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notice
+         * @description The company's privacy notice as it applies to you, whether you have acknowledged this version, and (for admins) how many have.
+         */
+        get: operations["get_notice_v1_organisations__org_id__notice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notice/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge Notice
+         * @description Record that you were shown this version. Only for yourself, only for the current version. Access does not depend on it.
+         */
+        post: operations["acknowledge_notice_v1_organisations__org_id__notice_ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heads-up settings
+         * @description Needs: analytics.view (not an employee). Owners and admins may change them.
+         */
+        get: operations["get_notifications_v1_organisations__org_id__notifications_get"];
+        /**
+         * Change heads-up settings
+         * @description Needs: an owner or admin.
+         */
+        put: operations["put_notifications_v1_organisations__org_id__notifications_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notifications/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Slack or Teams heads-ups: status
+         * @description Needs: an owner or admin. Never returns the address.
+         */
+        get: operations["get_chat_v1_organisations__org_id__notifications_chat_get"];
+        /**
+         * Connect Slack or Teams
+         * @description Needs: an owner or admin. Only Slack and Teams incoming-webhook addresses are accepted.
+         */
+        put: operations["put_chat_v1_organisations__org_id__notifications_chat_put"];
+        post?: never;
+        /**
+         * Disconnect Slack or Teams
+         * @description Needs: an owner or admin.
+         */
+        delete: operations["delete_chat_v1_organisations__org_id__notifications_chat_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/notifications/chat/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message to Slack or Teams
+         * @description Needs: an owner or admin.
+         */
+        post: operations["test_chat_v1_organisations__org_id__notifications_chat_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/onboarding/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is invited, joined and connected, as bands
+         * @description Needs: admin (a manager: own part only). Words only (none, some, all): never a count and never a name.
+         */
+        get: operations["onboarding_status_v1_organisations__org_id__onboarding_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Counts, tokens and list-price cost across the company's projects, by project, task and model and over time.
+         *     Aggregates only: no prompt or answer text and no per-person figures exist in it. Only projects the caller may
+         *     open are included, each checked on its own.
+         */
+        get: operations["overview_v1_organisations__org_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/overview/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Overview
+         * @description The company overview as a CSV file, for admins and owners. The same numbers as the screen, for the same projects, with no text and
+         *     no person in it. Each row says its period, units and cost basis. Text values a spreadsheet could run as a formula are neutralized.
+         */
+        get: operations["export_overview_v1_organisations__org_id__overview_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Privacy mode and minimum group size
+         * @description Needs: notice.view. Owners and admins also see how many people still have to accept.
+         */
+        get: operations["get_privacy_v1_organisations__org_id__privacy_get"];
+        /**
+         * Switch Protected groups or Small company mode
+         * @description Needs: privacy.mode.set (owner only).
+         */
+        put: operations["put_privacy_v1_organisations__org_id__privacy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/privacy/acknowledgement-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Do you still have to accept the new privacy notice?
+         * @description Needs: notice.view. About you only.
+         */
+        get: operations["privacy_ack_status_v1_organisations__org_id__privacy_acknowledgement_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/projects/{project_id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Project Team
+         * @description A company project belongs to one team (or none). Its calls then count in that team's totals.
+         */
+        put: operations["set_project_team_v1_organisations__org_id__projects__project_id__team_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/rollups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rollups
+         * @description How many members declared each job role, for groups of MIN_GROUP or more only. No names, no spend, no usage.
+         */
+        get: operations["rollups_v1_organisations__org_id__rollups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Savings
+         * @description Where the company could spend less: the cheaper-model advice of every AI task in the projects the caller may open, added up. Names
+         *     and numbers only: no text, no person. Nothing is changed by looking.
+         */
+        get: operations["company_savings_v1_organisations__org_id__savings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Teams */
+        get: operations["list_teams_v1_organisations__org_id__teams_get"];
+        put?: never;
+        /** Create Team */
+        post: operations["create_team_v1_organisations__org_id__teams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/teams/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Teams Usage
+         * @description Totals per team, for teams of five or more contributing members. Smaller or recently changed teams show only their name and the
+         *     reason. Totals are company-project use plus the totals of personal projects their owners chose to count; never one person, never text.
+         */
+        get: operations["teams_usage_v1_organisations__org_id__teams_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Team
+         * @description Delete a group (a team). Groups inside it, its people and its projects move up one place; its limits are removed; its past usage joins the group above.
+         */
+        delete: operations["delete_team_v1_organisations__org_id__teams__team_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Team */
+        patch: operations["patch_team_v1_organisations__org_id__teams__team_id__patch"];
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/teams/{team_id}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Team Limits
+         * @description State the plan by name and its limits: a size in tokens, requests or dollars, or the percent the plan page shows.
+         */
+        put: operations["put_team_limits_v1_organisations__org_id__teams__team_id__limits_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/teams/{team_id}/sizing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Sizing Route
+         * @description A suggestion about the team's plan size from its own totals. Not a measurement; names no vendor plan or price.
+         */
+        get: operations["team_sizing_route_v1_organisations__org_id__teams__team_id__sizing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The company layout */
+        get: operations["get_tree_v1_organisations__org_id__tree_get"];
+        put?: never;
+        /**
+         * Add many groups at once
+         * @description Make a whole layout in one go (the setup wizard). All or nothing: if any row is refused, none are made.
+         */
+        post: operations["bulk_create_v1_organisations__org_id__tree_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/tree/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a group */
+        post: operations["create_group_v1_organisations__org_id__tree_nodes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/tree/nodes/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a group
+         * @description Only an empty group, unless move_up is set. Past figures stay in the group above.
+         */
+        delete: operations["delete_group_v1_organisations__org_id__tree_nodes__group_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename, change the kind of, or move a group */
+        patch: operations["patch_group_v1_organisations__org_id__tree_nodes__group_id__patch"];
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/tree/nodes/{group_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One group's published figures
+         * @description Needs: analytics.view (a manager: own part only; outside it is 404).
+         */
+        get: operations["group_analytics_v1_organisations__org_id__tree_nodes__group_id__analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organisations/{org_id}/tree/nodes/{group_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which account's seats sit in a group
+         * @description Needs: tree.edit and accounts.manage.
+         */
+        put: operations["put_group_plan_v1_organisations__org_id__tree_nodes__group_id__plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/otlp/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_v1_otlp_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/otlp/v1/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Logs */
+        post: operations["receive_logs_v1_otlp_v1_logs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/otlp/v1/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Metrics */
+        post: operations["receive_metrics_v1_otlp_v1_metrics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permission Matrix
+         * @description What each role may do, for companies and for projects. The same table the server enforces.
+         */
+        get: operations["permission_matrix_v1_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plans/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan catalog
+         * @description Needs: any signed-in company member.
+         */
+        get: operations["plan_catalog_v1_plans_catalog_get"];
+        /**
+         * Add or change a plan in this company's catalog
+         * @description Needs: accounts.manage.
+         */
+        put: operations["put_plan_v1_plans_catalog_put"];
+        /**
+         * Add a plan to this company's catalog
+         * @description Needs: accounts.manage.
+         */
+        post: operations["post_plan_v1_plans_catalog_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects": {
         parameters: {
             query?: never;
@@ -487,12 +3020,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Projects */
+        /**
+         * List Projects
+         * @description The projects in one workspace: your personal ones by default, or those of a company you are in.
+         */
         get: operations["list_projects_v1_projects_get"];
         put?: never;
         /**
          * New Project
-         * @description Create a project you own. Its key is in the response once; copy it into the SDK.
+         * @description Create a project in your personal workspace, or in a company where you are a member or higher.
+         *     Its key is in the response once; copy it into the SDK.
          */
         post: operations["new_project_v1_projects_post"];
         delete?: never;
@@ -512,15 +3049,43 @@ export interface paths {
         get: operations["get_project_v1_projects__project_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Project Endpoint
+         * @description Delete the project and everything recorded under it: jobs, runs with their prompts and answers,
+         *     re-tests, recommendations, alerts, the stored provider key and usage limits. It cannot be undone,
+         *     and the project key stops working at once.
+         */
+        delete: operations["delete_project_endpoint_v1_projects__project_id__delete"];
         options?: never;
         head?: never;
         /**
          * Patch Project
-         * @description Change the name, the alert webhook (https only; null removes it), the monthly re-test cap or
-         *     the project-wide re-test switch. Only the fields sent change.
+         * @description Change the name, the alert webhook (https only; null removes it), the monthly re-test cap, the
+         *     project-wide re-test switch or how long run content is kept. Only the fields sent change. A shorter
+         *     retention applies at the next daily clean-up.
          */
         patch: operations["patch_project_v1_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/jobs/{job_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Ai Task
+         * @description Delete one AI task and every call recorded under it, for good. Only an owner (or a company admin). The totals shrink by what the task
+         *     used. Groups that were being sorted into it become unnamed again. A call that names this task in code is refused until it is added again.
+         */
+        delete: operations["delete_ai_task_v1_projects__project_id__jobs__job_name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/projects/{project_id}/key": {
@@ -535,6 +3100,119 @@ export interface paths {
         /** New Project Key */
         post: operations["new_project_key_v1_projects__project_id__key_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Switch Plan
+         * @description Move a project between free and pro. Only for the server owner's accounts (ADMIN_EMAILS); nobody else, whatever their role.
+         *     No payment is handled here. Written to the log, and to the company audit trail for a company project.
+         */
+        patch: operations["switch_plan_v1_projects__project_id__plan_patch"];
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plan-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss Plan Notice
+         * @description The owner of the project has seen that the plan changed: stop showing the notice.
+         */
+        delete: operations["dismiss_plan_notice_v1_projects__project_id__plan_notice_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plan-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan Request
+         * @description Whether this project has asked for Pro, and how to pay. Nothing is paid in the app.
+         */
+        get: operations["get_plan_request_v1_projects__project_id__plan_request_get"];
+        put?: never;
+        /**
+         * Ask For Pro
+         * @description Ask for Pro. One open request per project (asking again changes nothing). The service owner is told through their own webhook when
+         *     one is set, and switches the project after being paid outside the app.
+         */
+        post: operations["ask_for_pro_v1_projects__project_id__plan_request_post"];
+        /**
+         * Withdraw Plan Request
+         * @description Take the request back.
+         */
+        delete: operations["withdraw_plan_request_v1_projects__project_id__plan_request_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/runs/{run_id}/clear-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Run Text
+         * @description Remove the stored text of ONE call (question, answer, tool inputs, the right answer, the search copy) now, without waiting for the
+         *     retention period. The figures stay: tokens, cost, time, pass or fail and its reason. Only an owner (or a company admin) may do this.
+         *     The summaries written from stored text for this call's AI task are removed with it; they are written again from what remains.
+         */
+        post: operations["clear_run_text_v1_projects__project_id__runs__run_id__clear_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/tool-inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Tool Inputs
+         * @description Remove the stored inputs of tool calls from every run of this project. Tool names, ids, counts, costs
+         *     and everything else stay. It does not change the switch: new inputs are kept again if it is on.
+         */
+        delete: operations["delete_tool_inputs_v1_projects__project_id__tool_inputs_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -574,7 +3252,8 @@ export interface paths {
         };
         /**
          * Get Retest Limits
-         * @description This month's re-test cap, what is spent, and whether the provider key has been given.
+         * @description This month's re-test cap, what is spent, and whether the provider key has been given. Only people who may
+         *     change the key see its last four characters; everyone else sees that one is stored.
          */
         get: operations["get_retest_limits_v1_retest_limits_get"];
         put?: never;
@@ -594,15 +3273,38 @@ export interface paths {
         };
         /**
          * List Runs
-         * @description Recorded runs, newest first, one page at a time (pass `next_cursor` as `cursor`).
+         * @description Recorded runs, newest first by default, one page at a time (pass `next_cursor` as `cursor`). Calls still held in an unnamed group are not listed.
          */
         get: operations["list_runs_v1_runs_get"];
         put?: never;
         /**
          * Record Run Endpoint
          * @description Record one model call. Safe to retry: the same `run_id` is only ever stored once.
+         *     A project may record at most RUNS_PER_DAY_PER_PROJECT runs per UTC day (429 after that).
          */
         post: operations["record_run_endpoint_v1_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Runs Csv
+         * @description Every recorded call of the last N days as a CSV file, newest first, at most 50,000 rows: when, AI task, model, tokens, time to answer,
+         *     list-price cost and why a call is or is not priced. Numbers and labels only: no prompt or answer text, no keys, no people. Calls still
+         *     held in an unnamed group have no AI task and are left out. Text a spreadsheet could run as a formula is prefixed with an apostrophe.
+         */
+        get: operations["export_runs_csv_v1_runs_export_csv_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -649,10 +3351,495 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/task-summary-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Task Summary Consent
+         * @description Switch the AI-written task summaries on or off for this project. Off by default; while off, no
+         *     sample prompt is ever sent to an outside AI service. Only the signed-in owner may change it (a project
+         *     key, which an SDK holds, is refused), and switching it off deletes the project's stored summaries.
+         */
+        put: operations["put_task_summary_consent_v1_task_summary_consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workspaces
+         * @description Your personal workspace first, then every company you are an active member of.
+         */
+        get: operations["list_workspaces_v1_workspaces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountIn */
+        AccountIn: {
+            /**
+             * Billing Cadence
+             * @default monthly
+             * @enum {string}
+             */
+            billing_cadence: "monthly" | "annual";
+            /** Fee Usd Month Override */
+            fee_usd_month_override?: number | null;
+            /** Home Group Id */
+            home_group_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "api_key" | "seat_group" | "other";
+            /** Name */
+            name: string;
+            /** Plan Id */
+            plan_id?: string | null;
+            /** Provider */
+            provider: string;
+            /** Renewal Date */
+            renewal_date?: string | null;
+            /** Seats */
+            seats?: number | null;
+        };
+        /** AccountNodesPut */
+        AccountNodesPut: {
+            /** Seat Groups */
+            seat_groups: components["schemas"]["GroupPlanPut"][];
+        };
+        /** AccountOut */
+        AccountOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Archived */
+            archived: boolean;
+            /** Billing Cadence */
+            billing_cadence: string;
+            /** Fee Usd Month Override */
+            fee_usd_month_override: number | null;
+            /** Home Group Id */
+            home_group_id: string | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Plan Id */
+            plan_id: string | null;
+            /** Provider */
+            provider: string;
+            /** Renewal Date */
+            renewal_date: string | null;
+            /**
+             * Seat Groups
+             * @default []
+             */
+            seat_groups: components["schemas"]["SeatGroupRow"][];
+            /** Seats */
+            seats: number | null;
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Billing Cadence */
+            billing_cadence?: ("monthly" | "annual") | null;
+            /** Fee Usd Month Override */
+            fee_usd_month_override?: number | null;
+            /** Home Group Id */
+            home_group_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Plan Id */
+            plan_id?: string | null;
+            /** Renewal Date */
+            renewal_date?: string | null;
+            /** Seats */
+            seats?: number | null;
+        };
+        /**
+         * AckStatusOut
+         * @description What a member needs to know about the notice they should accept. Only about themselves, plus counts.
+         */
+        AckStatusOut: {
+            /** Change Pending */
+            change_pending: boolean;
+            /** Message */
+            message: string;
+            /** Must Accept */
+            must_accept: boolean;
+            /** Notice Version */
+            notice_version: string;
+            /** Starts By */
+            starts_by?: string | null;
+        };
+        /** AdminPlanRequestOut */
+        AdminPlanRequestOut: {
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Requester Email */
+            requester_email: string | null;
+        };
+        /**
+         * AdvisorBreakdown
+         * @description The plain numbers behind one piece of advice. Group totals only; always an estimate.
+         */
+        AdvisorBreakdown: {
+            /** Allowance Per Seat Week Usd */
+            allowance_per_seat_week_usd: number;
+            /** Busiest Share Of Allowance */
+            busiest_share_of_allowance: number;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /**
+             * Confidence Notes
+             * @default []
+             */
+            confidence_notes: string[];
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /**
+             * Lines
+             * @description The same breakdown in plain words
+             * @default []
+             */
+            lines: string[];
+            /** People */
+            people: number;
+            /** Saving Base Usd */
+            saving_base_usd?: number | null;
+            /** Saving High Usd */
+            saving_high_usd?: number | null;
+            /** Saving Low Usd */
+            saving_low_usd?: number | null;
+            /** Seats */
+            seats: number;
+            /**
+             * Typical Share Of Allowance
+             * @description 0 to 1 and more: a typical week against the plan's allowance
+             */
+            typical_share_of_allowance: number;
+            /** Weekly Use Per Person Usd */
+            weekly_use_per_person_usd: number;
+            /**
+             * Weeks Hit Limit
+             * @description Weeks (of the ones looked at) the group reached its allowance
+             */
+            weeks_hit_limit: number;
+            /** Weeks Observed */
+            weeks_observed: number;
+        };
+        /** AdvisorOut */
+        AdvisorOut: {
+            /**
+             * Depends On Unseen Use Usd
+             * @description Part of the saving that rests on use we cannot see
+             */
+            depends_on_unseen_use_usd?: number | null;
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /** Period */
+            period: string;
+            /** Rows */
+            rows: components["schemas"]["AdvisorRow"][];
+            /** Saving High Usd */
+            saving_high_usd?: number | null;
+            /** Saving Low Usd */
+            saving_low_usd?: number | null;
+            summary?: components["schemas"]["AdvisorSummary"] | null;
+        };
+        /** AdvisorRow */
+        AdvisorRow: {
+            /**
+             * Advice
+             * @description Plain words. An estimate
+             */
+            advice?: string | null;
+            breakdown?: components["schemas"]["AdvisorBreakdown"] | null;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Cost Now Usd */
+            cost_now_usd?: number | null;
+            /** Cost Then Usd */
+            cost_then_usd?: number | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            next_best?: components["schemas"]["NextBestPlan"] | null;
+            /** Saving Base Usd */
+            saving_base_usd?: number | null;
+            /** Saving High Usd */
+            saving_high_usd?: number | null;
+            /** Saving Low Usd */
+            saving_low_usd?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "hidden_few" | "hidden_dominant" | "hidden_hold" | "rolled_up" | "unknown";
+            trend?: components["schemas"]["TrendCheck"] | null;
+            /**
+             * Verdict
+             * @description change, keep or wait
+             */
+            verdict?: string | null;
+            /** Verdict Text */
+            verdict_text?: string | null;
+            /**
+             * Why
+             * @default []
+             */
+            why: string[];
+        };
+        /**
+         * AdvisorSummary
+         * @description The company in one glance: what moving could save per month, and how many groups to change.
+         */
+        AdvisorSummary: {
+            /** Groups Change */
+            groups_change: number;
+            /** Groups Hidden */
+            groups_hidden: number;
+            /** Groups Keep */
+            groups_keep: number;
+            /**
+             * Groups Unknown
+             * @description Not enough data, no limit or no price yet
+             */
+            groups_unknown: number;
+            /**
+             * Groups Wait
+             * @description Use is rising: check again in 2 weeks
+             */
+            groups_wait: number;
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /** Saving Base Usd */
+            saving_base_usd: number;
+            /** Saving High Usd */
+            saving_high_usd: number;
+            /** Saving Low Usd */
+            saving_low_usd: number;
+            /** Sentence */
+            sentence: string;
+        };
+        /** AgentInsightsOut */
+        AgentInsightsOut: {
+            /** Agents */
+            agents: components["schemas"]["AgentUsageOut"][];
+            kinds: components["schemas"]["UsageKindsOut"];
+            /** Tools */
+            tools: components["schemas"]["ToolsUsageOut"][];
+            /**
+             * Traces
+             * @description Top 10 traces by total tokens
+             */
+            traces: components["schemas"]["TraceUsageOut"][];
+        };
+        /** AgentTaskOut */
+        AgentTaskOut: {
+            /** Agents */
+            agents: string[];
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /** Jobs */
+            jobs: string[];
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Method */
+            method: string[];
+            /** Models */
+            models: string[];
+            /** Nodes */
+            nodes: components["schemas"]["TaskNodeOut"][];
+            /** Notes */
+            notes: string[];
+            repeated: components["schemas"]["RepeatedCallOut"] | null;
+            structure: components["schemas"]["TaskStructureOut"];
+            totals: components["schemas"]["TaskTotalsOut"];
+            /** Trace Id */
+            trace_id: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** AgentTaskSummaryOut */
+        AgentTaskSummaryOut: {
+            /** Agents */
+            agents: string[];
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /** Jobs */
+            jobs: string[];
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Models */
+            models: string[];
+            /** Notes */
+            notes: string[];
+            /**
+             * Repeated Step
+             * @description What possibly repeated, when a possible repeated call was found at the chosen threshold
+             */
+            repeated_step: string | null;
+            /** Repeated Times */
+            repeated_times: number | null;
+            structure: components["schemas"]["TaskStructureOut"];
+            totals: components["schemas"]["TaskTotalsOut"];
+            /** Trace Id */
+            trace_id: string;
+        };
+        /** AgentTasksOut */
+        AgentTasksOut: {
+            /** Cohorts */
+            cohorts: components["schemas"]["CohortOut"][];
+            /** Days */
+            days: number;
+            /** Method */
+            method: string[];
+            /** Min Cohort */
+            min_cohort: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "per_use" | "subscription" | "both";
+            /** Notes */
+            notes: string[];
+            /** Repeat Choices */
+            repeat_choices: number[];
+            /** Repeats */
+            repeats: number;
+            /** Tasks */
+            tasks: components["schemas"]["AgentTaskSummaryOut"][];
+            /** Window */
+            window: number;
+            /** Window Choices */
+            window_choices: number[];
+        };
+        /** AgentUsageOut */
+        AgentUsageOut: {
+            /**
+             * Agent
+             * @description The agent or role; runs that named none are 'unlabelled'
+             */
+            agent: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /**
+             * Models
+             * @description Models this agent called
+             */
+            models?: string[];
+            /** Runs */
+            runs: number;
+            /**
+             * Share
+             * @description Share of the project's total tokens in the window, 0..1
+             */
+            share: number;
+            /**
+             * Spend Usd
+             * @description Priced runs only
+             */
+            spend_usd: number;
+            /**
+             * Steps Per Task
+             * @description Calls per trace id; null without trace ids
+             */
+            steps_per_task?: number | null;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /**
+             * Tool Servers
+             * @description Server names read from mcp__server__tool names
+             */
+            tool_servers?: string[];
+            /**
+             * Tool Source
+             * @description 'mcp' only when tool names look like mcp__server__tool; 'tool_list' for other tools; null when none
+             */
+            tool_source?: string | null;
+            /**
+             * Top Tools
+             * @description Most used tools by name
+             */
+            top_tools?: components["schemas"]["ToolCountOut"][];
+            /**
+             * Uses Tools
+             * @description Tool definitions were sent or tool calls made (certain)
+             * @default false
+             */
+            uses_tools: boolean;
+            /**
+             * Works Like Agent
+             * @description 'yes' (calls share a trace id and tool use repeats), 'probably' (no trace id), or null
+             */
+            works_like_agent?: string | null;
+        };
+        /** AlertControlsOut */
+        AlertControlsOut: {
+            /** Muted Kinds */
+            muted_kinds: components["schemas"]["MutedKind"][];
+            /** Snoozed */
+            snoozed: components["schemas"]["SnoozedAlert"][];
+        };
         /**
          * AlertOut
          * @description A regression, silent drop or deprecation that needs a person's attention.
@@ -676,8 +3863,13 @@ export interface components {
             /** Delivery Attempts */
             delivery_attempts: number;
             /**
+             * Delivery Failed At
+             * @description When webhook delivery gave up after its last retry; saving a new webhook URL tries again. Null while it is delivered or still being tried
+             */
+            delivery_failed_at?: string | null;
+            /**
              * Detail
-             * @description VERSION_REGRESSION: model, old_version, new_version, old_pass_rate, new_pass_rate, n_old, n_new, drop, p_value, failing_run_ids. SILENT_DROP: model, model_version, before_pass_rate, after_pass_rate, n_before, n_after, drop, p_value. MODEL_DEPRECATED: model, model_version, status.
+             * @description VERSION_REGRESSION: model, old_version, new_version, old_pass_rate, new_pass_rate, n_old, n_new, drop, p_value, failing_run_ids. SILENT_DROP: model, model_version, before_pass_rate, after_pass_rate, n_before, n_after, drop, p_value. MODEL_DEPRECATED: model, model_version, status. TOKEN_BURST: tokens_last_hour, usual_tokens_per_hour, top_job, top_job_tokens. BUDGET: level (85, 95 or PROJECTED), month, budget_usd, spent_usd, projected_usd. TRIAL_BUDGET: level (85 or 95), month, cap_usd, spent_usd. MODEL_RETIRING: model, status, shutdown_date (the earliest possible date: check your provider's notice). LIMIT_RISK: limit_name, state (AT_RISK or EXHAUSTED), share_used, hours_to_reset, hours_to_full, message. CALL_OUTLIER: run_id, tokens, usual_tokens, times_usual.
              */
             detail: {
                 [key: string]: unknown;
@@ -688,7 +3880,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "VERSION_REGRESSION" | "SILENT_DROP" | "MODEL_DEPRECATED";
+            kind: "VERSION_REGRESSION" | "SILENT_DROP" | "MODEL_DEPRECATED" | "TOKEN_BURST" | "BUDGET" | "TRIAL_BUDGET" | "MODEL_RETIRING" | "MODEL_NOTICE" | "LIMIT_RISK" | "CALL_OUTLIER";
             /** Resolved At */
             resolved_at: string | null;
             /**
@@ -697,8 +3889,69 @@ export interface components {
              */
             summary: string;
         };
+        /** AlertsOut */
+        AlertsOut: {
+            /** Alerts */
+            alerts: components["schemas"]["PortalAlert"][];
+            /**
+             * Can Manage
+             * @description True for owners and admins: they may snooze, mute and un-mute
+             * @default false
+             */
+            can_manage: boolean;
+            /**
+             * Muted Kinds
+             * @description Kinds of heads-up the company muted until someone un-mutes them
+             * @default []
+             */
+            muted_kinds: components["schemas"]["MutedKind"][];
+            /**
+             * Open Count
+             * @description How many heads-ups are open right now (snoozed, muted and switched-off ones are not counted)
+             * @default 0
+             */
+            open_count: number;
+            /**
+             * Snoozed
+             * @description Heads-ups put to sleep for a day or a week; they come back by themselves
+             * @default []
+             */
+            snoozed: components["schemas"]["SnoozedAlert"][];
+        };
+        /** AssumptionOut */
+        AssumptionOut: {
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Value */
+            value: string;
+        };
+        /** AttributionRow */
+        AttributionRow: {
+            /** Coverage Share */
+            coverage_share: number | null;
+            /** Detail */
+            detail: string;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "project" | "task" | "model" | "agent" | "task_trace" | "person";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "verified" | "caller_supplied" | "not_recorded";
+        };
         /** AuthConfig */
         AuthConfig: {
+            /**
+             * Auto Replays
+             * @description This server allows automatic replays (off unless the operator turns them on)
+             * @default false
+             */
+            auto_replays: boolean;
             /**
              * Demo Project Id
              * @description A project anyone may read without signing in
@@ -715,32 +3968,1089 @@ export interface components {
              */
             google: boolean;
         };
-        /** BreakdownOut */
-        BreakdownOut: {
-            /** Cost Per Success Usd */
-            cost_per_success_usd: number | null;
+        /** AutoJoinIn */
+        AutoJoinIn: {
             /**
-             * Group
-             * @description 'all', an input-size band ('under 8k', '8k to 32k', 'over 32k') or a prompt version
+             * Enabled
+             * @default false
              */
-            group: string;
-            /**
-             * Mean Cost Usd
-             * @description Over the group's priced runs; null when none is priced
-             */
-            mean_cost_usd: number | null;
-            /** Model */
-            model: string;
-            /** Pass Rate */
-            pass_rate: number;
-            /** Pass Rate High */
-            pass_rate_high: number;
-            /** Pass Rate Low */
-            pass_rate_low: number;
-            /** Passed */
-            passed: number;
+            enabled: boolean;
+            /** Landing Group Id */
+            landing_group_id?: string | null;
+        };
+        /** BasisRow */
+        BasisRow: {
+            /** Label */
+            label: string;
             /** Runs */
             runs: number;
+            /** Status */
+            status: string;
+        };
+        /** BreakdownRow */
+        BreakdownRow: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            published: components["schemas"]["Published"];
+        };
+        /** BulkInviteIn */
+        BulkInviteIn: {
+            /** Rows */
+            rows: components["schemas"]["BulkInviteRow"][];
+        };
+        /** BulkInviteOut */
+        BulkInviteOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Results */
+            results: components["schemas"]["BulkInviteResult"][];
+        };
+        /** BulkInviteResult */
+        BulkInviteResult: {
+            /**
+             * Invite Id
+             * @description Set when an invite was made (not in a dry run): use it to fetch the link
+             */
+            invite_id?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "invited" | "already_invited" | "already_member" | "bad_email" | "not_allowed" | "no_such_group" | "limit_reached";
+            /**
+             * Row
+             * @description The row number in the list you sent, starting at 1
+             */
+            row: number;
+        };
+        /** BulkInviteRow */
+        BulkInviteRow: {
+            /** Email */
+            email: string;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Role
+             * @default member
+             * @enum {string}
+             */
+            role: "member" | "viewer" | "admin";
+        };
+        /** CallGroupList */
+        CallGroupList: {
+            /** Items */
+            items: components["schemas"]["CallGroupOut"][];
+        };
+        /**
+         * CallGroupOut
+         * @description A set of calls that share where they came from and the developer's fixed instruction text. Never carries the fingerprint.
+         */
+        CallGroupOut: {
+            /**
+             * Call Site
+             * @description Where in the code the calls were made, as the recorder reported it
+             */
+            call_site: string | null;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Job
+             * @description The task's name once the group is named (or merged into a named one); otherwise null
+             */
+            job: string | null;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /**
+             * Model
+             * @description The model of the most recent call
+             */
+            model: string | null;
+            /** Run Count */
+            run_count: number;
+            /**
+             * Sample Preview
+             * @description A short example of the text, only when the app chose to send text and the caller may see content; otherwise null
+             */
+            sample_preview: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "named" | "ignored" | "merged";
+        };
+        /** CatalogInfoOut */
+        CatalogInfoOut: {
+            /**
+             * Last Synced At
+             * @description When the catalog last confirmed any price from its source
+             */
+            last_synced_at: string | null;
+            /** Note */
+            note: string;
+            /** Source */
+            source: string;
+        };
+        /** Cause */
+        Cause: {
+            /** Code */
+            code: string;
+            /** Examples */
+            examples: components["schemas"]["Example"][];
+            /** Label */
+            label: string;
+            /** Runs */
+            runs: number;
+        };
+        /** ChangePeriodOut */
+        ChangePeriodOut: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Calls */
+            calls: number;
+            /**
+             * Calls With Task Id
+             * @description Calls that carry a task id; only these can show a repeated call
+             */
+            calls_with_task_id: number;
+            /**
+             * Calls With Usage
+             * @description Calls that report token counts; the rest are left out of the token figures
+             */
+            calls_with_usage: number;
+            /** Days */
+            days: number;
+            /** Days With Calls */
+            days_with_calls: number;
+            /**
+             * End
+             * Format: date
+             * @description The day after the last whole day (exclusive); today is never included
+             */
+            end: string;
+            /** Priced Calls */
+            priced_calls: number;
+            /**
+             * Spend Usd
+             * @description Spend on priced calls; null on a subscription project, which has no dollar figures
+             */
+            spend_usd: number | null;
+            /**
+             * Start
+             * Format: date
+             * @description First whole UTC day of the period
+             */
+            start: string;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+        };
+        /** ChangesOut */
+        ChangesOut: {
+            /**
+             * Basis
+             * @description What these figures are and are not
+             */
+            basis: string;
+            /**
+             * Comparable
+             * @description False when either period has too few calls for a percentage change
+             */
+            comparable: boolean;
+            current: components["schemas"]["ChangePeriodOut"];
+            /** Days */
+            days: number;
+            /** Events */
+            events: components["schemas"]["ContextEventOut"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "per_use" | "subscription" | "both";
+            /** Model Mix */
+            model_mix: components["schemas"]["MixRowOut"][];
+            /**
+             * Not Recorded
+             * @description Kinds of change this cannot see
+             */
+            not_recorded: string[];
+            /**
+             * Notes
+             * @description Coverage and missing data, in plain words
+             */
+            notes: string[];
+            /** Observations */
+            observations: components["schemas"]["ObservationOut"][];
+            previous: components["schemas"]["ChangePeriodOut"];
+            /** Splits */
+            splits: components["schemas"]["SplitOut"][];
+            /** Task Mix */
+            task_mix: components["schemas"]["MixRowOut"][];
+        };
+        /** ChatChannelOut */
+        ChatChannelOut: {
+            /**
+             * Address Ending
+             * @description The last 4 characters of the saved address. The address itself is never shown
+             */
+            address_ending?: string | null;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Failed In A Row
+             * @default 0
+             */
+            failed_in_a_row: number;
+            /** Help */
+            help: string;
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /**
+             * Last Post Failed
+             * @description Plain words on why the last post failed; empty when the last post worked
+             */
+            last_post_failed?: string | null;
+            /**
+             * Service
+             * @description 'slack' or 'teams' once connected
+             */
+            service?: string | null;
+            /** Service Name */
+            service_name?: string | null;
+        };
+        /** ChatChannelPut */
+        ChatChannelPut: {
+            /**
+             * Url
+             * @description The incoming-webhook address from Slack or Teams. Kept secret: never shown again
+             */
+            url: string;
+        };
+        /** ChatTestOut */
+        ChatTestOut: {
+            channel: components["schemas"]["ChatChannelOut"];
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * CheckBasisOut
+         * @description Where pass/fail came from. An LLM judge is not a check: a model-graded label is an opinion, not ground truth.
+         */
+        CheckBasisOut: {
+            /**
+             * Kind
+             * @description deterministic: a fixed rule decided (answer key, format, test command). human_label: reported by the app. rule_check: rules about format and basic quality, weaker evidence than an answer key
+             * @enum {string}
+             */
+            kind: "deterministic" | "human_label" | "rule_check";
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CheckPreviewIn
+         * @description A sample answer to try the task's rules on. It is judged and thrown away: never stored, never logged.
+         */
+        CheckPreviewIn: {
+            /**
+             * Check Config
+             * @description Try these unsaved rules instead of the task's saved ones
+             */
+            check_config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Sample Output */
+            sample_output: string;
+            /**
+             * Truncated
+             * @description Pretend the provider cut the sample off at its token limit
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** CheckPreviewOut */
+        CheckPreviewOut: {
+            /** Passed */
+            passed: boolean;
+            /**
+             * Reasons
+             * @description Short codes such as not_json or missing_key:total; never the sample's content
+             */
+            reasons: string[];
+        };
+        /**
+         * CheckResultIn
+         * @description A verdict the package reached locally with the task's rules. It carries reason codes only, never the answer.
+         */
+        CheckResultIn: {
+            /** Passed */
+            passed: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /**
+             * Rules Version
+             * @description The task's check_version the rules came from
+             */
+            rules_version: string;
+        };
+        /** CheckRuleEntry */
+        CheckRuleEntry: {
+            /** Check Version */
+            check_version: number;
+            /** Job */
+            job: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "RULES";
+            /** Rules */
+            rules: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * CheckRulesOut
+         * @description The rules a package may run itself. Only rule-checked tasks appear; nothing else about the project does.
+         */
+        CheckRulesOut: {
+            /**
+             * By Group
+             * @description Keyed by the group_key exactly as the package sent it in ?groups=
+             */
+            by_group: {
+                [key: string]: components["schemas"]["CheckRuleEntry"];
+            };
+            /** By Job */
+            by_job: {
+                [key: string]: components["schemas"]["CheckRuleEntry"];
+            };
+            /** Version */
+            version: string;
+        };
+        /** ChildSummary */
+        ChildSummary: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Name */
+            name: string;
+            published: components["schemas"]["Published"];
+            /** @description Only for a group whose figures are shown */
+            trend?: components["schemas"]["GroupTrend"] | null;
+        };
+        /**
+         * CohortOut
+         * @description Equivalent tasks only: the same AI task and the same models. Measured medians in this project, never a multiplier.
+         */
+        CohortOut: {
+            /** Job */
+            job: string;
+            /** Models */
+            models: string[];
+            multi_agent: components["schemas"]["CohortSideOut"];
+            single_agent: components["schemas"]["CohortSideOut"];
+        };
+        /** CohortSideOut */
+        CohortSideOut: {
+            cost_usd: components["schemas"]["SpreadOut"] | null;
+            tokens: components["schemas"]["SpreadOut"];
+        };
+        /** CompanyCoverage */
+        CompanyCoverage: {
+            /** Agent Label Share */
+            agent_label_share: number | null;
+            /** Calls */
+            calls: number;
+            /** Calls In Money Projects */
+            calls_in_money_projects: number;
+            /** Calls Priced */
+            calls_priced: number;
+            /** Calls Reporting Tokens */
+            calls_reporting_tokens: number;
+            /** Calls With Agent Label */
+            calls_with_agent_label: number;
+            /** Calls With Task Id */
+            calls_with_task_id: number;
+            /** Calls Without Token Counts */
+            calls_without_token_counts: number;
+            /** Task Id Share */
+            task_id_share: number | null;
+            /** Token Report Share */
+            token_report_share: number | null;
+        };
+        /** CompanyDay */
+        CompanyDay: {
+            /**
+             * Billable Usd
+             * @description Pay-per-use projects only
+             */
+            billable_usd: number;
+            /** Calls */
+            calls: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Tokens */
+            tokens: number;
+        };
+        /** CompanyModeRow */
+        CompanyModeRow: {
+            /** Calls */
+            calls: number;
+            /** Projects */
+            projects: number;
+            /** Tokens */
+            tokens: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+            /** Usd */
+            usd: number | null;
+        };
+        /** CompanyModelRow */
+        CompanyModelRow: {
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Flat Plan Calls */
+            flat_plan_calls: number;
+            /**
+             * Folded Groups
+             * @description How many small models an 'Other' row stands for
+             */
+            folded_groups?: number | null;
+            /**
+             * Label Source
+             * @constant
+             */
+            label_source: "caller_supplied";
+            /** Model */
+            model: string;
+            /** Tokens */
+            tokens: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** CompanyNoticeOut */
+        CompanyNoticeOut: {
+            /**
+             * Acknowledged
+             * @description Whether you were shown this version and recorded it. Not a consent
+             */
+            acknowledged: boolean;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /**
+             * Min Group Size
+             * @description Smallest group any rollup shows. Our design choice, not a standard
+             */
+            min_group_size: number;
+            /**
+             * Required For Access
+             * @description Access never depends on acknowledging
+             * @default false
+             * @constant
+             */
+            required_for_access: false;
+            /** Sections */
+            sections: components["schemas"]["NoticeSection"][];
+            /**
+             * Status Counts
+             * @description Admins only: how many acknowledged, as counts
+             */
+            status_counts: {
+                [key: string]: number;
+            } | null;
+            /** Version */
+            version: string;
+        };
+        /** CompanyOverviewOut */
+        CompanyOverviewOut: {
+            /** Attribution */
+            attribution: components["schemas"]["AttributionRow"][];
+            /** By Mode */
+            by_mode: {
+                [key: string]: components["schemas"]["CompanyModeRow"];
+            };
+            /**
+             * Chargeback Grade
+             * @default false
+             * @constant
+             */
+            chargeback_grade: false;
+            coverage: components["schemas"]["CompanyCoverage"];
+            /** Days */
+            days: number;
+            /**
+             * Members
+             * @description A count only. No person is listed and no per-person figure exists
+             */
+            members: number;
+            /** Models */
+            models: components["schemas"]["CompanyModelRow"][];
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string[];
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Projects */
+            projects: components["schemas"]["CompanyProjectRow"][];
+            /**
+             * Projects Shown
+             * @description Projects your role may open. Others are not counted or hinted at
+             */
+            projects_shown: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Tasks */
+            tasks: components["schemas"]["CompanyTaskRow"][];
+            totals: components["schemas"]["CompanyTotals"];
+            /** Trend */
+            trend: components["schemas"]["CompanyDay"][];
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+            /**
+             * Your Role
+             * @enum {string}
+             */
+            your_role: "owner" | "admin" | "member" | "viewer";
+        };
+        /** CompanyProjectRow */
+        CompanyProjectRow: {
+            /** Calls */
+            calls: number;
+            /** Calls Reporting Tokens */
+            calls_reporting_tokens: number;
+            /**
+             * Cost Kind
+             * @enum {string}
+             */
+            cost_kind: "billable_list_price" | "list_price_may_include_flat_plan" | "none_flat_plan";
+            /**
+             * Cost Usd
+             * @description List-price calculation, not an invoice. Null for flat-plan projects
+             */
+            cost_usd: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Pay Mode
+             * @enum {string}
+             */
+            pay_mode: "per_use" | "subscription" | "both";
+            /** Project Id */
+            project_id: string;
+            /** Slug */
+            slug: string;
+            /** Tokens */
+            tokens: number;
+            /**
+             * Unpriced Calls
+             * @description Calls with no known price: their cost is unknown, never counted as free
+             */
+            unpriced_calls: number;
+        };
+        /** CompanySavingItem */
+        CompanySavingItem: {
+            /** Calls Per Month */
+            calls_per_month: number;
+            /** Current Model */
+            current_model: string;
+            /**
+             * Monthly Saving Usd
+             * @description Estimated change of the monthly bill at the same call volume (list prices)
+             */
+            monthly_saving_usd: number;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Recommended Model */
+            recommended_model: string;
+            /**
+             * Task
+             * @description The AI task's code name
+             */
+            task: string;
+        };
+        /**
+         * CompanySavingsOut
+         * @description Where a company could spend less: each AI task whose own checked answers say a cheaper model passes, added up. Totals, model names and
+         *     task code names only: no prompt or answer text and no person. An estimate at list prices, not money saved.
+         */
+        CompanySavingsOut: {
+            /** Items */
+            items: components["schemas"]["CompanySavingItem"][];
+            /** Note */
+            note: string;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Projects Checked */
+            projects_checked: number;
+            /** Tasks Checked */
+            tasks_checked: number;
+            /** Total Monthly Saving Usd */
+            total_monthly_saving_usd: number;
+        };
+        /** CompanyTaskRow */
+        CompanyTaskRow: {
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /**
+             * Folded Groups
+             * @description How many small groups an 'Other' row stands for
+             */
+            folded_groups?: number | null;
+            /**
+             * Label Source
+             * @constant
+             */
+            label_source: "caller_supplied";
+            /** Pay Mode */
+            pay_mode: ("per_use" | "subscription" | "both") | null;
+            /** Project */
+            project: string | null;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Task
+             * @description Chosen by the calling app: a caller-supplied label, not a verified identity
+             */
+            task: string;
+            /** Tokens */
+            tokens: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** CompanyTotals */
+        CompanyTotals: {
+            /** Billable Basis */
+            billable_basis: string;
+            /**
+             * Billable Usd
+             * @description Pay-per-use projects only. Calculated at list price, not an invoice
+             */
+            billable_usd: number;
+            /**
+             * Calls
+             * @description Counted
+             */
+            calls: number;
+            /** Has Data */
+            has_data: boolean;
+            /**
+             * Mixed Mode Usd
+             * @description List-price dollars of mixed-mode projects, kept apart from the billable total
+             */
+            mixed_mode_usd: number;
+            /**
+             * Tokens
+             * @description Counted, from calls that report token counts
+             */
+            tokens: number;
+            /**
+             * Unpriced Calls
+             * @description Calls whose price is unknown: their cost is not counted, not treated as free
+             */
+            unpriced_calls: number;
+        };
+        /** ConnectLineOut */
+        ConnectLineOut: {
+            /** Command */
+            command: string;
+            /** Note */
+            note: string;
+        };
+        /**
+         * ContextEventOut
+         * @description Something the product recorded in the window. It is never a cause.
+         */
+        ContextEventOut: {
+            /** Evidence */
+            evidence: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prompt_version" | "new_model" | "price_change";
+            /** Label */
+            label: string;
+            /**
+             * Link
+             * @description same_time: it happened in the same period. concentrated: the calls on it differ in the same direction as the overall change. Neither shows it caused the change
+             * @enum {string}
+             */
+            link: "same_time" | "concentrated";
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /**
+             * Relates To
+             * @description Which observations it coincides with
+             */
+            relates_to: string[];
+        };
+        /** CostBasisOut */
+        CostBasisOut: {
+            /** Label */
+            label: string;
+            /** Runs */
+            runs: number;
+            /**
+             * Spend Usd
+             * @description Null for runs with no known cost: an unknown, never zero
+             */
+            spend_usd: number | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * CostReceiptOut
+         * @description How a spend figure was worked out: currency, period, which calls were counted and which were left out,
+         *     the dated list prices used, and a cost per correct answer with its formula. List prices, not an invoice.
+         */
+        CostReceiptOut: {
+            /** Basis */
+            basis: components["schemas"]["CostBasisOut"][];
+            cost_per_success: components["schemas"]["agent_memory__schemas__CostPerSuccessOut"] | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Excluded
+             * @description Calls left out of the checks (archived, or the answer was invalidated)
+             */
+            excluded: number;
+            /** Failed */
+            failed: number;
+            /** Jobs */
+            jobs: components["schemas"]["JobReceiptOut"][];
+            /** Notes */
+            notes: string[];
+            /** Partly Priced Runs */
+            partly_priced_runs: number;
+            /** Passed */
+            passed: number;
+            /** Period Days */
+            period_days: number;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Price Versions */
+            price_versions: components["schemas"]["PriceVersionUsedOut"][];
+            /** Price Versions Checked At */
+            price_versions_checked_at: string | null;
+            /** Price Versions Oldest Effective */
+            price_versions_oldest_effective: string | null;
+            /** Runs */
+            runs: number;
+            /**
+             * Spend On Failed Checks Usd
+             * @description Cost of calls whose check failed; a check can be a deliberate test
+             */
+            spend_on_failed_checks_usd: number;
+            /**
+             * Spend Usd
+             * @description Priced calls only; see unpriced_runs
+             */
+            spend_usd: number;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Unchecked
+             * @description Calls with no pass/fail result yet
+             */
+            unchecked: number;
+            /** Unpriced Note */
+            unpriced_note: string | null;
+            /** Unpriced Runs */
+            unpriced_runs: number;
+        };
+        /** CountPut */
+        CountPut: {
+            /** Count */
+            count: boolean;
+        };
+        /** CoverageOut */
+        CoverageOut: {
+            /**
+             * Attempts
+             * @description Physical API attempts recorded in the period (denominator for most shares below)
+             */
+            attempts: number;
+            /** Basis */
+            basis: components["schemas"]["BasisRow"][];
+            /** @description Cost sent by the app itself, not calculated here */
+            caller_cost: components["schemas"]["Share"];
+            /** Cannot Measure */
+            cannot_measure: string[];
+            /** Causes */
+            causes: components["schemas"]["Cause"][];
+            /** @description Passed or failed an explicit check */
+            checked: components["schemas"]["Share"];
+            /**
+             * Duplicates Ignored
+             * @description Re-sent copies of an already-recorded call that were ignored; null when a filter makes it unavailable
+             */
+            duplicates_ignored: number | null;
+            /** Duplicates Note */
+            duplicates_note: string;
+            /**
+             * Excluded Attempts
+             * @description Archived, failed-to-record or invalid attempts: counted here and left out of the quality counts
+             */
+            excluded_attempts: number;
+            /**
+             * Extra Attempts
+             * @description Attempts beyond the first in tasks that made several
+             */
+            extra_attempts: number;
+            /** Failed */
+            failed: number;
+            /** Filters */
+            filters: {
+                [key: string]: string | null;
+            };
+            /** @description Attempts with at least one data-quality flag */
+            flagged: components["schemas"]["Share"];
+            /** Logical Tasks */
+            logical_tasks: number;
+            model_known: components["schemas"]["Share"];
+            model_unknown: components["schemas"]["Share"];
+            no_usage_block: components["schemas"]["Share"];
+            /** Notes */
+            notes: string[];
+            /** Passed */
+            passed: number;
+            /** Period Days */
+            period_days: number;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** @description Calculated from reported usage and a dated list price (including partly priced) */
+            priced: components["schemas"]["Share"];
+            /** Providers */
+            providers: components["schemas"]["ProviderRow"][];
+            /** Scope */
+            scope: string;
+            /** Tasks With Several Attempts */
+            tasks_with_several_attempts: number;
+            /** Timezone */
+            timezone: string;
+            /** @description No pass/fail result yet */
+            unchecked: components["schemas"]["Share"];
+            /** @description No cost: unknown, never zero */
+            unpriced: components["schemas"]["Share"];
+            usage_layout_unknown: components["schemas"]["Share"];
+            usage_reported: components["schemas"]["Share"];
+        };
+        /** DayPointOut */
+        DayPointOut: {
+            /**
+             * Cache Read Tokens
+             * @description Input tokens read from the prompt cache
+             * @default 0
+             */
+            cache_read_tokens: number;
+            /**
+             * Cache Write Tokens
+             * @description Input tokens written to the prompt cache
+             * @default 0
+             */
+            cache_write_tokens: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Failed
+             * @description UNKNOWN runs count in runs but in neither passed nor failed
+             */
+            failed: number;
+            /**
+             * Failed Spend Usd
+             * @description Actual cost of the priced runs whose check failed
+             * @default 0
+             */
+            failed_spend_usd: number;
+            /** Job */
+            job: string;
+            /** Model */
+            model: string;
+            /** Passed */
+            passed: number;
+            /**
+             * Runs
+             * @description Production runs that day
+             */
+            runs: number;
+            /**
+             * Spend Usd
+             * @description Priced runs only
+             */
+            spend_usd: number;
+            /**
+             * Tokens In
+             * @description Uncached input tokens, summed over the group's runs
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @description Output tokens, summed over the group's runs
+             * @default 0
+             */
+            tokens_out: number;
+            /**
+             * Unpriced Runs
+             * @description Runs with no known price (cost unknown): not in spend_usd
+             * @default 0
+             */
+            unpriced_runs: number;
+        };
+        /** DemoCompanyOut */
+        DemoCompanyOut: {
+            /**
+             * Banner
+             * @default SAMPLE DATA. Changes are turned off.
+             */
+            banner: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Persona
+             * @enum {string}
+             */
+            persona: "admin" | "manager" | "employee";
+        };
+        /** DemoPersonaOut */
+        DemoPersonaOut: {
+            /**
+             * Persona
+             * @enum {string}
+             */
+            persona: "admin" | "manager" | "employee";
+            /** Title */
+            title: string;
+            /** What You See */
+            what_you_see: string;
+        };
+        /** DemoPersonasOut */
+        DemoPersonasOut: {
+            /** Company Name */
+            company_name: string;
+            /** Note */
+            note: string;
+            /** Personas */
+            personas: components["schemas"]["DemoPersonaOut"][];
+        };
+        /** DemoSessionIn */
+        DemoSessionIn: {
+            /**
+             * Persona
+             * @enum {string}
+             */
+            persona: "admin" | "manager" | "employee";
+        };
+        /** DemoStartOut */
+        DemoStartOut: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /**
+             * Persona
+             * @enum {string}
+             */
+            persona: "admin" | "manager" | "employee";
+        };
+        /** DepartureIn */
+        DepartureIn: {
+            /**
+             * Handover To
+             * @description An admin or owner who takes the project shells; default: you
+             */
+            handover_to?: string | null;
+            /**
+             * Rotate Keys
+             * @default true
+             */
+            rotate_keys: boolean;
+            /**
+             * Space
+             * @default anonymous_totals
+             * @enum {string}
+             */
+            space: "delete" | "anonymous_totals" | "handover_no_text";
+        };
+        /** DepartureOut */
+        DepartureOut: {
+            /** New Keys */
+            new_keys: components["schemas"]["NewKey"][];
+            /** Space */
+            space: string;
         };
         /** DevLogin */
         DevLogin: {
@@ -748,6 +5058,129 @@ export interface components {
             email: string;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * DifferenceOut
+         * @description This model's pass rate minus the model in use, with the engine's own Newcombe interval and verdict on it.
+         *     The compare chart draws exactly these numbers; it never recomputes them.
+         */
+        DifferenceOut: {
+            /**
+             * Against
+             * @description The model in use that it is compared with
+             */
+            against: string;
+            /**
+             * Confidence
+             * @description Confidence of the interval: the level a move needs (switch_confidence)
+             */
+            confidence: number;
+            /**
+             * Gap Points
+             * @description This model minus the model in use, in percentage points
+             */
+            gap_points: number;
+            /** High Points */
+            high_points: number;
+            /** Low Points */
+            low_points: number;
+            /**
+             * Margin Points
+             * @description How much worse it may be and still qualify, in points
+             */
+            margin_points: number;
+            /**
+             * Method
+             * @description The models answered different requests
+             * @default unpaired
+             * @constant
+             */
+            method: "unpaired";
+            /**
+             * Status
+             * @description The tolerance rule applied to this interval: at most margin worse / not yet sure / clearly worse
+             * @enum {string}
+             */
+            status: "GOOD_ENOUGH" | "UNSURE" | "CLEARLY_WORSE";
+        };
+        /** DomainIn */
+        DomainIn: {
+            /** Domain */
+            domain: string;
+        };
+        /** DomainOut */
+        DomainOut: {
+            /** Auto Join Enabled */
+            auto_join_enabled: boolean;
+            /** Domain */
+            domain: string;
+            /**
+             * Domain Id
+             * Format: uuid
+             */
+            domain_id: string;
+            /** Landing Group Id */
+            landing_group_id?: string | null;
+            /** Landing Group Name */
+            landing_group_name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Txt Line */
+            txt_line: string;
+            /** Txt Name */
+            txt_name: string;
+            /** Txt Value */
+            txt_value: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** DomainsOut */
+        DomainsOut: {
+            /** Domains */
+            domains: components["schemas"]["DomainOut"][];
+            /** Free Mail Note */
+            free_mail_note: string;
+            /** Groups */
+            groups: components["schemas"]["GroupChoice"][];
+            /** Joins As */
+            joins_as: string;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Target */
+            target: string | null;
+        };
+        /** Example */
+        Example: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string | null;
+            /** Run Id */
+            run_id: string;
         };
         /** FailingRunOut */
         FailingRunOut: {
@@ -767,6 +5200,118 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+        };
+        /** FeatureBreakdownOut */
+        FeatureBreakdownOut: {
+            /** Currency */
+            currency: string;
+            /** Labelled Runs */
+            labelled_runs: number;
+            /**
+             * Labelled Share
+             * @description Part of the calls that carried a label; null with no calls
+             */
+            labelled_share: number | null;
+            /** Notes */
+            notes: string[];
+            /** Period Days */
+            period_days: number;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Rows */
+            rows: components["schemas"]["FeatureRowOut"][];
+            /** Timezone */
+            timezone: string;
+            /** Total Runs */
+            total_runs: number;
+            /**
+             * Truncated
+             * @description More distinct labels exist than were read; the smallest are not in any row
+             */
+            truncated: boolean;
+        };
+        /** FeatureRowOut */
+        FeatureRowOut: {
+            cost_per_success: components["schemas"]["agent_memory__schemas__CostPerSuccessOut"];
+            /**
+             * Excluded
+             * @description Calls left out of the checks (archived, failed to record, or marked invalid)
+             */
+            excluded: number;
+            /** Failed */
+            failed: number;
+            /**
+             * Feature
+             * @description The label your app sent; null for calls that carried none, and for the folded 'Other labels' row
+             */
+            feature: string | null;
+            /**
+             * Folded Labels
+             * @description How many labels an 'Other labels' row stands for
+             */
+            folded_labels?: number | null;
+            /**
+             * Label
+             * @description What to show: the label, 'Unlabelled' or 'Other labels'
+             */
+            label: string;
+            /**
+             * No Usage Runs
+             * @description Calls whose response carried no usage block: their tokens are unknown, not zero
+             */
+            no_usage_runs: number;
+            /** Passed */
+            passed: number;
+            /** Runs */
+            runs: number;
+            /**
+             * Share Of Spend
+             * @description This row's part of all priced spend in the period; null when there is none
+             */
+            share_of_spend: number | null;
+            /**
+             * Spend Usd
+             * @description List-price estimate over the priced calls only
+             */
+            spend_usd: number;
+            /**
+             * Tokens
+             * @description Input, output, cache reads and writes, summed over the calls whose response reported usage
+             */
+            tokens: number;
+            /**
+             * Unchecked
+             * @description Calls with no pass/fail result yet: never counted as passes
+             */
+            unchecked: number;
+            /**
+             * Unpriced Runs
+             * @description Calls with no known price: left out of spend_usd
+             */
+            unpriced_runs: number;
+        };
+        /**
+         * Figures
+         * @description Numbers for one group and period. Only present when the group's status is shown.
+         */
+        Figures: {
+            /** Calls */
+            calls: number;
+            /**
+             * Cost Usd
+             * @description At list price, not an invoice
+             */
+            cost_usd: number;
+            /** Tokens */
+            tokens: number;
         };
         /**
          * FlowEventOut
@@ -816,14 +5361,163 @@ export interface components {
             extra_failures_per_month: number;
             /**
              * Monthly Saving Usd
-             * @description Negative means switching costs more
+             * @description Change of the monthly bill at the same call volume: runs_per_month x (average cost per call now - on the recommended model). Negative means switching costs more
              */
             monthly_saving_usd: number;
             /**
              * Runs Per Month
-             * @description Production runs in the last 30 days
+             * @description Production runs in the last 30 days on the model in use (not the candidate), the volume the saving is priced on
              */
             runs_per_month: number;
+        };
+        /** GroupAnalyticsOut */
+        GroupAnalyticsOut: {
+            /**
+             * Children
+             * @default []
+             */
+            children: components["schemas"]["ChildSummary"][];
+            /**
+             * Explain
+             * @description One plain sentence about what this page's numbers are
+             * @default
+             */
+            explain: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Limit Status
+             * @description Lasts, At risk, Used up or Not stated
+             */
+            limit_status?: string | null;
+            /**
+             * Models
+             * @default []
+             */
+            models: components["schemas"]["ModelShare"][];
+            /** Name */
+            name: string;
+            /** @description The merged row for small groups, so totals reconcile */
+            other_small_groups?: components["schemas"]["Published"] | null;
+            /** Period */
+            period: string;
+            /** Plan Fit */
+            plan_fit?: string | null;
+            published: components["schemas"]["Published"];
+            /** @description Daily use for the last 14 days, only when the figures are shown */
+            trend?: components["schemas"]["GroupTrend"] | null;
+        };
+        /** GroupChoice */
+        GroupChoice: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Name */
+            name: string;
+        };
+        /** GroupCreate */
+        GroupCreate: {
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description null = directly under the company
+             */
+            parent_id?: string | null;
+            /** Plan Name */
+            plan_name?: string | null;
+        };
+        /** GroupMergeBody */
+        GroupMergeBody: {
+            /**
+             * Into
+             * Format: uuid
+             * @description The group_id of the group these calls join
+             */
+            into: string;
+        };
+        /**
+         * GroupNameBody
+         * @description Name a group: a new task (name and optional description) or an existing task (existing_job). Exactly one of the two.
+         */
+        GroupNameBody: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Existing Job
+             * @description The name of a task that already exists
+             */
+            existing_job?: string | null;
+            /**
+             * Name
+             * @example invoice-extract
+             */
+            name?: string | null;
+        };
+        /** GroupNamed */
+        GroupNamed: {
+            group: components["schemas"]["CallGroupOut"];
+            job: components["schemas"]["JobOut"];
+            /**
+             * Routed Runs
+             * @description How many stored calls moved to the task
+             */
+            routed_runs: number;
+        };
+        /**
+         * GroupPatch
+         * @description Rename, change the kind, or move. Send parent_id (null = move to the top) only to move.
+         */
+        GroupPatch: {
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** GroupPlanPut */
+        GroupPlanPut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Seat Group Id */
+            seat_group_id?: string | null;
+            /** Seats */
+            seats: number;
+        };
+        /**
+         * GroupTrend
+         * @description The last 14 complete days for a group the engine shows, and whether recent use jumped above the group's own usual. Sums only.
+         */
+        GroupTrend: {
+            /**
+             * Note
+             * @description The spike in plain words; null when there is none
+             */
+            note?: string | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["agent_memory__auth__portal_schemas__TrendPoint"][];
+            /**
+             * Spike
+             * @description Use in the last 3 days is at least twice this group's usual and over $10 a day
+             * @default false
+             */
+            spike: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -837,6 +5531,20 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HiddenTeam */
+        HiddenTeam: {
+            /** Name */
+            name: string;
+            /** Plan Name */
+            plan_name: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /**
          * HistoryEntryOut
@@ -908,6 +5616,160 @@ export interface components {
              */
             versions: components["schemas"]["ModelVersionSeen"][];
         };
+        /** HomeOut */
+        HomeOut: {
+            /**
+             * Alert Count
+             * @default 0
+             */
+            alert_count: number;
+            /**
+             * By Group
+             * @description Stacked series by top-level group
+             */
+            by_group: components["schemas"]["ChildSummary"][];
+            /**
+             * Groups Note
+             * @description Plain words when no people or projects are in groups yet, so the by-group part has nothing to show
+             */
+            groups_note?: string | null;
+            /**
+             * Next Steps
+             * @default []
+             */
+            next_steps: string[];
+            /** Period */
+            period: string;
+            /** Tiles */
+            tiles: components["schemas"]["HomeTile"][];
+        };
+        /** HomeTile */
+        HomeTile: {
+            /**
+             * Depends On Unseen
+             * @description The part of a saving that depends on use we cannot see (the saving tile)
+             */
+            depends_on_unseen?: number | null;
+            /** Explain */
+            explain: string;
+            /**
+             * High
+             * @description The high end of a range (the saving tile)
+             */
+            high?: number | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Low
+             * @description The low end of a range (the saving tile)
+             */
+            low?: number | null;
+            /**
+             * Note
+             * @description A plain note under the figure
+             */
+            note?: string | null;
+            /**
+             * Tag
+             * @description A short label such as Estimate
+             */
+            tag?: string | null;
+            /**
+             * Text
+             * @description Shown instead of a figure when there is none, in plain words
+             */
+            text?: string | null;
+            /** Value */
+            value: number | null;
+        };
+        /** InviteAccept */
+        InviteAccept: {
+            /** Token */
+            token: string;
+        };
+        /** InviteCheckOut */
+        InviteCheckOut: {
+            /** Company Name */
+            company_name?: string | null;
+            /** Group Name */
+            group_name?: string | null;
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /** InviteCreate */
+        InviteCreate: {
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @default member
+             * @enum {string}
+             */
+            role: "admin" | "member" | "viewer";
+            /**
+             * Team Id
+             * @description The team the person joins on accepting
+             */
+            team_id?: string | null;
+        };
+        /** InviteCreated */
+        InviteCreated: {
+            invite: components["schemas"]["InviteOut"];
+            /**
+             * Link
+             * @description Path to send the person to. No email is sent for you
+             */
+            link: string;
+            /**
+             * Token
+             * @description Shown once; only a hash is stored
+             */
+            token: string;
+        };
+        /** InviteLinkOut */
+        InviteLinkOut: {
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Link
+             * @description null when this older invite's link can no longer be shown: make a new link
+             */
+            link: string | null;
+        };
+        /** InviteOut */
+        InviteOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Invite Id
+             * Format: uuid
+             */
+            invite_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "member" | "viewer";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "used" | "expired" | "withdrawn";
+        };
         /**
          * JobCreate
          * @description Define a job and how a correct answer is recognised.
@@ -915,7 +5777,7 @@ export interface components {
         JobCreate: {
             /**
              * Check Config
-             * @description ANSWER_KEY: {'fields': [...]}. SCHEMA: {'schema': <JSON Schema>}.
+             * @description ANSWER_KEY: {'fields': [...]}. SCHEMA: {'schema': <JSON Schema>}. RULES: {'rules': [{'type': 'non_empty'}, ...]}, judged by the package from the answer text it already holds.
              */
             check_config?: {
                 [key: string]: unknown;
@@ -924,7 +5786,7 @@ export interface components {
              * Check Kind
              * @enum {string}
              */
-            check_kind: "ANSWER_KEY" | "TEST_COMMAND" | "SCHEMA" | "LATE_LABEL";
+            check_kind: "ANSWER_KEY" | "TEST_COMMAND" | "SCHEMA" | "LATE_LABEL" | "RULES";
             /** Description */
             description?: string | null;
             /**
@@ -939,15 +5801,63 @@ export interface components {
              */
             retest_consent: boolean;
         };
+        /** JobDeleted */
+        JobDeleted: {
+            /**
+             * Calls Deleted
+             * @description How many recorded calls went with the AI task
+             */
+            calls_deleted: number;
+            /**
+             * Groups Released
+             * @description Groups of calls that were being sorted into it and are unnamed again, so their next calls are held for you
+             */
+            groups_released: number;
+        };
+        /**
+         * JobHealthOut
+         * @description Health signals for one task: 'something looks off here', never a pass/fail or evidence.
+         */
+        JobHealthOut: {
+            /**
+             * Api Errors Without Run
+             * @description API errors in the window (whole project) that never got a recorded call
+             */
+            api_errors_without_run: number;
+            /**
+             * By Flag
+             * @description Calls per flag: TOOL_FAILED, API_ERROR, REFUSED
+             */
+            by_flag: {
+                [key: string]: number;
+            };
+            /**
+             * Calls
+             * @description Recorded calls of this task in the window
+             */
+            calls: number;
+            /** Days */
+            days: number;
+            /**
+             * Flagged
+             * @description Calls with at least one health flag
+             */
+            flagged: number;
+            /**
+             * Label
+             * @default Health signal, not a correctness check
+             */
+            label: string;
+        };
         /**
          * JobInsightsOut
          * @description Where a job's money goes and where each model is weak. Groupings and statistics only.
          */
         JobInsightsOut: {
             /** By Input Size */
-            by_input_size: components["schemas"]["BreakdownOut"][];
+            by_input_size: components["schemas"]["agent_memory__schemas__BreakdownOut"][];
             /** By Prompt Version */
-            by_prompt_version: components["schemas"]["BreakdownOut"][];
+            by_prompt_version: components["schemas"]["agent_memory__schemas__BreakdownOut"][];
             /** Days */
             days: number;
             /** Job */
@@ -956,7 +5866,7 @@ export interface components {
              * Overall
              * @description Cost per success per model
              */
-            overall: components["schemas"]["BreakdownOut"][];
+            overall: components["schemas"]["agent_memory__schemas__BreakdownOut"][];
         };
         /** JobOut */
         JobOut: {
@@ -968,7 +5878,7 @@ export interface components {
              * Check Kind
              * @enum {string}
              */
-            check_kind: "ANSWER_KEY" | "TEST_COMMAND" | "SCHEMA" | "LATE_LABEL";
+            check_kind: "ANSWER_KEY" | "TEST_COMMAND" | "SCHEMA" | "LATE_LABEL" | "RULES";
             /** Description */
             description: string | null;
             /**
@@ -994,6 +5904,183 @@ export interface components {
             };
         };
         /**
+         * JobPatch
+         * @description Change a job's description, or the rules of a task that is judged by rules. The name and the other check kinds cannot be changed.
+         */
+        JobPatch: {
+            /**
+             * Check Config
+             * @description With check_kind RULES: {'rules': [...]}; every edit raises the rules version
+             */
+            check_config?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Check Kind
+             * @description RULES (judge answers by the rules in check_config) or LATE_LABEL (no automatic check). Only for a task that is now RULES or LATE_LABEL: an answer key or schema check never changes
+             */
+            check_kind?: ("RULES" | "LATE_LABEL") | null;
+            /**
+             * Description
+             * @description Null or an empty string clears it. Left out = unchanged
+             */
+            description?: string | null;
+        };
+        /** JobReceiptOut */
+        JobReceiptOut: {
+            cost_per_success: components["schemas"]["agent_memory__schemas__CostPerSuccessOut"];
+            /** Excluded */
+            excluded: number;
+            /** Failed */
+            failed: number;
+            /** Job */
+            job: string;
+            /** Passed */
+            passed: number;
+            /** Runs */
+            runs: number;
+            /** Spend Usd */
+            spend_usd: number;
+            /** Unchecked */
+            unchecked: number;
+            /** Unpriced Runs */
+            unpriced_runs: number;
+        };
+        /** JobRolePut */
+        JobRolePut: {
+            /**
+             * Job Role
+             * @description Your own optional job role from the fixed list, or null to clear it
+             */
+            job_role: ("engineering" | "product" | "data_science" | "operations" | "support" | "finance" | "legal" | "other") | null;
+        };
+        /** JoinCheckIn */
+        JoinCheckIn: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * JoinCheckOut
+         * @description What the terminal shows before the person agrees. Never an email, a user id or a project id.
+         */
+        JoinCheckOut: {
+            /** Company Name */
+            company_name: string;
+            /** For Name */
+            for_name?: string | null;
+            /** Made By Name */
+            made_by_name?: string | null;
+            /**
+             * Min Group
+             * @description The smallest group size the company shows figures for
+             */
+            min_group: number;
+        };
+        /**
+         * JoinCodeIn
+         * @description Leave everything out to make a code for yourself. An admin (or a manager, for their own part) may name another member.
+         */
+        JoinCodeIn: {
+            /**
+             * Group Id
+             * @description The group their AI calls will count toward. Leave out to keep their current group
+             */
+            group_id?: string | null;
+            /**
+             * User Id
+             * @description The member the code is for. Leave out for yourself
+             */
+            user_id?: string | null;
+        };
+        /** JoinCodeOut */
+        JoinCodeOut: {
+            /**
+             * Code
+             * @description Shown once. Valid for 7 days. One use. Making a new one replaces the old one
+             */
+            code: string;
+            /**
+             * Command
+             * @description The one line to paste in a terminal
+             */
+            command: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** JoinDevice */
+        JoinDevice: {
+            /** Platform */
+            platform?: string | null;
+            /** Tools */
+            tools?: string[];
+        };
+        /** JoinExchangeIn */
+        JoinExchangeIn: {
+            /** Code */
+            code: string;
+            device?: components["schemas"]["JoinDevice"] | null;
+        };
+        /**
+         * JoinExchangeOut
+         * @description Returned once, to the terminal that used the code. `key` and `project_key` are the same value (`key` is the frozen name,
+         *     `project_key` is the name the command line reads).
+         */
+        JoinExchangeOut: {
+            /** Company Name */
+            company_name: string;
+            /** Consent Text */
+            consent_text: string;
+            /**
+             * Email
+             * @description Only to this terminal, for the line 'signed in as ...'
+             */
+            email: string;
+            /** Group Name */
+            group_name: string | null;
+            /**
+             * Key
+             * @description Shown once to the command line, never to an admin
+             */
+            key: string;
+            /** Notice Version */
+            notice_version: string;
+            /** Person Name */
+            person_name: string;
+            /** Privacy Url */
+            privacy_url: string;
+            /** Project Key */
+            project_key: string;
+        };
+        /** KeyToReview */
+        KeyToReview: {
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: string;
+        };
+        /** KeysToReviewOut */
+        KeysToReviewOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Person */
+            person?: string | null;
+            /** Projects */
+            projects: components["schemas"]["KeyToReview"][];
+            /** Reason */
+            reason: string;
+        };
+        /**
          * LabelCreate
          * @description A late outcome for a run that was stored UNKNOWN.
          */
@@ -1005,6 +6092,61 @@ export interface components {
             outcome: "PASS" | "FAIL";
             /** Reason */
             reason?: string | null;
+        };
+        /** LatencyOut */
+        LatencyOut: {
+            /** By Model */
+            by_model: components["schemas"]["LatencyRow"][];
+            /** By Task */
+            by_task: components["schemas"]["LatencyRow"][];
+            /** Days */
+            days: number;
+        };
+        /**
+         * LatencyRow
+         * @description Time to answer for one task or one model, over calls that reported a latency.
+         */
+        LatencyRow: {
+            /** Avg Ms */
+            avg_ms: number;
+            /**
+             * Calls
+             * @description Calls that reported a time to answer
+             */
+            calls: number;
+            /** Name */
+            name: string;
+            /**
+             * P95 Ms
+             * @description 95 out of 100 calls answered at least this fast
+             */
+            p95_ms: number;
+        };
+        /**
+         * LimitFitOut
+         * @description Is the plan the right size? From the person's own recorded use and the allowance they entered. Never names another company's plan.
+         */
+        LimitFitOut: {
+            /** Average Share */
+            average_share: number | null;
+            /**
+             * Limit Id
+             * Format: uuid
+             */
+            limit_id: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Peak Share */
+            peak_share: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "UNKNOWN" | "UNDER_USED" | "ABOUT_RIGHT" | "TIGHT";
+            /** Windows */
+            windows: components["schemas"]["LimitWindowUse"][];
         };
         /** LimitSuggestionOut */
         LimitSuggestionOut: {
@@ -1033,6 +6175,287 @@ export interface components {
              */
             suggested: string | null;
         };
+        /** LimitWindowUse */
+        LimitWindowUse: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Share Used
+             * @description Share of the allowance used in this finished period (1.0 = all of it)
+             */
+            share_used: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** LoopOut */
+        LoopOut: {
+            /**
+             * Cost Usd
+             * @description Priced cost of the repeated steps
+             */
+            cost_usd: number;
+            /**
+             * Repeats
+             * @description Times it repeated within a window of 7 steps
+             */
+            repeats: number;
+            /**
+             * Step
+             * @description What repeated, in words
+             */
+            step: string;
+            /**
+             * Uses Arguments
+             * @description False: matched on tool name and identical prompt, because arguments are not stored
+             */
+            uses_arguments: boolean;
+        };
+        /** ManagerIn */
+        ManagerIn: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** ManagerOut */
+        ManagerOut: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /** Name */
+            name: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** ManagerPut */
+        ManagerPut: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+        };
+        /** McpOwnToolsOut */
+        McpOwnToolsOut: {
+            /** Calls */
+            calls: number;
+            /** Requests */
+            requests: number;
+            /** Tools */
+            tools: components["schemas"]["McpToolOut"][];
+        };
+        /**
+         * McpServerOut
+         * @description One tool server. Counts are exact; usage is the whole request's, shared with everything in it, never the tool's own.
+         */
+        McpServerOut: {
+            /** Calls */
+            calls: number;
+            /**
+             * Certainty
+             * @description provider_reported: the provider's own response named the server. likely: only a tool name looks like mcp__server__tool (a hint, not proof). mixed: both
+             * @enum {string}
+             */
+            certainty: "provider_reported" | "likely" | "mixed";
+            /**
+             * Failed Calls
+             * @description Calls the provider said failed; only calls whose result told us are included
+             */
+            failed_calls: number;
+            /**
+             * Failure Known Calls
+             * @description Calls whose result said whether they failed
+             */
+            failure_known_calls: number;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /** Providers */
+            providers: string[];
+            /** Request Cache Read Tokens */
+            request_cache_read_tokens: number;
+            /**
+             * Request Cost Usd
+             * @description Recorded cost of those whole requests (priced ones); null on a subscription project
+             */
+            request_cost_usd: number | null;
+            /**
+             * Request Time Ms
+             * @description Median time of those requests. A tool call's own duration is not reported
+             */
+            request_time_ms: number | null;
+            /**
+             * Request Tokens In
+             * @description Input tokens of those whole requests, not of the tool
+             */
+            request_tokens_in: number;
+            /** Request Tokens Out */
+            request_tokens_out: number;
+            /**
+             * Requests
+             * @description Distinct requests that made at least one call to this server
+             */
+            requests: number;
+            /** Server */
+            server: string;
+            /**
+             * Task Runs
+             * @description Distinct task runs (trace ids) among those requests
+             */
+            task_runs: number;
+            /**
+             * Tasks
+             * @description AI tasks the calls came from, with their call counts
+             */
+            tasks: components["schemas"]["McpToolOut"][];
+            /** Tools */
+            tools: components["schemas"]["McpToolOut"][];
+            /** Unpriced Requests */
+            unpriced_requests: number;
+        };
+        /**
+         * McpSupportOut
+         * @description What a provider tells us about MCP calls, and what stays unsupported or unknown.
+         */
+        McpSupportOut: {
+            /** Checked On */
+            checked_on: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Limits */
+            limits: string[];
+            /**
+             * Native
+             * @enum {string}
+             */
+            native: "supported" | "partly" | "unknown";
+            /** Not Reported By Provider */
+            not_reported_by_provider: string[];
+            /** Seen As */
+            seen_as: string;
+            /** Sources */
+            sources: string[];
+            /** We Do Not Read */
+            we_do_not_read: string[];
+            /** We Read */
+            we_read: string[];
+        };
+        /** McpToolOut */
+        McpToolOut: {
+            /** Calls */
+            calls: number;
+            /** Name */
+            name: string;
+        };
+        /** McpTotalsOut */
+        McpTotalsOut: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /**
+             * Requests
+             * @description Distinct requests that called any MCP server: each counted once
+             */
+            requests: number;
+            /**
+             * Requests With Several Servers
+             * @description Requests shared between servers, so the rows add up to more than this
+             */
+            requests_with_several_servers: number;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /** Unpriced Requests */
+            unpriced_requests: number;
+        };
+        /** MemberOut */
+        MemberOut: {
+            /**
+             * Email
+             * @description Only admins and owners see addresses
+             */
+            email: string | null;
+            /**
+             * Joined At
+             * Format: date-time
+             */
+            joined_at: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "viewer";
+            /**
+             * Team Id
+             * @description Only admins and owners see teams
+             */
+            team_id?: string | null;
+            /** Team Name */
+            team_name?: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** MemberRolePatch */
+        MemberRolePatch: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "viewer";
+        };
+        /** MixRowOut */
+        MixRowOut: {
+            /** After Share */
+            after_share: number | null;
+            /**
+             * Before Share
+             * @description Share of calls, percent
+             */
+            before_share: number | null;
+            /** Calls After */
+            calls_after: number;
+            /** Calls Before */
+            calls_before: number;
+            /** Change Points */
+            change_points: number | null;
+            /** Name */
+            name: string;
+        };
         /**
          * ModelEvidenceOut
          * @description What the runs say about one model in this job, and how the tolerance rule judged it.
@@ -1044,6 +6467,16 @@ export interface components {
              * @enum {string}
              */
             catalog_status: "ACTIVE" | "DEPRECATED" | "RETIRED" | "UNKNOWN";
+            /**
+             * Cost P50 Usd
+             * @description Typical call cost (median), last 60 days, most-used version
+             */
+            cost_p50_usd?: number | null;
+            /**
+             * Cost P90 Usd
+             * @description Expensive tail: 1 call in 10 costs at least this
+             */
+            cost_p90_usd?: number | null;
             /**
              * Cost Per Success Usd
              * @description Mean cost divided by pass rate
@@ -1096,6 +6529,16 @@ export interface components {
              * @description Lower end of the pass-rate interval
              */
             pass_rate_low: number | null;
+            /**
+             * Priced Runs
+             * @description Checked runs with a known cost; null when not measured
+             */
+            priced_runs?: number | null;
+            /**
+             * Retest Runs
+             * @description Checked runs that were trials (your own past prompts replayed)
+             */
+            retest_runs?: number | null;
             /** Shutdown Date */
             shutdown_date: string | null;
             /**
@@ -1103,10 +6546,49 @@ export interface components {
              * @enum {string}
              */
             status: "GOOD_ENOUGH" | "UNSURE" | "CLEARLY_WORSE" | "BELOW_FLOOR" | "RETIRED";
+            /**
+             * Unpriced Runs
+             * @description Checked runs whose cost is unknown: not in the cost figures
+             */
+            unpriced_runs?: number | null;
+            /** @description Null for the model in use itself, when there is no model in use, or with no checked answers */
+            vs_current?: components["schemas"]["DifferenceOut"] | null;
             /** Weighted Pass Rate */
             weighted_pass_rate: number | null;
             /** Why */
             why: string;
+        };
+        /** ModelMixOut */
+        ModelMixOut: {
+            /** Period */
+            period: string;
+            /** Rows */
+            rows: components["schemas"]["ModelMixRow"][];
+        };
+        /** ModelMixRow */
+        ModelMixRow: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Models
+             * @default []
+             */
+            models: components["schemas"]["ModelShare"][];
+            /**
+             * Nudge
+             * @description A suggestion with the two facts it used
+             */
+            nudge?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "hidden_few" | "hidden_dominant" | "hidden_hold" | "rolled_up" | "unknown";
         };
         /**
          * ModelOut
@@ -1134,6 +6616,7 @@ export interface components {
             price_out_per_mtok: number | null;
             /** Provider */
             provider: string;
+            reference: components["schemas"]["ModelReferenceOut"];
             /**
              * Shutdown Date
              * @description Announced shutdown, set while DEPRECATED
@@ -1159,13 +6642,93 @@ export interface components {
         };
         /** ModelPage */
         ModelPage: {
+            catalog: components["schemas"]["CatalogInfoOut"];
             /** Items */
             items: components["schemas"]["ModelOut"][];
+            /** Kind Note */
+            kind_note: string;
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last page
              */
             next_cursor: string | null;
+            /** Official Sources */
+            official_sources: components["schemas"]["PriceSourceOut"][];
+        };
+        /** ModelPlan */
+        ModelPlan: {
+            cost_per_success: components["schemas"]["agent_memory__insights__planner__CostPerSuccessOut"];
+            /** Excluded */
+            excluded: number;
+            /** Failed */
+            failed: number;
+            /**
+             * Filtered Out
+             * @description Used calls removed by the visible far-out filter
+             */
+            filtered_out: number;
+            /** First Call */
+            first_call: string | null;
+            /**
+             * Flagged Included
+             * @description Used calls that carry a doubtful-total flag but were kept
+             */
+            flagged_included: number;
+            /** Last Call */
+            last_call: string | null;
+            /**
+             * Left Out
+             * @description Calls not used in the estimate, by reason
+             */
+            left_out: {
+                [key: string]: number;
+            };
+            /** Max Call Usd */
+            max_call_usd: number | null;
+            /** Mean Call Unfiltered Usd */
+            mean_call_unfiltered_usd: number | null;
+            /** Mean Call Usd */
+            mean_call_usd: number | null;
+            /** Mean Input Side Usd */
+            mean_input_side_usd: number | null;
+            /** Mean Output Side Usd */
+            mean_output_side_usd: number | null;
+            /** Mean Tokens In */
+            mean_tokens_in: number | null;
+            /** Mean Tokens Out */
+            mean_tokens_out: number | null;
+            /** Median Call Usd */
+            median_call_usd: number | null;
+            /** Model */
+            model: string;
+            /** Observed Calls */
+            observed_calls: number;
+            /** P90 Call Usd */
+            p90_call_usd: number | null;
+            /** Passed */
+            passed: number;
+            /** Provider */
+            provider: string | null;
+            /** Scenarios */
+            scenarios: components["schemas"]["agent_memory__insights__planner__ScenarioOut"][];
+            /**
+             * Status
+             * @description ESTIMATE | ESTIMATE_NO_RANGE | NOT_ENOUGH_DATA
+             */
+            status: string;
+            /** Status Text */
+            status_text: string;
+            /** Unchecked */
+            unchecked: number;
+            /**
+             * Uneven
+             * @description Call costs are very uneven, so the range may understate the real spread
+             */
+            uneven: boolean;
+            /** Used Calls */
+            used_calls: number;
+            /** Versions Used */
+            versions_used: components["schemas"]["VersionUsedOut"][];
         };
         /** ModelRef */
         ModelRef: {
@@ -1179,6 +6742,88 @@ export interface components {
              * @description The version in use now
              */
             model_version: string;
+        };
+        /**
+         * ModelReferenceOut
+         * @description Where a model's price and links come from. Reference information only: no ranking, no benchmark, no claim about how
+         *     the model performs on anyone's work. Unknown is shown as unknown, never guessed.
+         */
+        ModelReferenceOut: {
+            /**
+             * Catalog Source
+             * @description Where the catalog's own number comes from
+             */
+            catalog_source: string;
+            /**
+             * Catalog Synced At
+             * @description When the catalog last confirmed this price from its source
+             */
+            catalog_synced_at: string | null;
+            /**
+             * Deprecations Url
+             * @description The maker's own deprecation page
+             */
+            deprecations_url: string | null;
+            /**
+             * Docs Url
+             * @description The maker's own page about its models
+             */
+            docs_url: string | null;
+            /**
+             * Kind
+             * @description Only API models you can call are listed. Coding tools and subscription apps such as Cursor or Copilot are not API endpoints, so they are never listed or ranked here
+             * @constant
+             */
+            kind: "api_model";
+            /**
+             * Maker
+             * @description Whose own pages the links go to; null when we read none for this model
+             */
+            maker: string | null;
+            /**
+             * Official Input Per Mtok
+             * @description What the maker's page states, when it states one number
+             */
+            official_input_per_mtok: number | null;
+            /** Official Output Per Mtok */
+            official_output_per_mtok: number | null;
+            /**
+             * Price Basis
+             * @description What the price is and is not
+             */
+            price_basis: string;
+            /**
+             * Price Check
+             * @description The catalog price compared with what the maker's own pricing page states
+             * @enum {string}
+             */
+            price_check: "confirmed" | "differs" | "not_readable" | "not_listed" | "other_host" | "not_checked";
+            /** Price Check Note */
+            price_check_note: string;
+            /**
+             * Price Check Stale
+             * @description True when that reading is more than 7 days old
+             */
+            price_check_stale: boolean;
+            /**
+             * Price Checked At
+             * @description When the maker's pricing page was last read successfully
+             */
+            price_checked_at: string | null;
+            /**
+             * Pricing Url
+             * @description The maker's own pricing page
+             */
+            pricing_url: string | null;
+        };
+        /** ModelShare */
+        ModelShare: {
+            /** Model */
+            model: string;
+            /** Share Of Calls */
+            share_of_calls: number;
+            /** Share Of Cost */
+            share_of_cost: number;
         };
         /** ModelVersionSeen */
         ModelVersionSeen: {
@@ -1199,16 +6844,969 @@ export interface components {
             /** Runs */
             runs: number;
         };
-        /** ProjectCreate */
-        ProjectCreate: {
+        /** MuteIn */
+        MuteIn: {
+            /** Kind */
+            kind: string;
+        };
+        /** MutedKind */
+        MutedKind: {
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+        };
+        /** MyProject */
+        MyProject: {
+            /** Counted */
+            counted: boolean;
+            /** Name */
+            name: string | null;
+            /** Project Id */
+            project_id: string;
+        };
+        /** MyTeamOut */
+        MyTeamOut: {
+            /** Projects */
+            projects: components["schemas"]["MyProject"][];
+            /** Share Usage */
+            share_usage: boolean;
+            /** Team Id */
+            team_id: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /**
+         * MyUsageOut
+         * @description Your own usage only. Taken from your sign-in; there is no way to ask for anyone else's.
+         */
+        MyUsageOut: {
+            /**
+             * Group Average Band
+             * @description Only when your group shows its numbers
+             */
+            group_average_band?: string | null;
+            /** Models */
+            models: components["schemas"]["ModelShare"][];
+            /** Period */
+            period: string;
+            /** Series */
+            series: components["schemas"]["SeriesPoint"][];
+            /**
+             * Tips
+             * @default []
+             */
+            tips: string[];
+        };
+        /** NewKey */
+        NewKey: {
+            /**
+             * Key
+             * @description Shown once
+             */
+            key: string;
+            /** Name */
+            name: string | null;
+            /** Project Id */
+            project_id: string;
+        };
+        /** NewsItemOut */
+        NewsItemOut: {
+            /**
+             * Affects
+             * @description This project's models the story names; empty if none
+             */
+            affects: string[];
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @description lab: a model maker's own announcement; press: AI reporting; community: blogs and forums
+             * @enum {string}
+             */
+            kind: "lab" | "press" | "community";
+            /**
+             * Link
+             * @description The story itself (http or https)
+             */
+            link: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Source
+             * @description Who published it, e.g. 'OpenAI' or 'Hacker News'
+             */
+            source: string;
+            /**
+             * Summary
+             * @description Plain text, at most about 400 characters; never HTML
+             */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * NewsOut
+         * @description The latest AI news, newest first, with the stories that name this project's models marked.
+         */
+        NewsOut: {
+            /** Items */
+            items: components["schemas"]["NewsItemOut"][];
+            /**
+             * Next Refresh At
+             * @description The earliest a refresh fetches again
+             */
+            next_refresh_at: string | null;
+            /**
+             * Sources
+             * @description Every feed the news comes from
+             */
+            sources: components["schemas"]["NewsSourceOut"][];
+            /**
+             * Updated At
+             * @description When the feeds were last fetched; null if never
+             */
+            updated_at: string | null;
+            /**
+             * Your Models
+             * @description The models the stories were matched against: the project's from the last 90 days, the job's with `job`, or the one `model` asked about
+             */
+            your_models: string[];
+        };
+        /** NewsRefreshOut */
+        NewsRefreshOut: {
+            /**
+             * Added
+             * @description New stories stored by this refresh
+             */
+            added: number;
+            /** Failed Sources */
+            failed_sources: string[];
+            /** Next Refresh At */
+            next_refresh_at: string | null;
+            /**
+             * Refreshed
+             * @description False when the last fetch was too recent, or every feed failed
+             */
+            refreshed: boolean;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** NewsSourceOut */
+        NewsSourceOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lab" | "press" | "community";
+            /** Source */
+            source: string;
+        };
+        /** NextBestPlan */
+        NextBestPlan: {
+            /** Cost Month Usd */
+            cost_month_usd: number;
+            /**
+             * Difference Month Usd
+             * @description Positive: costs more per month than the advised plan
+             */
+            difference_month_usd: number;
+            /**
+             * Fit Status
+             * @description fits, tight or extra_usage
+             */
+            fit_status: string;
+            /** Plan */
+            plan: string;
+            /** Text */
+            text: string;
+        };
+        /** NotBuilt */
+        NotBuilt: {
+            /**
+             * Detail
+             * @description Plain words: this route exists in the contract but is not built yet
+             * @default This part is not built yet.
+             */
+            detail: string;
+        };
+        /** NoticeAck */
+        NoticeAck: {
+            /** Version */
+            version: string;
+        };
+        /** NoticeElsewhereOut */
+        NoticeElsewhereOut: {
+            /** Model */
+            model: string;
+            /** Notice Url */
+            notice_url: string;
+            /** Provider Name */
+            provider_name: string;
+        };
+        /**
+         * NoticeOut
+         * @description What a provider's own page says about a model this project uses. Information only: nothing is changed.
+         */
+        NoticeOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             * @description When our reading of that page last succeeded
+             */
+            checked_at: string;
+            /**
+             * Date Wording
+             * @description How the provider words that date: a notice with 'earliest possible' or 'not sooner than' is never a promised date
+             * @enum {string}
+             */
+            date_wording: "not_sooner_than" | "tentative" | "earliest_possible" | "scheduled";
+            /** Deprecated On */
+            deprecated_on: string | null;
+            /**
+             * Informational
+             * @default true
+             */
+            informational: boolean;
+            /**
+             * Listed Date
+             * @description The date the page lists, as the provider wrote it; null when it lists none
+             */
+            listed_date: string | null;
+            /**
+             * Model
+             * @description The provider's own model id: matched exactly, never by family
+             */
+            model: string;
+            /**
+             * Notice Id
+             * Format: uuid
+             */
+            notice_id: string;
+            /**
+             * Notice Url
+             * @description The exact section of the provider's page that holds the notice
+             */
+            notice_url: string;
+            /** Provider */
+            provider: string;
+            /** Provider Name */
+            provider_name: string;
+            /**
+             * Replacement
+             * @description What the provider lists as a replacement. Informational: we never switch anything
+             */
+            replacement: string | null;
+            /** Section */
+            section: string | null;
+            /**
+             * Served By Known
+             * @description True when the project's calls name this provider; false when they name none, so a partner platform cannot be ruled out
+             */
+            served_by_known: boolean;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Stale Note
+             * @description Set when the reading is more than 7 days old
+             */
+            stale_note: string | null;
+            /**
+             * Status
+             * @description The provider's own word for it: Active, Deprecated, Retired, Scheduled or Shutdown
+             */
+            status: string;
+            /**
+             * Text
+             * @description The notice in the provider's own terms, as one sentence
+             */
+            text: string;
+        };
+        /** NoticeSection */
+        NoticeSection: {
+            /** Body */
+            body: string[];
+            /** Heading */
+            heading: string;
+        };
+        /** NoticeSourceOut */
+        NoticeSourceOut: {
+            /**
+             * Covers
+             * @description What the page says about other platforms, such as cloud partners, whose dates can differ
+             */
+            covers: string;
+            /** Detail */
+            detail: string | null;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /**
+             * Last Ok At
+             * @description When it was last read successfully: the checked-at date of its notices
+             */
+            last_ok_at: string | null;
             /** Name */
             name: string;
+            /** Notice Count */
+            notice_count: number;
+            /** Provider */
+            provider: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Stale
+             * @description True when the last good reading is more than 7 days old
+             */
+            stale: boolean;
+            /**
+             * Status
+             * @description NEVER: not read yet. UNREADABLE: fetched but nothing could be read (its layout may have changed). FETCH_FAILED: the page could not be fetched. Notices from a source never read are not shown
+             * @enum {string}
+             */
+            status: "NEVER" | "OK" | "UNREADABLE" | "FETCH_FAILED";
+            /** Url */
+            url: string;
+        };
+        /** NoticesOut */
+        NoticesOut: {
+            /**
+             * Hosted Elsewhere
+             * @description Notices about models this project runs, not applied because its calls name another host, which sets its own dates
+             */
+            hosted_elsewhere: components["schemas"]["NoticeElsewhereOut"][];
+            /** Note */
+            note: string;
+            /** Notices */
+            notices: components["schemas"]["NoticeOut"][];
+            /** Sources */
+            sources: components["schemas"]["NoticeSourceOut"][];
+        };
+        /** NotificationsOut */
+        NotificationsOut: {
+            /**
+             * Can Edit
+             * @description True for owners and admins
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Digest
+             * @description A summary of open heads-ups, shown in the app. Nothing is emailed
+             * @enum {string}
+             */
+            digest: "off" | "daily" | "weekly";
+            /**
+             * Kinds
+             * @description Every kind of heads-up, and whether it is switched on for the company
+             */
+            kinds: components["schemas"]["NotifyKind"][];
+            /**
+             * Where
+             * @description Plain words on where heads-ups show up
+             */
+            where: string;
+        };
+        /** NotificationsPut */
+        NotificationsPut: {
+            /** Digest */
+            digest?: ("off" | "daily" | "weekly") | null;
+            /**
+             * Kinds
+             * @description Switch heads-up kinds on or off by kind name; kinds left out do not change
+             */
+            kinds?: {
+                [key: string]: boolean;
+            } | null;
+        };
+        /** NotifyKind */
+        NotifyKind: {
+            /**
+             * Help
+             * @description One plain line on when this heads-up appears
+             */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
+        };
+        /**
+         * ObservationOut
+         * @description A measured difference. It says what changed, never why.
+         */
+        ObservationOut: {
+            /** After */
+            after: number | null;
+            /**
+             * Before
+             * @description Null when not measurable in the earlier period
+             */
+            before: number | null;
+            /**
+             * Change
+             * @description after minus before; for a share, in percentage points
+             */
+            change: number | null;
+            /**
+             * Change Pct
+             * @description Null for a share, and when the earlier period is too small for a percentage
+             */
+            change_pct: number | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Size
+             * @description notable: at least 20% (5 points for a share) with enough calls. unknown: too few calls to say
+             * @enum {string}
+             */
+            size: "notable" | "small" | "unknown";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "count" | "tokens" | "share" | "usd";
+        };
+        /** OnboardingGroup */
+        OnboardingGroup: {
+            /**
+             * Connected
+             * @enum {string}
+             */
+            connected: "none" | "some" | "all";
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Invited
+             * @enum {string}
+             */
+            invited: "none" | "some" | "all";
+            /**
+             * Joined
+             * @enum {string}
+             */
+            joined: "none" | "some" | "all";
+        };
+        /** OnboardingOut */
+        OnboardingOut: {
+            /** Groups */
+            groups: components["schemas"]["OnboardingGroup"][];
+        };
+        /** OrgCreate */
+        OrgCreate: {
+            /** Name */
+            name: string;
+        };
+        /** OrgOut */
+        OrgOut: {
+            /** Name */
+            name: string;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "viewer";
+        };
+        /** OtlpStatus */
+        OtlpStatus: {
+            /** First Event At */
+            first_event_at?: string | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+        };
+        /**
+         * PairedOut
+         * @description The same prompts answered by both models (re-tests replay real prompts), compared as pairs (Newcombe 1998, method 10).
+         */
+        PairedOut: {
+            /** Both Passed */
+            both_passed: number;
+            /** Candidate */
+            candidate: string;
+            /** Current */
+            current: string;
+            /**
+             * Gap Points
+             * @description Candidate minus model in use, in percentage points
+             */
+            gap_points: number;
+            /** High Points */
+            high_points: number;
+            /** Low Points */
+            low_points: number;
+            /** N Prompts */
+            n_prompts: number;
+            /** Neither Passed */
+            neither_passed: number;
+            /** Only Candidate Passed */
+            only_candidate_passed: number;
+            /** Only Current Passed */
+            only_current_passed: number;
+        };
+        /** PlanCatalogOut */
+        PlanCatalogOut: {
+            /**
+             * Note
+             * @default Prices are as of the date shown. Check the provider's page before you buy.
+             */
+            note: string;
+            /** Plans */
+            plans: components["schemas"]["PlanRow"][];
+        };
+        /** PlanCatalogPut */
+        PlanCatalogPut: {
+            /** Allowance Usd Week */
+            allowance_usd_week?: number | null;
+            /** Fee Note */
+            fee_note?: string | null;
+            /** Fee Usd Month */
+            fee_usd_month?: number | null;
+            /** Name */
+            name: string;
+            /** Plan Key */
+            plan_key: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Seat Kind
+             * @enum {string}
+             */
+            seat_kind: "individual" | "team_standard" | "team_premium" | "enterprise" | "api";
+        };
+        /** PlanFeeItem */
+        PlanFeeItem: {
+            /**
+             * Allocated Usd
+             * @description Its share of the plan fee for the period
+             */
+            allocated_usd: number;
+            /**
+             * Api Equivalent Usd
+             * @description What those runs would cost at list price (not what you were billed)
+             */
+            api_equivalent_usd: number;
+            /** Job */
+            job: string;
+            /**
+             * Runs
+             * @description Production runs in the period
+             */
+            runs: number;
+            /**
+             * Share
+             * @description This task's share of all priced usage in the period, 0..1
+             */
+            share: number;
+        };
+        /** PlanFeeOut */
+        PlanFeeOut: {
+            /** Available */
+            available: boolean;
+            /**
+             * Basis
+             * @default api_equivalent_share
+             * @constant
+             */
+            basis: "api_equivalent_share";
+            /**
+             * Fee For Period Usd
+             * @description Fee x period_days / 30 (a 30-day month), rounded to cents
+             */
+            fee_for_period_usd: number | null;
+            /** Items */
+            items: components["schemas"]["PlanFeeItem"][];
+            /** Note */
+            note: string;
+            /**
+             * Pay Mode
+             * @enum {string}
+             */
+            pay_mode: "per_use" | "subscription" | "both";
+            /** Period Days */
+            period_days: number;
+            /**
+             * Plan Fee Usd Month
+             * @description What you entered as your monthly plan fee
+             */
+            plan_fee_usd_month: number | null;
+            /**
+             * Reason
+             * @description Why there is no split, in plain words
+             */
+            reason: string | null;
+            /** Total Api Equivalent Usd */
+            total_api_equivalent_usd: number;
+            /**
+             * Unpriced Runs
+             * @description Runs with no known price; left out of the shares
+             */
+            unpriced_runs: number;
+        };
+        /**
+         * PlanRequestOut
+         * @description Where a project stands in asking for Pro. Nothing is paid in the app: `instructions` says how to pay the service owner.
+         */
+        PlanRequestOut: {
+            /**
+             * Instructions
+             * @description How to pay the service owner for Pro, in the owner's own words (or a plain default)
+             */
+            instructions: string;
+            /** Requested At */
+            requested_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "pending";
+        };
+        /** PlanRow */
+        PlanRow: {
+            /**
+             * Allowance Source
+             * @enum {string}
+             */
+            allowance_source: "published" | "typed" | "calibrated" | "unknown";
+            /** As Of */
+            as_of: string | null;
+            /** Fee Note */
+            fee_note: string | null;
+            /**
+             * Fee Usd Month
+             * @description null = not checked by us: type the price
+             */
+            fee_usd_month: number | null;
+            /**
+             * Is Default
+             * @description true = our dated default row; false = this company's own
+             */
+            is_default: boolean;
+            /** Label */
+            label: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Plan Key */
+            plan_key: string;
+            /** Provider */
+            provider: string;
+            /** Seat Kind */
+            seat_kind: string;
+            /** Source Label */
+            source_label: string | null;
+            /** Source Url */
+            source_url: string | null;
+        };
+        /** PlanSwitch */
+        PlanSwitch: {
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "pro";
+        };
+        /** PlannerOut */
+        PlannerOut: {
+            /** Assumptions */
+            assumptions: components["schemas"]["AssumptionOut"][];
+            /** Check Kind */
+            check_kind: string;
+            /** Currency */
+            currency: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /** Job */
+            job: string;
+            /** Models */
+            models: components["schemas"]["ModelPlan"][];
+            /**
+             * Not Tested
+             * @description Models recorded elsewhere in this project but not on this task
+             */
+            not_tested: string[];
+            /** Notes */
+            notes: string[];
+            /**
+             * Observed Retry Rate
+             * @description Measured extra attempts per task from your task ids; null when you send none
+             */
+            observed_retry_rate: number | null;
+            /** Period Days */
+            period_days: number;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /** Period Label */
+            period_label: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Success Definition */
+            success_definition: string;
+            /** Timezone */
+            timezone: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** PortalAlert */
+        PortalAlert: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Group Id */
+            group_id: string | null;
+            /**
+             * Group Name
+             * @description The group it is about (only a group that may be shown)
+             */
+            group_name?: string | null;
+            /** Kind */
+            kind: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @description act: worth doing something soon; look: worth a look
+             */
+            severity?: string | null;
+            /**
+             * Title
+             * @description The heads-up in a few plain words
+             */
+            title?: string | null;
+            /**
+             * Why
+             * @description One line on why it is raised
+             */
+            why?: string | null;
+        };
+        /** PreviewCost */
+        PreviewCost: {
+            /** Budget Usd */
+            budget_usd: number;
+            /** Estimated From */
+            estimated_from: string;
+            /** High Usd */
+            high_usd: number;
+            /** Low Usd */
+            low_usd: number;
+            /** Monthly Cap Remaining Usd */
+            monthly_cap_remaining_usd: number;
+            /** Note */
+            note: string;
+            /** Worst Case Usd */
+            worst_case_usd: number;
+        };
+        /** PreviewDataRow */
+        PreviewDataRow: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sent" | "stays" | "never" | "received";
+            /** What */
+            what: string;
+            /** Where */
+            where: string;
+        };
+        /** PreviewExamples */
+        PreviewExamples: {
+            /** Available */
+            available: number;
+            /**
+             * Left Out For Tool Use
+             * @description Distinct prompts left out because their runs used tools (not replayed in v1)
+             */
+            left_out_for_tool_use: number;
+            /** Planned */
+            planned: number;
+        };
+        /** PriceSourceOut */
+        PriceSourceOut: {
+            /** Detail */
+            detail: string | null;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Model Count */
+            model_count: number;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Stale
+             * @description Last good reading is more than 7 days old
+             */
+            stale: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEVER" | "OK" | "UNREADABLE" | "FETCH_FAILED";
+            /** Url */
+            url: string;
+        };
+        /** PriceVersionUsedOut */
+        PriceVersionUsedOut: {
+            /** Applicability */
+            applicability: string | null;
+            /**
+             * Checked At
+             * @description When the price was last looked at; null for a hand-entered price
+             */
+            checked_at: string | null;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /** Input Per Mtok */
+            input_per_mtok: number;
+            /** Model */
+            model: string;
+            /** Output Per Mtok */
+            output_per_mtok: number;
+            /** Provider */
+            provider: string;
+            /** Runs */
+            runs: number;
+            /**
+             * Source Kind
+             * @description SYNC, MANUAL (entered by hand) or BACKFILL (the price when versions began)
+             */
+            source_kind: string;
+            /** Source Url */
+            source_url: string | null;
+            /** Spend Usd */
+            spend_usd: number;
+            /** Version Id */
+            version_id: string;
+        };
+        /** PrivacyOut */
+        PrivacyOut: {
+            /** Activated At */
+            activated_at?: string | null;
+            /**
+             * Explanation
+             * @description What the current mode means, in plain words
+             * @default
+             */
+            explanation: string;
+            /**
+             * Grace Days
+             * @description Days the owner lets the wait run before Small company mode starts anyway. 0 means everyone must accept
+             * @default 0
+             */
+            grace_days: number;
+            /**
+             * Min Group
+             * @description The smallest group whose numbers show
+             */
+            min_group: number;
+            /**
+             * Mode
+             * @description Protected groups, or Small company mode
+             * @enum {string}
+             */
+            mode: "protected" | "small";
+            /** Notice Version */
+            notice_version: string;
+            /** Pending Min Group */
+            pending_min_group?: number | null;
+            /**
+             * Pending Mode
+             * @description The mode waiting for people to accept the new notice
+             */
+            pending_mode?: ("protected" | "small") | null;
+            /** Pending Note */
+            pending_note?: string | null;
+            /** Reaccept Needed */
+            reaccept_needed: boolean;
+            /**
+             * Starts By
+             * @description The latest day a waiting change starts, when grace days are set
+             */
+            starts_by?: string | null;
+            /**
+             * Still To Accept
+             * @description Owner and admin only: how many active members still have to accept. A count, never names
+             */
+            still_to_accept?: number | null;
+        };
+        /** PrivacyPut */
+        PrivacyPut: {
+            /**
+             * Grace Days
+             * @description Optional. 0 means everyone must accept the new notice first
+             */
+            grace_days?: number | null;
+            /** Min Group */
+            min_group?: number | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "protected" | "small";
+        };
+        /** ProjectCreate */
+        ProjectCreate: {
+            /**
+             * Billing Mode
+             * @description Optional; defaults to per_use
+             */
+            billing_mode?: ("per_use" | "subscription" | "both") | null;
+            /** Name */
+            name: string;
+            /**
+             * Organisation Id
+             * @description Create it in this company instead of your personal workspace (needs the member role or higher)
+             */
+            organisation_id?: string | null;
+            /**
+             * Plan Fee Usd Month
+             * @description Optional: what you pay each month for a plan, in USD
+             */
+            plan_fee_usd_month?: number | null;
         };
         /** ProjectCreated */
         ProjectCreated: {
             /**
              * Api Key
-             * @description Shown once. Put it in the SDK as MCM_API_KEY
+             * @description Shown once. Put it in the SDK as TOKENHERON_API_KEY
              */
             api_key: string;
             project: components["schemas"]["ProjectOut"];
@@ -1224,17 +7822,121 @@ export interface components {
         /** ProjectOut */
         ProjectOut: {
             /**
+             * Ai Summary Consent
+             * @description The computed figures (never prompts or answers) of recommendations may be sent to an outside AI to write a two-sentence summary. Off unless the owner turns it on
+             * @default false
+             */
+            ai_summary_consent: boolean;
+            /**
+             * Ai Summary Host
+             * @description The service the figures would go to, or null when this server has no summary service
+             */
+            ai_summary_host?: string | null;
+            /**
+             * Auto Retests
+             * @description Automatic paid replays (a new model, an unsure engine, a first key) are on. Off unless an admin turned them on
+             */
+            auto_retests?: boolean | null;
+            /**
+             * Billing Mode
+             * @description How this project pays for AI: per_use (each call costs money), subscription (a flat fee with a usage allowance) or both
+             * @default per_use
+             * @enum {string}
+             */
+            billing_mode: "per_use" | "subscription" | "both";
+            /**
+             * Budget Alert Levels
+             * @description Percentages of the monthly budget that raise an in-app alert
+             */
+            budget_alert_levels?: number[];
+            /**
+             * Budget Alert Projected
+             * @description Raise a warning when the low end of the forecast is above the budget
+             * @default true
+             */
+            budget_alert_projected: boolean;
+            /**
+             * Budget Alert Webhook
+             * @description Also send budget alerts to the webhook. Off unless the owner turns it on
+             * @default false
+             */
+            budget_alert_webhook: boolean;
+            /**
+             * Budget Timezone
+             * @description The timezone (an IANA name such as Europe/Berlin) the budget month and its days are counted in
+             * @default UTC
+             */
+            budget_timezone: string;
+            /**
+             * Can Switch Plan
+             * @description True only for the server owner's own accounts (ADMIN_EMAILS)
+             * @default false
+             */
+            can_switch_plan: boolean;
+            /**
+             * Content Retention Days
+             * @description Days a run keeps its prompt, output, tool calls and answer key (at most 90); the figures stay
+             * @default 30
+             */
+            content_retention_days: number;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             /**
+             * Entitlements
+             * @description Each plan-gated feature and whether this project has it
+             */
+            entitlements?: {
+                [key: string]: boolean;
+            };
+            /**
              * Key Prefix
              * @description The first characters of the live project key
              */
             key_prefix: string | null;
+            /**
+             * Key Text Grandfathered
+             * @description True while text_readable_by_key is on only because the project's key is older than this setting. Replacing the key ends it
+             * @default false
+             */
+            key_text_grandfathered: boolean;
+            /**
+             * Monthly Budget Usd
+             * @description Optional monthly AI spend budget in USD. Soft: alerts at 85% and 95% of actual spend and when the month is projected to go over; nothing is ever blocked
+             */
+            monthly_budget_usd?: number | null;
             /** Name */
             name: string;
+            /**
+             * Notice Alert Webhook
+             * @description Also send model notices (deprecation and shutdown notices from the providers' own pages) to the webhook. Off unless the owner turns it on
+             * @default false
+             */
+            notice_alert_webhook: boolean;
+            /**
+             * Organisation Id
+             * @description Null for a personal project; the company's id otherwise
+             */
+            organisation_id?: string | null;
+            /**
+             * Plan
+             * @description free or pro. Decides which features this project has
+             * @default pro
+             * @enum {string}
+             */
+            plan: "free" | "pro";
+            /**
+             * Plan Fee Usd Month
+             * @description What you pay each month for a subscription plan, as you entered it; null when not entered. Used only to estimate each AI task's share of that fee
+             */
+            plan_fee_usd_month?: number | null;
+            /**
+             * Plan Notice
+             * @description Set once when the server owner changed this project's plan, until the owner of the project has seen it
+             */
+            plan_notice?: ("pro" | "free") | null;
             /** Project Id */
             project_id: string;
             /** Retest Allowed */
@@ -1242,26 +7944,574 @@ export interface components {
             /** Retest Monthly Cap Usd */
             retest_monthly_cap_usd: number;
             /**
+             * Role
+             * @description The caller's role here. Below admin, webhook and key details are left out
+             */
+            role?: ("owner" | "admin" | "member" | "viewer") | null;
+            /**
+             * Slug
+             * @description Short readable name used in the web address (/p/production). Stable and unique per owner; the API still takes project_id
+             */
+            slug: string;
+            /**
+             * Store Tool Arguments
+             * @description Whether this project keeps the inputs of tool calls (off by default; they can hold private data). Used only to notice an agent repeating the same step
+             * @default false
+             */
+            store_tool_arguments: boolean;
+            /**
+             * Text Readable By Key
+             * @description Whether this company project's recording key can read stored prompt and answer text back. Off by default; a project made before this setting existed keeps it until its key is replaced. Only admins and owners see it
+             * @default false
+             */
+            text_readable_by_key: boolean;
+            /**
              * Webhook Secret
-             * @description Verify X-MCM-Signature on webhook payloads with it
+             * @description The signing secret, masked (last four characters)
              */
             webhook_secret: string | null;
-            /** Webhook Url */
+            /**
+             * Webhook Secret Once
+             * @description The full signing secret, sent only in the response to the save that created it. Copy it then: it cannot be shown again. Verify X-TokenHeron-Signature-V2 on webhook payloads with it
+             */
+            webhook_secret_once?: string | null;
+            /**
+             * Webhook Url
+             * @description The saved alert address, masked: the host and the last four characters (the full address is never sent back). Use Replace to change it
+             */
             webhook_url: string | null;
         };
         /** ProjectPatch */
         ProjectPatch: {
+            /**
+             * Ai Summary Consent
+             * @description Allow the computed figures of recommendations to be sent to an outside AI for a summary. Off by default
+             */
+            ai_summary_consent?: boolean | null;
+            /**
+             * Auto Retests
+             * @description Turn automatic paid replays on or off. They are off unless an admin turns them on
+             */
+            auto_retests?: boolean | null;
+            /**
+             * Billing Mode
+             * @description How you pay for AI: per_use, subscription or both. Changes wording and which alerts fire; no stored figure changes
+             */
+            billing_mode?: ("per_use" | "subscription" | "both") | null;
+            /**
+             * Budget Alert Levels
+             * @description Percentages (1 to 100, at most 6) of the budget that raise an in-app alert
+             */
+            budget_alert_levels?: number[] | null;
+            /**
+             * Budget Alert Projected
+             * @description Raise a warning when even the low end of the forecast is above the budget
+             */
+            budget_alert_projected?: boolean | null;
+            /**
+             * Budget Alert Webhook
+             * @description Also send budget alerts to your webhook (needs a webhook address). Off by default
+             */
+            budget_alert_webhook?: boolean | null;
+            /**
+             * Budget Timezone
+             * @description An IANA timezone name, for example Europe/Berlin. The budget month and its days are counted in it
+             */
+            budget_timezone?: string | null;
+            /**
+             * Content Retention Days
+             * @description Days a run keeps its prompt, output, tool calls and answer key (1 to 90). The figures are kept
+             */
+            content_retention_days?: number | null;
+            /**
+             * Monthly Budget Usd
+             * @description Monthly AI spend budget in USD (above 0, up to 10,000,000); send null to clear
+             */
+            monthly_budget_usd?: number | null;
             /** Name */
             name?: string | null;
+            /**
+             * New Webhook Secret
+             * @description true makes a new signing secret (the old one stops working); it is shown once in the response
+             */
+            new_webhook_secret?: boolean | null;
+            /**
+             * Notice Alert Webhook
+             * @description Also send model notices to your webhook (needs a webhook address). Off by default
+             */
+            notice_alert_webhook?: boolean | null;
+            /**
+             * Plan Fee Usd Month
+             * @description What you pay each month for a subscription plan, in USD (0 to 100,000); send null to clear. Only used to estimate each task's share of it
+             */
+            plan_fee_usd_month?: number | null;
             /** Retest Allowed */
             retest_allowed?: boolean | null;
             /** Retest Monthly Cap Usd */
             retest_monthly_cap_usd?: number | null;
             /**
+             * Store Tool Arguments
+             * @description Keep the inputs of tool calls from now on (true) or stop storing new ones (false). Already-stored inputs stay until deleted or the retention period ends
+             */
+            store_tool_arguments?: boolean | null;
+            /**
+             * Text Readable By Key
+             * @description Let this project's recording key read stored text (needed only if your app reads answers back). Changing it is recorded in the audit trail
+             */
+            text_readable_by_key?: boolean | null;
+            /**
              * Webhook Url
              * @description Must be https; send null to remove
              */
             webhook_url?: string | null;
+        };
+        /** ProjectTeamPut */
+        ProjectTeamPut: {
+            /** Team Id */
+            team_id: string | null;
+        };
+        /** ProjectionDayOut */
+        ProjectionDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Spend Usd
+             * @description Priced spend on that full local day
+             */
+            spend_usd: number;
+        };
+        /**
+         * ProjectionOut
+         * @description The month's spend so far (a fact about recorded calls) and a forecast for the month's end (an estimate), kept
+         *     apart. Alert-only: nothing is ever blocked. List prices in US dollars, not an invoice.
+         */
+        ProjectionOut: {
+            /**
+             * Active Days
+             * @description Of the last 7 full days, how many had priced spend
+             */
+            active_days: number;
+            /**
+             * Actual Usd
+             * @description Spent so far this month on calls with a known price. A fact, not a forecast
+             */
+            actual_usd: number;
+            /** Budget Usd */
+            budget_usd: number | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Data Note
+             * @description What the figures count and what can be missing or late
+             */
+            data_note: string;
+            /**
+             * Data Through
+             * @description When the newest call was recorded
+             */
+            data_through: string | null;
+            /** Day Of Month */
+            day_of_month: number;
+            /** Days In Month */
+            days_in_month: number;
+            /**
+             * Days Left
+             * @description Days still to come, the rest of today included as a fraction
+             */
+            days_left: number;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * History Days
+             * @description Full days since the first priced call
+             */
+            history_days: number;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Month
+             * @description The calendar month, for example 2028-02
+             */
+            month: string;
+            /**
+             * Period End
+             * Format: date-time
+             * @description First moment of the next month, as UTC
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             * @description First moment of the month, as UTC
+             */
+            period_start: string;
+            /** Projected High Usd */
+            projected_high_usd: number | null;
+            /** Projected Likely Usd */
+            projected_likely_usd: number | null;
+            /**
+             * Projected Low Usd
+             * @description Forecast, low end. Null when there is no forecast
+             */
+            projected_low_usd: number | null;
+            /**
+             * Reason
+             * @description Why there is no forecast: too_new (under 7 full days of history), sparse (priced spend on fewer than 5 of the last 7 days) or no_recent_calls (nothing recorded for 48 hours)
+             */
+            reason: ("too_new" | "sparse" | "no_recent_calls") | null;
+            /** Recent Days */
+            recent_days: components["schemas"]["ProjectionDayOut"][];
+            /**
+             * Rule
+             * @description The forecast rule in plain words
+             */
+            rule: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "not_enough_history" | "paused" | "no_spend";
+            /**
+             * Timezone
+             * @description The timezone the month and its days are counted in
+             */
+            timezone: string;
+            /**
+             * Unpriced Runs
+             * @description Calls this month with no known price: in no figure here, never counted as free
+             */
+            unpriced_runs: number;
+            /**
+             * Used Share
+             * @description actual_usd divided by the budget
+             */
+            used_share: number | null;
+            /**
+             * Vs Budget
+             * @description over: even the low end of the forecast is above the budget (this is what the warning needs). may_go_over: only the high end is. under: the whole range is below
+             */
+            vs_budget: ("over" | "may_go_over" | "under") | null;
+        };
+        /**
+         * PromisingOut
+         * @description 'Worth a trial': a cheaper model that looks close to the model in use but is not proven. Never advice.
+         */
+        PromisingOut: {
+            /**
+             * Current
+             * @description The model in use that it was compared with
+             */
+            current: string;
+            /**
+             * Gap Points
+             * @description Observed candidate minus model in use, in percentage points
+             */
+            gap_points: number;
+            /**
+             * High Points
+             * @description Upper end of the range of that gap, in points
+             */
+            high_points: number;
+            /**
+             * Low Points
+             * @description Lower end of the range of that gap, in points (one-sided 95% bound)
+             */
+            low_points: number;
+            /** Model */
+            model: string;
+            /**
+             * More Needed
+             * @description About this many more checked answers on the candidate before a switch could be recommended
+             */
+            more_needed: number | null;
+        };
+        /** PromptComparisonOut */
+        PromptComparisonOut: {
+            /** Newer */
+            newer: string;
+            /** Older */
+            older: string;
+            /**
+             * Side By Side
+             * @description True when the two versions' time ranges overlap
+             */
+            side_by_side: boolean;
+            /**
+             * Summary
+             * @description Facts only; no verdict and no cause
+             */
+            summary: string;
+        };
+        /** PromptGroupOut */
+        PromptGroupOut: {
+            /**
+             * Agent
+             * @description The agent name your code sent, when grouped by agent
+             */
+            agent?: string | null;
+            /** Avg Tokens In */
+            avg_tokens_in: number;
+            /** Avg Tokens Out */
+            avg_tokens_out: number;
+            /**
+             * Breakdown
+             * @description What the total is made of, each part measured, not reported, or unknown
+             */
+            breakdown?: components["schemas"]["TokenPartOut"][];
+            /**
+             * Cache Read Share
+             * @description cache_read / (cache_read + tokens_in); null when both are 0
+             */
+            cache_read_share: number | null;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Calls */
+            calls: number;
+            /**
+             * Cost Share
+             * @description Of the project's priced cost in the period, 0..1; null when that is 0
+             */
+            cost_share?: number | null;
+            /**
+             * Group By
+             * @default task_version
+             * @enum {string}
+             */
+            group_by: "task_version" | "task" | "agent" | "prompt_version" | "template";
+            /**
+             * Grouping Basis
+             * @description untagged: the calls carry no version or agent label, so this grouping is an estimate. No prompt text and no fingerprint of it is used to group
+             * @default named_by_your_code
+             * @enum {string}
+             */
+            grouping_basis: "named_by_your_code" | "untagged";
+            /**
+             * Job
+             * @description The task's name; empty when the grouping spans tasks
+             */
+            job: string;
+            /**
+             * Label
+             * @description What this row is: a task and version, a task, an agent or a version
+             * @default
+             */
+            label: string;
+            /**
+             * Ledger Calls
+             * @description Calls whose provider usage layout was recorded
+             * @default 0
+             */
+            ledger_calls: number;
+            /**
+             * Legacy Calls
+             * @description Calls recorded before the usage ledger existed
+             * @default 0
+             */
+            legacy_calls: number;
+            /**
+             * No Usage Calls
+             * @description Calls whose response carried no usage block (tokens unknown)
+             * @default 0
+             */
+            no_usage_calls: number;
+            /**
+             * Priced Calls
+             * @description Calls in this row with a known cost
+             * @default 0
+             */
+            priced_calls: number;
+            /**
+             * Prompt Version
+             * @description Null groups all unversioned calls of the job
+             */
+            prompt_version: string | null;
+            /**
+             * Repeated End Share
+             * @description Estimated share of the prompt that ends identically in every sampled call
+             */
+            repeated_end_share: number | null;
+            /**
+             * Repeated Start Preview
+             * @description Masked first 120 characters of the repeated start. Only returned when show_text=true; null otherwise
+             */
+            repeated_start_preview: string | null;
+            /**
+             * Repeated Start Share
+             * @description Estimated share of the prompt that starts identically in every sampled call
+             */
+            repeated_start_share: number | null;
+            /**
+             * Share
+             * @description Of the project's total tokens in the window, 0..1
+             */
+            share: number;
+            /**
+             * Spend Usd
+             * @description List-price cost of the priced calls in this row. Null when none is priced: an unknown, never 0. Not an invoice
+             */
+            spend_usd?: number | null;
+            /**
+             * Text Calls
+             * @description Calls in the period whose prompt text is still stored
+             * @default 0
+             */
+            text_calls: number;
+            /**
+             * Text Note
+             * @description Why the repeated-text split is missing, when it is
+             */
+            text_note?: string | null;
+            /**
+             * Text Samples
+             * @description Newest calls with stored prompt text that were compared (at most 50). An estimate
+             */
+            text_samples: number;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /**
+             * Total Tokens
+             * @description tokens_in + tokens_out + cache_read_tokens + cache_write_tokens
+             */
+            total_tokens: number;
+            /**
+             * Unpriced Calls
+             * @description Calls in this row with no known cost: in no sum
+             * @default 0
+             */
+            unpriced_calls: number;
+        };
+        /** PromptVersionOut */
+        PromptVersionOut: {
+            /**
+             * Cache Read Share
+             * @description cache_read / (cache_read + tokens_in); null when both are 0
+             */
+            cache_read_share: number | null;
+            /** Calls */
+            calls: number;
+            /**
+             * Checked
+             * @description Calls whose answer was checked (correct or wrong)
+             */
+            checked: number;
+            /**
+             * Correct Rate
+             * @description Null below 25 checked answers
+             */
+            correct_rate: number | null;
+            /**
+             * Cost Per Call
+             * @description List-price cost, priced calls only; null when none were priced
+             */
+            cost_per_call: number | null;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tagged" | "detected" | "untagged";
+            /** Label */
+            label: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /** Priced Calls */
+            priced_calls: number;
+            /** Rate High */
+            rate_high: number | null;
+            /** Rate Low */
+            rate_low: number | null;
+            /**
+             * Start Preview
+             * @description Detected versions only: the start of the prompt (120 characters)
+             */
+            start_preview: string | null;
+            /**
+             * Typical Tokens In
+             * @description Median input tokens per call
+             */
+            typical_tokens_in: number;
+            /**
+             * Typical Tokens Out
+             * @description Median output tokens per call
+             */
+            typical_tokens_out: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** PromptVersionsOut */
+        PromptVersionsOut: {
+            comparison: components["schemas"]["PromptComparisonOut"] | null;
+            /** Days */
+            days: number;
+            /** Job */
+            job: string;
+            /** Reason */
+            reason: ("no_calls" | "text_not_kept" | "no_change" | "unstable") | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "tagged" | "detected" | "none";
+            /** Versions */
+            versions: components["schemas"]["PromptVersionOut"][];
+        };
+        /** PromptsOut */
+        PromptsOut: {
+            /** Days */
+            days: number;
+            /**
+             * Group By
+             * @default task_version
+             * @enum {string}
+             */
+            group_by: "task_version" | "task" | "agent" | "prompt_version" | "template";
+            /**
+             * Grouping Note
+             * @default
+             */
+            grouping_note: string;
+            /** Groups */
+            groups: components["schemas"]["PromptGroupOut"][];
+            /** Period End */
+            period_end?: string | null;
+            /** Period Start */
+            period_start?: string | null;
+            /**
+             * Timezone
+             * @default UTC
+             */
+            timezone: string;
+            /**
+             * Total Calls
+             * @description Production calls in the period, all groups
+             * @default 0
+             */
+            total_calls: number;
+            /**
+             * Total Tokens
+             * @description Billed tokens of every production call in the period (not a sample)
+             */
+            total_tokens: number;
         };
         /**
          * ProviderKeyIn
@@ -1298,8 +8548,114 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** ProviderRow */
+        ProviderRow: {
+            /**
+             * Field Notes
+             * @description What this provider's usage fields mean here (included in or additional to others)
+             */
+            field_notes: {
+                [key: string]: string;
+            };
+            /** Provider */
+            provider: string | null;
+            /** Runs */
+            runs: number;
+            /** Usage Shape */
+            usage_shape: string | null;
+        };
+        /**
+         * Published
+         * @description What a group's numbers are allowed to show. Hidden groups carry a reason and no figures.
+         */
+        Published: {
+            /**
+             * Band
+             * @description Never an exact head count
+             */
+            band?: ("fewer_than_min" | "min_or_more" | "25_or_more") | null;
+            figures?: components["schemas"]["Figures"] | null;
+            /**
+             * Includes Small Groups
+             * @description This total also contains small groups not listed on their own
+             * @default false
+             */
+            includes_small_groups: boolean;
+            /**
+             * Reason
+             * @description Plain words for why figures are hidden; null when shown
+             */
+            reason?: string | null;
+            /**
+             * Series
+             * @default []
+             */
+            series: components["schemas"]["SeriesPoint"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "hidden_few" | "hidden_dominant" | "hidden_hold" | "rolled_up" | "unknown";
+        };
+        /** ReadingIn */
+        ReadingIn: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Percent Used
+             * @description The percent used that your provider's usage page shows
+             */
+            percent_used: number;
+            /**
+             * Week Started
+             * @description The day your weekly allowance last reset. Leave out to use this Monday
+             */
+            week_started?: string | null;
+        };
+        /** ReadingOut */
+        ReadingOut: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Message
+             * @default Saved. Two readings on different days give a better answer.
+             */
+            message: string;
+            /** Percent Used */
+            percent_used: number;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /**
+             * Week Started
+             * Format: date
+             */
+            week_started: string;
+        };
         /** RecommendationEvidence */
         RecommendationEvidence: {
+            /** @description What decided pass or fail for this task */
+            check?: components["schemas"]["CheckBasisOut"] | null;
+            /**
+             * Comparison
+             * @description unpaired: the models answered different requests (Newcombe two-sample interval, used for the verdict). paired: also available for prompts both models answered
+             * @default unpaired
+             * @enum {string}
+             */
+            comparison: "unpaired" | "paired";
             /** Evidence Weight */
             evidence_weight: number;
             /**
@@ -1310,10 +8666,40 @@ export interface components {
             /** Floor */
             floor: number;
             /**
+             * Limitations
+             * @description What this evidence cannot tell you
+             */
+            limitations?: string[];
+            /**
              * N Runs
              * @description Checked runs counted across every model
              */
             n_runs: number;
+            /** @description Informational; the verdict uses the unpaired rule */
+            paired?: components["schemas"]["PairedOut"] | null;
+            /**
+             * State
+             * @description Whether the evidence supports an answer. Never a verdict, never a saving
+             * @default enough
+             * @enum {string}
+             */
+            state: "enough" | "not_enough" | "not_comparable" | "no_recommendation";
+            /**
+             * State Note
+             * @description One plain sentence for the state
+             * @default
+             */
+            state_note: string;
+            /**
+             * Window From
+             * @description First checked answer counted
+             */
+            window_from?: string | null;
+            /**
+             * Window To
+             * @description Last checked answer counted
+             */
+            window_to?: string | null;
         };
         /**
          * RecommendationOut
@@ -1341,6 +8727,8 @@ export interface components {
              * @description Progress toward the evidence floor, 0..1; below 1 only when insufficient
              */
             progress: number;
+            /** @description Set only for HOLD, never together with a proven model; never counted as a saving */
+            promising?: components["schemas"]["PromisingOut"] | null;
             recommended: components["schemas"]["ModelRef"] | null;
             /**
              * Reference
@@ -1349,7 +8737,7 @@ export interface components {
             reference: string | null;
             /**
              * Retest Candidates
-             * @description Models a re-test would settle: cheaper ones that could qualify, or the best model when the current one measures worse but that is not proven yet
+             * @description Models a trial would settle: cheaper ones that could qualify, or the best model when the current one measures worse but that is not proven yet
              */
             retest_candidates: string[];
             rules: components["schemas"]["RecommendationRules"];
@@ -1363,6 +8751,8 @@ export interface components {
              * @description Git blob hash of the prompt file used
              */
             summary_prompt_version?: string | null;
+            /** @description Set for INSUFFICIENT_EVIDENCE when two models can be compared */
+            sure_enough?: components["schemas"]["SureEnoughOut"] | null;
             /**
              * Verdict
              * @enum {string}
@@ -1391,14 +8781,101 @@ export interface components {
              */
             switch_confidence: number;
         };
+        /** RepeatedCallItemOut */
+        RepeatedCallItemOut: {
+            /** Agent */
+            agent: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /**
+             * Failed
+             * @description Recorded as failed; null when not recorded
+             */
+            failed: boolean | null;
+            /**
+             * Gap Seconds
+             * @description Seconds since the previous call of the same kind
+             */
+            gap_seconds: number | null;
+            /**
+             * In Window
+             * @description Inside the stretch that reached the threshold
+             */
+            in_window: boolean;
+            /** Model */
+            model: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
+         * RepeatedCallOut
+         * @description A possible repeated call. Never a verdict: polling and retries repeat on purpose.
+         */
+        RepeatedCallOut: {
+            /**
+             * Basis
+             * @description What 'the same' was compared on
+             * @enum {string}
+             */
+            basis: "arguments" | "prompt";
+            /** Calls */
+            calls: components["schemas"]["RepeatedCallItemOut"][];
+            /**
+             * Cost Usd
+             * @description Recorded cost of these calls; not a claim that it was wasted
+             */
+            cost_usd: number | null;
+            /** Distinct Results */
+            distinct_results: number | null;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Hints */
+            hints: string[];
+            /**
+             * In Window
+             * @description Times in the stretch that reached the threshold
+             */
+            in_window: number;
+            /**
+             * Label
+             * @default possible_repeated_call
+             * @constant
+             */
+            label: "possible_repeated_call";
+            /** Median Gap Seconds */
+            median_gap_seconds: number | null;
+            /**
+             * Repeats
+             * @description Times in the whole task
+             */
+            repeats: number;
+            /** Results Stored */
+            results_stored: boolean;
+            /** Step */
+            step: string;
+            /** Threshold */
+            threshold: number;
+            /** Window */
+            window: number;
+        };
         /**
          * RetestCreate
-         * @description Replay past runs of this job on a candidate model, spending at most `budget_usd`.
+         * @description Replay past runs of this job on a candidate model, spending at most `budget_usd`, after you confirmed a preview.
          */
         RetestCreate: {
             /**
              * Budget Usd
-             * @description Required: the re-test stops before going over it
+             * @description The replay stops before going over it
              */
             budget_usd: number;
             /**
@@ -1406,6 +8883,11 @@ export interface components {
              * @description The model name to call
              */
             candidate_model: string;
+            /**
+             * Confirmation
+             * @description The single-use confirmation a preview of exactly these values returned
+             */
+            confirmation: string;
             /**
              * Sample Size
              * @description Prompts to replay (default 50)
@@ -1437,10 +8919,24 @@ export interface components {
             /** Cap Remaining Usd */
             cap_remaining_usd: number;
             /**
+             * Confirmed At
+             * @description When a person confirmed the preview. Null for an automatic, opt-in replay
+             */
+            confirmed_at?: string | null;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Evaluator
+             * @description ANSWER_KEY or SCHEMA: the task's own check
+             */
+            evaluator?: string | null;
+            /** Evidence */
+            evidence?: ("enough" | "inconclusive") | null;
+            /** Evidence Note */
+            evidence_note?: string | null;
             /** Failed */
             failed: number;
             /** Finished At */
@@ -1453,8 +8949,24 @@ export interface components {
             monthly_cap_usd: number;
             /** Pass Rate */
             pass_rate: number | null;
+            /** Pass Rate High */
+            pass_rate_high?: number | null;
+            /**
+             * Pass Rate Low
+             * @description Lower end of the 95% range for the pass rate
+             */
+            pass_rate_low?: number | null;
             /** Passed */
             passed: number;
+            /**
+             * Price Basis
+             * @description The list price the cost was worked out from. Not an invoice
+             */
+            price_basis?: {
+                [key: string]: unknown;
+            } | null;
+            /** Provider Host */
+            provider_host?: string | null;
             /**
              * Retest Id
              * Format: uuid
@@ -1464,6 +8976,11 @@ export interface components {
             runs_done: number;
             /** Runs Planned */
             runs_planned: number;
+            /**
+             * Sample Size
+             * @description How many past runs were replayed (their ids are kept, never their text)
+             */
+            sample_size?: number | null;
             /** Spent Usd */
             spent_usd: number;
             /** Started At */
@@ -1472,12 +8989,130 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "QUEUED" | "RUNNING" | "DONE" | "STOPPED_BUDGET" | "STOPPED_CAP" | "FAILED";
+            status: "QUEUED" | "RUNNING" | "DONE" | "STOPPED_BUDGET" | "STOPPED_CAP" | "STOPPED_USER" | "FAILED";
+            /**
+             * Stopping
+             * @description A person pressed Stop and the calls already in flight are finishing
+             * @default false
+             */
+            stopping: boolean;
             /**
              * Trigger
              * @enum {string}
              */
             trigger: "MANUAL" | "NEW_MODEL" | "UNSURE" | "FIRST_KEY";
+        };
+        /** RetestPreviewOut */
+        RetestPreviewOut: {
+            /**
+             * Blocked
+             * @description Why it cannot start: code and message
+             */
+            blocked: {
+                [key: string]: string;
+            } | null;
+            /** Budget Usd */
+            budget_usd: number;
+            /** Can Start */
+            can_start: boolean;
+            /** Candidate Model */
+            candidate_model: string;
+            /** Confirm Minutes */
+            confirm_minutes: number;
+            /**
+             * Confirmation
+             * @description Single use, bound to exactly these values; returned only when it can start
+             */
+            confirmation: string | null;
+            cost?: components["schemas"]["PreviewCost"] | null;
+            /** Data */
+            data?: components["schemas"]["PreviewDataRow"][];
+            /** Destination Host */
+            destination_host?: string | null;
+            /** Evaluator */
+            evaluator: string;
+            /** Evaluator Kind */
+            evaluator_kind: string;
+            examples?: components["schemas"]["PreviewExamples"] | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Job */
+            job: string;
+            /** Price Basis */
+            price_basis?: {
+                [key: string]: unknown;
+            } | null;
+            /** Provider */
+            provider?: string | null;
+            /** Retention Note */
+            retention_note?: string | null;
+            /** Sample Size Requested */
+            sample_size_requested: number;
+            /**
+             * Statements
+             * @description What will not change: live traffic, source code, your project
+             */
+            statements: string[];
+        };
+        /**
+         * RetestPreviewRequest
+         * @description Ask what a replay would send, where, and cost, before any paid call. Makes no provider call and changes nothing.
+         */
+        RetestPreviewRequest: {
+            /**
+             * Budget Usd
+             * @description The replay stops before going over it
+             */
+            budget_usd: number;
+            /**
+             * Candidate Model
+             * @description The model name to call
+             */
+            candidate_model: string;
+            /**
+             * Sample Size
+             * @description Prompts to replay (default 50)
+             */
+            sample_size?: number | null;
+        };
+        /** RollupGroup */
+        RollupGroup: {
+            /**
+             * Job Role
+             * @enum {string}
+             */
+            job_role: "engineering" | "product" | "data_science" | "operations" | "support" | "finance" | "legal" | "other";
+            /** Label */
+            label: string;
+            /** Members */
+            members: number;
+        };
+        /** RollupOut */
+        RollupOut: {
+            /** Declared Share */
+            declared_share?: number | null;
+            /** Groups */
+            groups: components["schemas"]["RollupGroup"][];
+            /** Members */
+            members: number;
+            /** Min Group Size */
+            min_group_size: number;
+            /**
+             * Not Shown
+             * @description Members in groups too small to show, or who chose no role, together
+             */
+            not_shown: number;
+            /** Reason */
+            reason: string;
+            /** Shown */
+            shown: boolean;
+            /**
+             * Usage By Role
+             * @description Always null: usage or cost by role is not available
+             */
+            usage_by_role: null;
+            /** Usage By Role Note */
+            usage_by_role_note: string;
         };
         /** RunAccepted */
         RunAccepted: {
@@ -1502,15 +9137,38 @@ export interface components {
          */
         RunCreate: {
             /**
+             * Agent
+             * @description Which agent or role made the call
+             */
+            agent?: string | null;
+            /**
              * Cache Read Tokens
              * @default 0
              */
             cache_read_tokens: number;
             /**
+             * Cache Write 1H Tokens
+             * @description The part of cache_write_tokens written to the 1-hour cache (priced higher than the 5-minute cache). Used for the cost only; not stored
+             * @default 0
+             */
+            cache_write_1h_tokens: number;
+            /**
              * Cache Write Tokens
              * @default 0
              */
             cache_write_tokens: number;
+            /**
+             * Call Site
+             * @description Where in the code the call was made (file and function)
+             */
+            call_site?: string | null;
+            /** @description The package's own verdict from the task's rules (pass or fail and reason codes, no text). Trusted only for a RULES task, and only when rules_version is not older than the task's. Ignored for every other kind of task */
+            check_result?: components["schemas"]["CheckResultIn"] | null;
+            /**
+             * Check Unavailable
+             * @description True when the package tried to fetch the task's rules in time and could not, so it sent no verdict. The server then judges from the answer's token count where the rules allow it (lower confidence)
+             */
+            check_unavailable?: boolean | null;
             /**
              * Cost Usd
              * @description Used only when the model catalog has no price; otherwise the server computes it
@@ -1523,16 +9181,26 @@ export interface components {
             effort?: string | null;
             /**
              * Expected
-             * @description The correct values for an ANSWER_KEY job, used to check this run. Stored only when the job has re-test consent, so a re-test can check the replayed run against the same answers
+             * @description The correct values for an ANSWER_KEY job, used to check this run. Stored only when the job has trial consent, so a trial can check the replayed run against the same answers
              */
             expected?: {
                 [key: string]: unknown;
             } | null;
             /**
-             * Job
-             * @description Name of an existing job in this project
+             * Feature
+             * @description Your own name for the feature or workflow this call serves, for example support_summary. Optional. It is your label: not verified, not an identity and not an invoice-grade chargeback record. Letters, digits, spaces and . _ - only
              */
-            job: string;
+            feature?: string | null;
+            /**
+             * Group Key
+             * @description SHA-256 (64 lowercase hex) of the developer's fixed instruction text after normalising. The server re-keys it per project before storing it and never returns it. Never derived from an end user's text
+             */
+            group_key?: string | null;
+            /**
+             * Job
+             * @description Name of an existing job in this project. Optional when group_key is sent: a call with a known group goes to that group's task, an unknown group is held until someone names it. An explicit job always wins
+             */
+            job?: string | null;
             /** Latency Ms */
             latency_ms?: number | null;
             /**
@@ -1547,7 +9215,15 @@ export interface components {
             model_version: string;
             /** Output */
             output?: string | null;
-            /** Prompt */
+            /**
+             * Parent Span Id
+             * @description The span_id of the call that started this one (optional)
+             */
+            parent_span_id?: string | null;
+            /**
+             * Prompt
+             * @description The prompt text. With group_key it may be a short placeholder such as '[not sent]' (the default privacy mode sends no end-user text)
+             */
             prompt: string;
             /** Prompt Version */
             prompt_version?: string | null;
@@ -1557,10 +9233,20 @@ export interface components {
              */
             provider?: string | null;
             /**
+             * Reasoning Tokens
+             * @description Reasoning/thinking tokens when the provider reports them separately. Already inside tokens_out for OpenAI and DeepSeek, and added into tokens_out for Gemini. Null = not reported
+             */
+            reasoning_tokens?: number | null;
+            /**
              * Run Id
              * Format: uuid
              */
             run_id: string;
+            /**
+             * Span Id
+             * @description This call's own id within its task (optional)
+             */
+            span_id?: string | null;
             /**
              * Tokens In
              * @description Uncached input tokens
@@ -1580,19 +9266,61 @@ export interface components {
             tool_calls?: {
                 [key: string]: unknown;
             }[] | null;
+            /**
+             * Tool Use Input Tokens
+             * @description Gemini only: tokens of tool results handed back to the model. How they are billed is not documented, so they are NOT in tokens_in and NOT priced. Null = not reported
+             */
+            tool_use_input_tokens?: number | null;
+            /**
+             * Tools Tokens
+             * @description Estimated tokens of the tool definitions sent with the call
+             */
+            tools_tokens?: number | null;
+            /**
+             * Trace Id
+             * @description One id shared by every call that serves the same user task
+             */
+            trace_id?: string | null;
+            /**
+             * Usage Raw
+             * @description The provider's usage block reduced to numbers (and the service tier, region and speed labels), kept so a figure can be audited later. No prompt or answer text
+             */
+            usage_raw?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Usage Shape
+             * @description Which provider usage layout the SDK read. 'none' means the response carried no usage block: the token counts are then unknown, not zero. Absent for older SDKs and for counts given by hand
+             */
+            usage_shape?: ("anthropic_messages" | "openai_responses" | "openai_chat" | "deepseek_chat" | "gemini" | "none") | null;
         };
         /**
          * RunDetail
          * @description One run in full, for the detail panel.
          */
         RunDetail: {
+            /**
+             * Agent
+             * @description Which agent or role made the call, if the SDK said
+             */
+            agent?: string | null;
             /** Cache Read Tokens */
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
             /**
+             * Call Site
+             * @description Where in the app's code the call was made (a file and function name, never user text), when the call first arrived in an unnamed group of calls
+             */
+            call_site?: string | null;
+            /**
+             * Content Removed At
+             * @description When the prompt, output, tool calls and answer key were cleared under the project's retention; the figures are kept
+             */
+            content_removed_at?: string | null;
+            /**
              * Cost Usd
-             * @description Null when the model has no catalog price and none was sent
+             * @description Null when the model has no catalog price and none was sent, or no usage was reported
              */
             cost_usd: number | null;
             /**
@@ -1603,8 +9331,18 @@ export interface components {
             /** Effort */
             effort?: string | null;
             /**
+             * Feature
+             * @description The label your app sent for the feature or workflow, if any. Not verified
+             */
+            feature?: string | null;
+            /**
+             * Health Flags
+             * @description TOOL_FAILED, API_ERROR or REFUSED: a health signal from the tool's own telemetry, 'something looks off here'. Not a pass/fail and never used as evidence
+             */
+            health_flags?: string[];
+            /**
              * Importance Score
-             * @description How much the run matters (failures and costly runs more): what decides archiving and re-test sampling
+             * @description How much the run matters (failures and costly runs more): what decides archiving and trial sampling
              * @default 1
              */
             importance_score: number;
@@ -1635,18 +9373,33 @@ export interface components {
             output: string | null;
             /**
              * Output Preview
-             * @description First 200 characters of the output
+             * @description Same for the output
              */
             output_preview: string | null;
+            /**
+             * Parent Span Id
+             * @description The span_id of the call that started this one, if the app sent one
+             */
+            parent_span_id?: string | null;
+            /**
+             * Price Status
+             * @description Why the run is or is not priced: PRICED, PARTLY_PRICED (a price-changing label such as a priority tier was reported that is not modelled), CALLER_COST (the cost came from the caller), NO_USAGE, or UNPRICED_* (unknown model, price not yet in force, price expired). Null = recorded before price versions existed. List prices, not an invoice
+             */
+            price_status?: string | null;
             /** Prompt */
-            prompt: string;
+            prompt: string | null;
             /**
              * Prompt Preview
-             * @description First 200 characters of the prompt
+             * @description First 240 characters of the prompt, whitespace collapsed, ending in an ellipsis when cut; null once retention cleared it
              */
-            prompt_preview: string;
+            prompt_preview: string | null;
             /** Prompt Version */
             prompt_version: string | null;
+            /**
+             * Reasoning Tokens
+             * @description Reasoning tokens when reported separately; null = not reported
+             */
+            reasoning_tokens?: number | null;
             /**
              * Run Id
              * Format: uuid
@@ -1656,7 +9409,12 @@ export interface components {
              * Run Kind
              * @enum {string}
              */
-            run_kind: "PRODUCTION" | "SHADOW" | "RETEST";
+            run_kind: "PRODUCTION" | "RETEST";
+            /**
+             * Span Id
+             * @description This call's own id within its task, if the app sent one
+             */
+            span_id?: string | null;
             /**
              * State
              * @enum {string}
@@ -1666,10 +9424,35 @@ export interface components {
             tokens_in: number;
             /** Tokens Out */
             tokens_out: number;
+            /**
+             * Tool Call Count
+             * @description Tool calls the response made
+             */
+            tool_call_count?: number | null;
             /** Tool Calls */
             tool_calls: {
                 [key: string]: unknown;
             }[] | null;
+            /**
+             * Tool Use Input Tokens
+             * @description Gemini tool-result input tokens, not priced; null = not reported
+             */
+            tool_use_input_tokens?: number | null;
+            /**
+             * Tools Tokens
+             * @description Estimated tokens of the tool definitions sent
+             */
+            tools_tokens?: number | null;
+            /**
+             * Trace Id
+             * @description Shared by every call serving the same user task
+             */
+            trace_id?: string | null;
+            /**
+             * Usage Shape
+             * @description Provider usage layout the SDK read; 'none' = no usage block, counts unknown
+             */
+            usage_shape?: string | null;
             /**
              * Weight
              * @description How much it counts in the recommendation now: e^(-age/S), S shorter once its version is replaced
@@ -1681,13 +9464,28 @@ export interface components {
          * @description One recorded run, as a table row. Full prompt and output come from the run detail.
          */
         RunOut: {
+            /**
+             * Agent
+             * @description Which agent or role made the call, if the SDK said
+             */
+            agent?: string | null;
             /** Cache Read Tokens */
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
             /**
+             * Call Site
+             * @description Where in the app's code the call was made (a file and function name, never user text), when the call first arrived in an unnamed group of calls
+             */
+            call_site?: string | null;
+            /**
+             * Content Removed At
+             * @description When the prompt, output, tool calls and answer key were cleared under the project's retention; the figures are kept
+             */
+            content_removed_at?: string | null;
+            /**
              * Cost Usd
-             * @description Null when the model has no catalog price and none was sent
+             * @description Null when the model has no catalog price and none was sent, or no usage was reported
              */
             cost_usd: number | null;
             /**
@@ -1698,8 +9496,18 @@ export interface components {
             /** Effort */
             effort?: string | null;
             /**
+             * Feature
+             * @description The label your app sent for the feature or workflow, if any. Not verified
+             */
+            feature?: string | null;
+            /**
+             * Health Flags
+             * @description TOOL_FAILED, API_ERROR or REFUSED: a health signal from the tool's own telemetry, 'something looks off here'. Not a pass/fail and never used as evidence
+             */
+            health_flags?: string[];
+            /**
              * Importance Score
-             * @description How much the run matters (failures and costly runs more): what decides archiving and re-test sampling
+             * @description How much the run matters (failures and costly runs more): what decides archiving and trial sampling
              * @default 1
              */
             importance_score: number;
@@ -1728,16 +9536,31 @@ export interface components {
             outcome_reason: string | null;
             /**
              * Output Preview
-             * @description First 200 characters of the output
+             * @description Same for the output
              */
             output_preview: string | null;
             /**
-             * Prompt Preview
-             * @description First 200 characters of the prompt
+             * Parent Span Id
+             * @description The span_id of the call that started this one, if the app sent one
              */
-            prompt_preview: string;
+            parent_span_id?: string | null;
+            /**
+             * Price Status
+             * @description Why the run is or is not priced: PRICED, PARTLY_PRICED (a price-changing label such as a priority tier was reported that is not modelled), CALLER_COST (the cost came from the caller), NO_USAGE, or UNPRICED_* (unknown model, price not yet in force, price expired). Null = recorded before price versions existed. List prices, not an invoice
+             */
+            price_status?: string | null;
+            /**
+             * Prompt Preview
+             * @description First 240 characters of the prompt, whitespace collapsed, ending in an ellipsis when cut; null once retention cleared it
+             */
+            prompt_preview: string | null;
             /** Prompt Version */
             prompt_version: string | null;
+            /**
+             * Reasoning Tokens
+             * @description Reasoning tokens when reported separately; null = not reported
+             */
+            reasoning_tokens?: number | null;
             /**
              * Run Id
              * Format: uuid
@@ -1747,7 +9570,12 @@ export interface components {
              * Run Kind
              * @enum {string}
              */
-            run_kind: "PRODUCTION" | "SHADOW" | "RETEST";
+            run_kind: "PRODUCTION" | "RETEST";
+            /**
+             * Span Id
+             * @description This call's own id within its task, if the app sent one
+             */
+            span_id?: string | null;
             /**
              * State
              * @enum {string}
@@ -1757,6 +9585,31 @@ export interface components {
             tokens_in: number;
             /** Tokens Out */
             tokens_out: number;
+            /**
+             * Tool Call Count
+             * @description Tool calls the response made
+             */
+            tool_call_count?: number | null;
+            /**
+             * Tool Use Input Tokens
+             * @description Gemini tool-result input tokens, not priced; null = not reported
+             */
+            tool_use_input_tokens?: number | null;
+            /**
+             * Tools Tokens
+             * @description Estimated tokens of the tool definitions sent
+             */
+            tools_tokens?: number | null;
+            /**
+             * Trace Id
+             * @description Shared by every call serving the same user task
+             */
+            trace_id?: string | null;
+            /**
+             * Usage Shape
+             * @description Provider usage layout the SDK read; 'none' = no usage block, counts unknown
+             */
+            usage_shape?: string | null;
             /**
              * Weight
              * @description How much it counts in the recommendation now: e^(-age/S), S shorter once its version is replaced
@@ -1772,6 +9625,369 @@ export interface components {
              * @description Pass as ?cursor= to get the next page; null on the last page
              */
             next_cursor: string | null;
+        };
+        /** SavingsEntry */
+        SavingsEntry: {
+            /** Coverage */
+            coverage: {
+                [key: string]: number;
+            } | null;
+            /** Data Notes */
+            data_notes: string[];
+            estimated_avoided: components["schemas"]["SavingsEstimated"] | null;
+            /** From Model */
+            from_model: string;
+            /** Job */
+            job: string;
+            /** Progress */
+            progress: {
+                [key: string]: number;
+            } | null;
+            realized: components["schemas"]["SavingsRealized"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "not_enough_data" | "saving" | "no_clear_change" | "cost_up" | "less_correct";
+            /**
+             * Switch Date
+             * Format: date
+             */
+            switch_date: string;
+            /** To Model */
+            to_model: string;
+            /**
+             * Window
+             * @description The equal periods compared: days and the before and after date ranges
+             */
+            window: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * SavingsEstimated
+         * @description A counterfactual. Never added to anything, never shown without its assumptions.
+         */
+        SavingsEstimated: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Correct Answers */
+            correct_answers: number;
+            /** High */
+            high: number | null;
+            /** Label */
+            label: string;
+            /** Low */
+            low: number | null;
+            /** Point */
+            point: number | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "usd" | "tokens";
+            /** What */
+            what: string;
+        };
+        /** SavingsOut */
+        SavingsOut: {
+            /**
+             * As Of
+             * Format: date
+             * @description Only completed days are used, so the answer does not change as today fills up
+             */
+            as_of: string;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Entries */
+            entries: components["schemas"]["SavingsEntry"][];
+            /** @description The estimated counterfactuals added up. Separate from everything realized */
+            estimated_avoided_total: components["schemas"]["SavingsTotal"] | null;
+            /** Jobs Checked */
+            jobs_checked: number;
+            /** Method */
+            method: string[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "per_use" | "subscription" | "both";
+            /** Notes */
+            notes: string[];
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "usd" | "tokens";
+        };
+        /**
+         * SavingsRealized
+         * @description The observed change in cost per correct answer since a model change. Can be negative. Not an estimate of anything else.
+         */
+        SavingsRealized: {
+            /** After */
+            after: number | null;
+            /** Before */
+            before: number | null;
+            /**
+             * Change
+             * @description Before minus after, per correct answer. Positive = cheaper now; negative = it went up
+             */
+            change: number | null;
+            /** Checked After */
+            checked_after: number;
+            /** Checked Before */
+            checked_before: number;
+            /** Correct After */
+            correct_after: number;
+            /** Correct Before */
+            correct_before: number;
+            /** Metric */
+            metric: string;
+            /** Mix Compared */
+            mix_compared: string;
+            /** Pass Rate After */
+            pass_rate_after: number;
+            /** Pass Rate Before */
+            pass_rate_before: number;
+            /** Pass Rate Change High */
+            pass_rate_change_high: number;
+            /** Pass Rate Change Low */
+            pass_rate_change_low: number;
+            /** Price Basis */
+            price_basis: string;
+            /** Range High */
+            range_high: number | null;
+            /** Range Low */
+            range_low: number | null;
+            /** Range Note */
+            range_note: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "usd" | "tokens";
+            /** Unit Words */
+            unit_words: string;
+        };
+        /** SavingsTotal */
+        SavingsTotal: {
+            /** Entries */
+            entries: number;
+            /** High */
+            high: number;
+            /** Label */
+            label: string;
+            /** Low */
+            low: number;
+            /** Point */
+            point: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "usd" | "tokens";
+        };
+        /** ScenarioApplyOut */
+        ScenarioApplyOut: {
+            /**
+             * Applied To
+             * @description How many groups' records were updated. Your real plan at the provider is not changed
+             */
+            applied_to: number;
+            /** Message */
+            message: string;
+        };
+        /** ScenarioIn */
+        ScenarioIn: {
+            /** Choices */
+            choices: components["schemas"]["WhatIfChoice"][];
+            /** Name */
+            name: string;
+        };
+        /** SchedulerHealth */
+        SchedulerHealth: {
+            /**
+             * Overdue
+             * @description Jobs with no success within their allowance: minutes since the last success, null if never
+             */
+            overdue: {
+                [key: string]: number | null;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "overdue";
+        };
+        /** SeatGroupRow */
+        SeatGroupRow: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Seat Group Id
+             * Format: uuid
+             */
+            seat_group_id: string;
+            /**
+             * Seats
+             * @description A number you typed; never tied to named people
+             */
+            seats: number;
+        };
+        /** SeriesPoint */
+        SeriesPoint: {
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Start
+             * Format: date
+             * @description First day of the day or fixed calendar week this point covers
+             */
+            start: string;
+            /** Tokens */
+            tokens: number;
+        };
+        /** Share */
+        Share: {
+            /** Runs */
+            runs: number;
+            /**
+             * Share
+             * @description runs divided by its denominator; null when the denominator is zero
+             */
+            share: number | null;
+        };
+        /** SizingOut */
+        SizingOut: {
+            /** Avg Share */
+            avg_share: number | null;
+            /** Label */
+            label: string;
+            /** Sentence */
+            sentence: string;
+            team: components["schemas"]["TeamRef"];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "upsize" | "downsize" | "fits" | "unknown";
+            /** Weeks Observed */
+            weeks_observed: number;
+            /** Weeks Over 80 */
+            weeks_over_80: number;
+            /** Withheld */
+            withheld?: string | null;
+        };
+        /** SnapshotOut */
+        SnapshotOut: {
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Confidence */
+            confidence: ("high" | "medium" | "low") | null;
+            /** Cost Now Usd */
+            cost_now_usd: number | null;
+            /** Cost Then Usd */
+            cost_then_usd: number | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
+            /** Recommended Plan */
+            recommended_plan: string | null;
+            /** Rule Version */
+            rule_version: string | null;
+            /** Saving Base Usd */
+            saving_base_usd: number | null;
+            /** Saving High Usd */
+            saving_high_usd: number | null;
+            /** Saving Low Usd */
+            saving_low_usd: number | null;
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+        };
+        /** SnapshotsSaved */
+        SnapshotsSaved: {
+            /** Message */
+            message: string;
+            /** Saved */
+            saved: number;
+        };
+        /** SnoozeIn */
+        SnoozeIn: {
+            /**
+             * Days
+             * @description Sleep for 1 day or 7 days
+             * @default 1
+             * @enum {integer}
+             */
+            days: 1 | 7;
+            /**
+             * Group Id
+             * @description The group the heads-up is about; leave out for a company-wide one
+             */
+            group_id?: string | null;
+            /** Kind */
+            kind: string;
+        };
+        /** SnoozedAlert */
+        SnoozedAlert: {
+            /** Group Id */
+            group_id: string | null;
+            /**
+             * Group Name
+             * @description The group it is about, when there is one
+             */
+            group_name?: string | null;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /**
+             * Until
+             * Format: date-time
+             * @description It comes back after this time
+             */
+            until: string;
         };
         /** SpendOut */
         SpendOut: {
@@ -1798,6 +10014,698 @@ export interface components {
              * @default 0
              */
             unpriced_runs: number;
+        };
+        /**
+         * SplitOut
+         * @description A total change split exactly into parts that add up to it.
+         */
+        SplitOut: {
+            /**
+             * From Calls
+             * @description More or fewer calls, at the earlier average per call
+             */
+            from_calls: number;
+            /**
+             * From Mix
+             * @description Calls moving between models, plus models that are new in this period
+             */
+            from_mix: number;
+            /**
+             * From Per Call
+             * @description A call costing or weighing more or less on a model that ran in both periods
+             */
+            from_per_call: number;
+            /** Total Change */
+            total_change: number;
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "spend_usd" | "tokens";
+        };
+        /** SpreadOut */
+        SpreadOut: {
+            /** Median */
+            median: number;
+            /** P25 */
+            p25: number;
+            /** P75 */
+            p75: number;
+            /** Tasks */
+            tasks: number;
+        };
+        /**
+         * SureEnoughOut
+         * @description Stage 2 of the progress bar: checked answers per model before a switch could be recommended.
+         */
+        SureEnoughOut: {
+            /**
+             * Have
+             * @description What the thinner of the two compared models has now
+             */
+            have: number | null;
+            /**
+             * Needed
+             * @description About this many per model, if today's observed rates held; null when it cannot be told
+             */
+            needed: number | null;
+        };
+        /**
+         * TaskNodeOut
+         * @description One recorded call in a task, in display order. Totals count each call once: `own` is this call, `subtree` adds its children.
+         */
+        TaskNodeOut: {
+            /** Agent */
+            agent: string | null;
+            /** Child Count */
+            child_count: number;
+            /** Depth */
+            depth: number;
+            /**
+             * Duplicate Span
+             * @description Another call in this task has the same span id
+             */
+            duplicate_span: boolean;
+            /** Job */
+            job: string;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "root" | "child" | "unlinked" | "no_structure";
+            /**
+             * Missing Parent
+             * @description The parent span id that matched no recorded call
+             */
+            missing_parent: string | null;
+            /** Model */
+            model: string;
+            own: components["schemas"]["TaskTotalsOut"];
+            /**
+             * Parent Run Id
+             * @description The recorded call this one sits under; null for a root, an unlinked or an unstructured call
+             */
+            parent_run_id: string | null;
+            /** Parent Span Id */
+            parent_span_id: string | null;
+            /**
+             * Reason
+             * @description Why a call is unlinked
+             */
+            reason: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "tree" | "unlinked" | "no_structure";
+            /** Span Id */
+            span_id: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            subtree: components["schemas"]["TaskTotalsOut"];
+            /** Tools */
+            tools: string[];
+        };
+        /**
+         * TaskProfileOut
+         * @description What the recorded calls prove about a task (measured; no AI). Fewer than 25 calls: only `calls`.
+         */
+        TaskProfileOut: {
+            /**
+             * Calls
+             * @description Production calls in the window
+             */
+            calls: number;
+            /** Enough Data */
+            enough_data: boolean;
+            /** Models */
+            models: string[];
+            /** Multi Agent */
+            multi_agent: boolean;
+            summary: components["schemas"]["TaskSummaryOut"];
+            /** Tool Source */
+            tool_source: string | null;
+            /**
+             * Typical Tokens In
+             * @description Median input tokens per call, as billed
+             */
+            typical_tokens_in: number | null;
+            /**
+             * Typical Tokens Out
+             * @description Median output tokens per call, as billed
+             */
+            typical_tokens_out: number | null;
+            /** Uses Tools */
+            uses_tools: boolean;
+            /** Window Days */
+            window_days: number;
+            /**
+             * Works Like Agent
+             * @description 'yes', 'probably' or null
+             */
+            works_like_agent: string | null;
+        };
+        /** TaskStructureOut */
+        TaskStructureOut: {
+            /** Linked Children */
+            linked_children: number;
+            /**
+             * No Structure
+             * @description Calls that sent no span ids
+             */
+            no_structure: number;
+            /** Roots */
+            roots: number;
+            /**
+             * Unlinked
+             * @description Calls whose parent was not recorded, is themselves, or forms a cycle
+             */
+            unlinked: number;
+        };
+        /** TaskSummaryConsentIn */
+        TaskSummaryConsentIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** TaskSummaryOut */
+        TaskSummaryOut: {
+            /**
+             * Consent
+             * @description Whether this project switched the AI summary on
+             */
+            consent: boolean;
+            /**
+             * Service
+             * @description The outside AI service sample prompts are sent to when it is on
+             */
+            service: string;
+            /**
+             * State
+             * @description 'ready', 'pending', 'off' (not switched on), 'unavailable' (no AI service configured, or a limit or failure), 'no_samples' (too little stored text) or 'deleted'
+             */
+            state: string;
+            /**
+             * Text
+             * @description Two sentences written by an AI; may be wrong
+             */
+            text?: string | null;
+        };
+        /** TaskTotalsOut */
+        TaskTotalsOut: {
+            /** Calls */
+            calls: number;
+            /**
+             * Cost Usd
+             * @description Priced calls only; null when none is priced and on a subscription project
+             */
+            cost_usd: number | null;
+            /** Tokens */
+            tokens: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** TeamCreate */
+        TeamCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Plan Name
+             * @description The plan this team uses, as the admin names it
+             */
+            plan_name?: string | null;
+        };
+        /** TeamLimitIn */
+        TeamLimitIn: {
+            /**
+             * Measure
+             * @enum {string}
+             */
+            measure: "TOKENS" | "REQUESTS" | "USD" | "PERCENT";
+            /**
+             * Percent
+             * @description PERCENT: the share the plan page shows as used now
+             */
+            percent?: number | null;
+            /**
+             * Resets At
+             * @description When the current window ends; default: one window from now
+             */
+            resets_at?: string | null;
+            /**
+             * Size
+             * @description The limit's size in tokens, requests or US dollars (not for PERCENT)
+             */
+            size?: number | null;
+        };
+        /** TeamLimitOut */
+        TeamLimitOut: {
+            /**
+             * Measure
+             * @enum {string}
+             */
+            measure: "TOKENS" | "REQUESTS" | "USD" | "PERCENT";
+            /** Percent */
+            percent: number | null;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Size */
+            size: number | null;
+        };
+        /** TeamLimitsPut */
+        TeamLimitsPut: {
+            /** Plan Name */
+            plan_name?: string | null;
+            /** @description The 5-hour session limit */
+            session?: components["schemas"]["TeamLimitIn"] | null;
+            /** @description The 7-day limit */
+            week?: components["schemas"]["TeamLimitIn"] | null;
+        };
+        /** TeamMemberPut */
+        TeamMemberPut: {
+            /**
+             * Team Id
+             * @description The team to put the member in, or null for none
+             */
+            team_id: string | null;
+        };
+        /** TeamOut */
+        TeamOut: {
+            /** Member Count */
+            member_count: number;
+            /** Name */
+            name: string;
+            /** Plan Name */
+            plan_name: string | null;
+            session?: components["schemas"]["TeamLimitOut"] | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            week?: components["schemas"]["TeamLimitOut"] | null;
+        };
+        /** TeamPatch */
+        TeamPatch: {
+            /** Name */
+            name?: string | null;
+            /** Plan Name */
+            plan_name?: string | null;
+        };
+        /** TeamRef */
+        TeamRef: {
+            /** Name */
+            name: string;
+            /** Plan Name */
+            plan_name: string | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+        };
+        /** TeamUsageOut */
+        TeamUsageOut: {
+            /**
+             * Cost Basis
+             * @default list price
+             */
+            cost_basis: string;
+            /** Hidden */
+            hidden: components["schemas"]["HiddenTeam"][];
+            /** Min Group */
+            min_group: number;
+            /** Teams */
+            teams: components["schemas"]["TeamUsageRow"][];
+            /** Weeks */
+            weeks: number;
+        };
+        /** TeamUsageRow */
+        TeamUsageRow: {
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Members Band
+             * @enum {string}
+             */
+            members_band: "5+" | "fewer than 5";
+            /** Name */
+            name: string;
+            /** Plan Name */
+            plan_name: string | null;
+            /** Requests */
+            requests: number;
+            session: components["schemas"]["WindowShare"];
+            /** Shown */
+            shown: boolean;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Tokens */
+            tokens: number;
+            week: components["schemas"]["WeekShare"];
+            /** Weekly Trend */
+            weekly_trend: components["schemas"]["agent_memory__auth__team_schemas__TrendPoint"][];
+        };
+        /** TokenPartOut */
+        TokenPartOut: {
+            /**
+             * Calls
+             * @description How many calls reported it, where that is known
+             */
+            calls: number | null;
+            /**
+             * Key
+             * @description input, cached_input, cache_write, output, reasoning or tool_use_input
+             */
+            key: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * State
+             * @description measured: the provider reported it. not_reported: no provider layout seen in this group can report it. unknown: calls recorded before the usage ledger, or whose usage block was missing
+             * @enum {string}
+             */
+            state: "measured" | "not_reported" | "unknown";
+            /**
+             * Tokens
+             * @description Null when not known: see state. Never a silent zero
+             */
+            tokens: number | null;
+        };
+        /** ToolCountOut */
+        ToolCountOut: {
+            /** Calls */
+            calls: number;
+            /** Name */
+            name: string;
+        };
+        /** ToolInputsDeleted */
+        ToolInputsDeleted: {
+            /**
+             * Runs Cleared
+             * @description Runs whose stored tool-call inputs were removed
+             */
+            runs_cleared: number;
+        };
+        /** ToolServersOut */
+        ToolServersOut: {
+            /** Days */
+            days: number;
+            /** Job */
+            job: string | null;
+            /**
+             * Method
+             * @description How each figure is worked out, and what is not attributed
+             */
+            method: string[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "per_use" | "subscription" | "both";
+            /** Notes */
+            notes: string[];
+            /** @description Tool calls that are not from an MCP server we can recognise */
+            own_tools: components["schemas"]["McpOwnToolsOut"];
+            /** Servers */
+            servers: components["schemas"]["McpServerOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Support */
+            support: components["schemas"]["McpSupportOut"][];
+            /**
+             * Tool List Size
+             * @description The share of a request's input spent on one server's tool definitions is not measurable: providers load the tool list and report one usage total
+             * @default unknown
+             * @constant
+             */
+            tool_list_size: "unknown";
+            totals: components["schemas"]["McpTotalsOut"];
+            /** Truncated */
+            truncated: boolean;
+            /** Unreadable Calls */
+            unreadable_calls: number;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /** ToolsUsageOut */
+        ToolsUsageOut: {
+            /**
+             * Avg Tools Tokens
+             * @description Estimated tokens the tool definitions add to every call
+             */
+            avg_tools_tokens: number;
+            /** Job */
+            job: string;
+            /**
+             * Runs
+             * @description Runs that sent tool definitions
+             */
+            runs: number;
+            /**
+             * Share Of Tokens In
+             * @description Of those runs' input tokens (cache included), 0..1
+             */
+            share_of_tokens_in: number;
+        };
+        /** TraceUsageOut */
+        TraceUsageOut: {
+            /**
+             * Agent Names
+             * @description Named agents in the trace
+             */
+            agent_names?: string[];
+            /**
+             * Agents
+             * @description Distinct agents in the trace
+             */
+            agents: number;
+            /** Calls */
+            calls: number;
+            /**
+             * Multi Agent
+             * @description More than one distinct named agent shares this trace
+             * @default false
+             */
+            multi_agent: boolean;
+            /** @description Beta: the same step repeated 5 or more times within 7 steps with no sign of progress */
+            possible_loop?: components["schemas"]["LoopOut"] | null;
+            /**
+             * Repeated Prompts
+             * @description The same prompt appears 3 or more times in the trace: a likely retry loop or runaway agent
+             */
+            repeated_prompts: boolean;
+            /**
+             * Spend Usd
+             * @description Priced runs only
+             */
+            spend_usd: number;
+            /**
+             * Tokens
+             * @description Input, output and cache tokens over every call in the trace
+             */
+            tokens: number;
+            /** Trace Id */
+            trace_id: string;
+        };
+        /** TreeBulkGroup */
+        TreeBulkGroup: {
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description An existing group to sit inside (when parent_ref is empty)
+             */
+            parent_id?: string | null;
+            /**
+             * Parent Ref
+             * @description The ref of an earlier row to sit inside; null = use parent_id or the top
+             */
+            parent_ref?: string | null;
+            /**
+             * Ref
+             * @description Your own label for this new group, used by later rows to sit inside it
+             */
+            ref: string;
+        };
+        /** TreeBulkIn */
+        TreeBulkIn: {
+            /** Groups */
+            groups: components["schemas"]["TreeBulkGroup"][];
+        };
+        /** TreeBulkOut */
+        TreeBulkOut: {
+            /**
+             * Created
+             * @description ref -> the new group's id
+             */
+            created: {
+                [key: string]: string;
+            };
+            /** Groups */
+            groups: components["schemas"]["TreeNodeOut"][];
+        };
+        /** TreeCaps */
+        TreeCaps: {
+            /**
+             * Max Depth
+             * @description How many groups deep the company layout may go
+             */
+            max_depth: number;
+            /** Max Groups */
+            max_groups: number;
+            /** Max Inside One Group */
+            max_inside_one_group: number;
+        };
+        /** TreeNodeOut */
+        TreeNodeOut: {
+            /**
+             * Depth
+             * @description 1 = directly under the company
+             */
+            depth: number;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Kind
+             * @description A label: Department, Team, Project, Role, Client or the admin's own word
+             */
+            kind: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description null = directly under the company. A manager never sees the id of the group above their own
+             */
+            parent_id: string | null;
+            /**
+             * Plan Name
+             * @description The plan label the admin typed for this group
+             */
+            plan_name: string | null;
+            /** Position */
+            position: number;
+            /**
+             * Status
+             * @description unknown until the figures route is built; never a head count
+             * @enum {string}
+             */
+            status: "shown" | "hidden_few" | "hidden_dominant" | "hidden_hold" | "rolled_up" | "unknown";
+        };
+        /** TreeOut */
+        TreeOut: {
+            /** Can Edit */
+            can_edit: boolean;
+            caps: components["schemas"]["TreeCaps"];
+            /** Groups */
+            groups: components["schemas"]["TreeNodeOut"][];
+            /**
+             * Note
+             * @description History follows the company layout as it is now
+             */
+            note: string;
+            /**
+             * Your Group Id
+             * @description Set for a manager: the one group (and the groups inside it) they can see
+             */
+            your_group_id: string | null;
+        };
+        /** TrendCheck */
+        TrendCheck: {
+            /** Note */
+            note?: string | null;
+            /** Ratio */
+            ratio?: number | null;
+            /** Recent Daily Usd */
+            recent_daily_usd?: number | null;
+            /** Recheck In Days */
+            recheck_in_days?: number | null;
+            /**
+             * State
+             * @description rising or steady
+             */
+            state: string;
+            /** Usual Daily Usd */
+            usual_daily_usd?: number | null;
+            /**
+             * Which
+             * @description 3_days or 2_weeks when rising
+             */
+            which?: string | null;
+        };
+        /**
+         * UiFlagsPatch
+         * @description Only these three true/false flags can be saved; anything else is refused.
+         */
+        UiFlagsPatch: {
+            /** First Results Seen */
+            first_results_seen?: boolean | null;
+            /** Tour Seen */
+            tour_seen?: boolean | null;
+            /** Welcome Seen */
+            welcome_seen?: boolean | null;
+        };
+        /** UnmuteIn */
+        UnmuteIn: {
+            /**
+             * Group Id
+             * @description With a group: wake that one snoozed heads-up. Without: un-mute the whole kind and wake its snoozed ones
+             */
+            group_id?: string | null;
+            /** Kind */
+            kind: string;
+        };
+        /** UsageKindsOut */
+        UsageKindsOut: {
+            /**
+             * Calls
+             * @description Recent production calls the labels were worked out from (at most 5000)
+             */
+            calls: number;
+            /** Multi Agent */
+            multi_agent: boolean;
+            /** Tool Servers */
+            tool_servers: string[];
+            /**
+             * Tool Source
+             * @description 'mcp' only for mcp__server__tool names; 'tool_list'; or null
+             */
+            tool_source: string | null;
+            /** Uses Tools */
+            uses_tools: boolean;
+            /**
+             * Works Like Agent
+             * @description 'yes', 'probably' or null
+             */
+            works_like_agent: string | null;
         };
         /**
          * UsageLimitIn
@@ -1927,6 +10835,13 @@ export interface components {
             /** Picture Url */
             picture_url: string | null;
             /**
+             * Ui Flags
+             * @description First-visit guides this person has seen
+             */
+            ui_flags?: {
+                [key: string]: boolean;
+            };
+            /**
              * User Id
              * Format: uuid
              */
@@ -1944,6 +10859,300 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionUsedOut */
+        VersionUsedOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /** Runs */
+            runs: number;
+            /** Source Url */
+            source_url: string | null;
+            /** Version Id */
+            version_id: string;
+        };
+        /** WeekShare */
+        WeekShare: {
+            /** Hours To Reset */
+            hours_to_reset?: number | null;
+            /** Share Used */
+            share_used: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "OK" | "AT_RISK" | "EXHAUSTED" | "UNKNOWN";
+        };
+        /** WhatIfChoice */
+        WhatIfChoice: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Seats */
+            seats?: number | null;
+        };
+        /** WhatIfIn */
+        WhatIfIn: {
+            /** Choices */
+            choices: components["schemas"]["WhatIfChoice"][];
+        };
+        /** WhatIfOut */
+        WhatIfOut: {
+            /** Confidence */
+            confidence: ("high" | "medium" | "low") | null;
+            /** Cost Now Usd */
+            cost_now_usd: number | null;
+            /** Cost Then Usd */
+            cost_then_usd: number | null;
+            /**
+             * Label
+             * @default Estimate
+             */
+            label: string;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Saving High Usd */
+            saving_high_usd: number | null;
+            /** Saving Low Usd */
+            saving_low_usd: number | null;
+        };
+        /** WindowShare */
+        WindowShare: {
+            /** Share Used */
+            share_used: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "OK" | "AT_RISK" | "EXHAUSTED" | "UNKNOWN";
+        };
+        /** WorkspaceOut */
+        WorkspaceOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "personal" | "company";
+            /** Member Count */
+            member_count: number;
+            /** Name */
+            name: string;
+            /**
+             * Org Id
+             * @description Null for the personal workspace
+             */
+            org_id: string | null;
+            /** Project Count */
+            project_count: number;
+            /**
+             * Role
+             * @description Always owner in your own personal workspace
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "viewer";
+        };
+        /** YouInCompany */
+        YouInCompany: {
+            /** Job Role */
+            job_role: ("engineering" | "product" | "data_science" | "operations" | "support" | "finance" | "legal" | "other") | null;
+            /**
+             * Job Roles
+             * @description The fixed list you can choose from
+             */
+            job_roles: {
+                [key: string]: string;
+            };
+            /** Notice Acknowledged */
+            notice_acknowledged: boolean;
+            /** Notice Version */
+            notice_version: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "viewer";
+        };
+        /** BreakdownOut */
+        agent_memory__auth__portal_schemas__BreakdownOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "team" | "department" | "role" | "account";
+            not_linked_to_an_account?: components["schemas"]["Published"] | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            other_small_groups?: components["schemas"]["Published"] | null;
+            /** Period */
+            period: string;
+            /** Rows */
+            rows: components["schemas"]["BreakdownRow"][];
+        };
+        /** ScenarioOut */
+        agent_memory__auth__portal_schemas__ScenarioOut: {
+            /**
+             * Applied
+             * @default false
+             */
+            applied: boolean;
+            /** Choices */
+            choices: components["schemas"]["WhatIfChoice"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            /**
+             * Scenario Id
+             * Format: uuid
+             */
+            scenario_id: string;
+        };
+        /** TrendPoint */
+        agent_memory__auth__portal_schemas__TrendPoint: {
+            /** Calls */
+            calls: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Spend Usd */
+            spend_usd: number;
+        };
+        /** TrendPoint */
+        agent_memory__auth__team_schemas__TrendPoint: {
+            /** Share Used */
+            share_used: number | null;
+            /** Week Start */
+            week_start: string;
+        };
+        /** CostPerSuccessOut */
+        agent_memory__insights__planner__CostPerSuccessOut: {
+            /** Checked Priced Runs */
+            checked_priced_runs: number;
+            /** Checked Unpriced Runs */
+            checked_unpriced_runs: number;
+            /** Formula */
+            formula: string;
+            /** Passed */
+            passed: number;
+            /** Reason */
+            reason: string | null;
+            /** Spend Usd */
+            spend_usd: number;
+            /** Unchecked Runs */
+            unchecked_runs: number;
+            /** Value Usd */
+            value_usd: number | null;
+        };
+        /** ScenarioOut */
+        agent_memory__insights__planner__ScenarioOut: {
+            /**
+             * Attempts
+             * @description tasks x (1 + retry rate)
+             */
+            attempts: number;
+            /** Estimate Usd */
+            estimate_usd: number | null;
+            /** High Usd */
+            high_usd: number | null;
+            /** Low Usd */
+            low_usd: number | null;
+            /** Per Task Usd */
+            per_task_usd: number | null;
+            /** Range Note */
+            range_note: string | null;
+            /** Tasks Per Period */
+            tasks_per_period: number;
+        };
+        /** BreakdownOut */
+        agent_memory__schemas__BreakdownOut: {
+            /** Cost Per Success Usd */
+            cost_per_success_usd: number | null;
+            /**
+             * Group
+             * @description 'all', an input-size band ('under 8k', '8k to 32k', 'over 32k') or a prompt version
+             */
+            group: string;
+            /**
+             * Mean Cost Usd
+             * @description Over the group's priced runs; null when none is priced
+             */
+            mean_cost_usd: number | null;
+            /** Model */
+            model: string;
+            /** Pass Rate */
+            pass_rate: number;
+            /** Pass Rate High */
+            pass_rate_high: number;
+            /** Pass Rate Low */
+            pass_rate_low: number;
+            /** Passed */
+            passed: number;
+            /** Runs */
+            runs: number;
+        };
+        /** CostPerSuccessOut */
+        agent_memory__schemas__CostPerSuccessOut: {
+            /** Checked Priced Runs */
+            checked_priced_runs: number;
+            /**
+             * Checked Unpriced Runs
+             * @description Checked calls left out because their cost is unknown
+             */
+            checked_unpriced_runs: number;
+            /** Formula */
+            formula: string;
+            /**
+             * Passed
+             * @description Passes among those same calls: the bottom of the division
+             */
+            passed: number;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Spend Usd
+             * @description Cost of the priced, checked calls: the top of the division
+             */
+            spend_usd: number;
+            /**
+             * Success Definition
+             * @description What a correct answer means for this task, from how it is checked
+             */
+            success_definition: string;
+            /**
+             * Unchecked Runs
+             * @description Calls left out because they have no pass/fail result yet
+             */
+            unchecked_runs: number;
+            /**
+             * Value Usd
+             * @description Cost of one correct answer; null when it cannot be worked out (see reason)
+             */
+            value_usd: number | null;
         };
     };
     responses: never;
@@ -2031,6 +11240,7 @@ export interface operations {
         parameters: {
             query?: {
                 next?: string | null;
+                switch?: boolean;
             };
             header?: never;
             path?: never;
@@ -2096,6 +11306,55 @@ export interface operations {
             };
         };
     };
+    scheduler_health_healthz_scheduler_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulerHealth"];
+                };
+            };
+            /** @description A scheduled job is overdue */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulerHealth"];
+                };
+            };
+        };
+    };
+    list_plan_requests_v1_admin_plan_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanRequestOut"][];
+                };
+            };
+        };
+    };
     list_alerts_v1_alerts_get: {
         parameters: {
             query?: {
@@ -2153,6 +11412,244 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_rules_endpoint_v1_check_rules_get: {
+        parameters: {
+            query?: {
+                /** @description Comma list of the group_key hashes the package has seen (at most 50) */
+                groups?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckRulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demo_company_v1_demo_company_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoCompanyOut"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    demo_personas_v1_demo_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPersonasOut"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    demo_session_v1_demo_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    demo_start_v1_demo_start_post: {
+        parameters: {
+            query?: {
+                role?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    unsubscribe_page_v1_email_unsubscribe__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_v1_email_unsubscribe__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             /** @description Validation Error */
@@ -2235,6 +11732,846 @@ export interface operations {
             };
         };
     };
+    list_groups_v1_groups_get: {
+        parameters: {
+            query?: {
+                status?: "candidate" | "named" | "ignored" | "merged" | "all";
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallGroupList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ignore_group_v1_groups__group_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_group_v1_groups__group_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupMergeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallGroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_group_v1_groups__group_id__name_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupNameBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupNamed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_task_v1_insights_agent_task_get: {
+        parameters: {
+            query: {
+                trace_id: string;
+                repeats?: number;
+                window?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_tasks_v1_insights_agent_tasks_get: {
+        parameters: {
+            query?: {
+                /** @description Period in days: 7, 14, 30 or 90 */
+                days?: number;
+                job?: string | null;
+                /** @description Flag a call repeated at least this many times: 3, 4, 5, 6, 8 or 10 */
+                repeats?: number;
+                /** @description within this many consecutive calls: 5, 7, 10 or 15 */
+                window?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTasksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_insights_v1_insights_agents_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_changes_v1_insights_changes_get: {
+        parameters: {
+            query?: {
+                /** @description Length of each period: 7, 14 or 30 */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cost_receipt_v1_insights_cost_receipt_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back to count */
+                days?: number;
+                /** @description Only this job */
+                job?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostReceiptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_coverage_v1_insights_coverage_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back to count */
+                days?: number;
+                /** @description Only this provider */
+                provider?: string | null;
+                /** @description Only this model */
+                model?: string | null;
+                /** @description Only this task */
+                job?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_daily_v1_insights_daily_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back */
+                days?: number;
+                /** @description Only this job */
+                job?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayPointOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_csv_v1_insights_export_csv_get: {
+        parameters: {
+            query?: {
+                /** @description The last N days, today included: the same period the Overview shows */
+                days?: number;
+                /** @description Only this AI task */
+                ai_task?: string | null;
+                /** @description Only this model */
+                model?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_feature_breakdown_v1_insights_features_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back to count */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureBreakdownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_features_csv_v1_insights_features_export_csv_get: {
+        parameters: {
+            query?: {
+                /** @description The last N days */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latency_v1_insights_latency_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back to count */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_fee_v1_insights_plan_fee_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back to count */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFeeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_planner_v1_insights_planner_get: {
+        parameters: {
+            query: {
+                /** @description The task whose recorded calls the scenario is based on */
+                job: string;
+                /** @description How many days of history to use */
+                days?: number;
+                /** @description Tasks per period to price (up to 6 scenarios) */
+                calls?: number[];
+                /** @description Extra attempts per task, typed by you */
+                retry_rate?: number;
+                input_change_pct?: number;
+                output_change_pct?: number;
+                /** @description Leave out far-out calls (visible, reversible) */
+                exclude_far_out?: boolean;
+                period?: string;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_planner_csv_v1_insights_planner_export_csv_get: {
+        parameters: {
+            query: {
+                /** @description The task whose recorded calls the scenario is based on */
+                job: string;
+                /** @description How many days of history to use */
+                days?: number;
+                /** @description Tasks per period to price (up to 6 scenarios) */
+                calls?: number[];
+                /** @description Extra attempts per task, typed by you */
+                retry_rate?: number;
+                input_change_pct?: number;
+                output_change_pct?: number;
+                /** @description Leave out far-out calls (visible, reversible) */
+                exclude_far_out?: boolean;
+                period?: string;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_projection_v1_insights_projection_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prompt_versions_v1_insights_prompt_versions_get: {
+        parameters: {
+            query: {
+                /** @description The job to compare prompt versions for */
+                job: string;
+                /** @description How many days back */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prompt_insights_v1_insights_prompts_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back */
+                days?: number;
+                /** @description Only this job */
+                job?: string | null;
+                /** @description How many rows to return */
+                limit?: number;
+                /** @description What a row is: a task and its prompt version, a task, an agent, a prompt version, or the agent, task and version together (the template receipt) */
+                group_by?: "task_version" | "task" | "agent" | "prompt_version" | "template";
+                /** @description Also return a masked preview of the repeated start of a prompt. Off by default: prompt text is not returned unless asked for */
+                show_text?: boolean;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_savings_v1_insights_savings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_spend_v1_insights_spend_get: {
         parameters: {
             query?: {
@@ -2267,6 +12604,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tool_servers_v1_insights_tool_servers_get: {
+        parameters: {
+            query?: {
+                /** @description Period in days: 7, 14, 30 or 90 */
+                days?: number;
+                /** @description Only one AI task */
+                job?: string | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolServersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invite_v1_invites_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_invite_v1_invites__token__check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
                 };
             };
         };
@@ -2341,6 +12789,122 @@ export interface operations {
             };
         };
     };
+    patch_job_endpoint_v1_jobs__job__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_check_endpoint_v1_jobs__job__check_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_health_v1_jobs__job__health_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobHealthOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_history_v1_jobs__job__history_get: {
         parameters: {
             query?: never;
@@ -2401,6 +12965,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_profile_v1_jobs__job__profile_get: {
+        parameters: {
+            query?: {
+                /** @description How many days back */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskProfileOut"];
                 };
             };
             /** @description Validation Error */
@@ -2526,7 +13128,82 @@ export interface operations {
             };
         };
     };
+    preview_retest_v1_jobs__job__retest_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetestPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetestPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_retest_v1_jobs__job__retest__retest_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+                retest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_retest_v1_jobs__job__retest__retest_id__stop_post: {
         parameters: {
             query?: never;
             header?: {
@@ -2597,6 +13274,123 @@ export interface operations {
             };
         };
     };
+    delete_task_summary_v1_jobs__job__summary_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_check_v1_join_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    join_exchange_v1_join_exchange_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinExchangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinExchangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
     list_limits_v1_limits_get: {
         parameters: {
             query?: never;
@@ -2654,6 +13448,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageLimitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    limit_fit_v1_limits_fit_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitFitOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2759,6 +13586,69 @@ export interface operations {
             };
         };
     };
+    delete_my_account_v1_me_delete: {
+        parameters: {
+            query: {
+                /** @description Your email address again, so an account is never deleted by accident */
+                confirm: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_ui_flags_v1_me_ui_flags_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiFlagsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_models_v1_models_get: {
         parameters: {
             query?: {
@@ -2800,7 +13690,3398 @@ export interface operations {
             };
         };
     };
-    list_projects_v1_projects_get: {
+    get_news_v1_news_get: {
+        parameters: {
+            query?: {
+                /** @description Only this source */
+                source?: string | null;
+                /** @description Only stories naming a model this project uses */
+                mine?: boolean;
+                /** @description Only stories naming this model (e.g. an alert's model) */
+                model?: string | null;
+                /** @description Only stories naming a model this job uses */
+                job?: string | null;
+                /** @description Only stories published at or after this time */
+                since?: string | null;
+                /** @description Only stories published at or before this time */
+                until?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_news_v1_news_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsRefreshOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notices_v1_notices_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_organisation_v1_organisations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_organisation_v1_organisations__org_id__delete: {
+        parameters: {
+            query: {
+                /** @description The company name again */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_accounts_v1_organisations__org_id__accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    create_account_v1_organisations__org_id__accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    archive_account_v1_organisations__org_id__accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    patch_account_v1_organisations__org_id__accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    put_account_groups_v1_organisations__org_id__accounts__account_id__nodes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountNodesPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    advisor_v1_organisations__org_id__advisor_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_readings_v1_organisations__org_id__advisor_readings_get: {
+        parameters: {
+            query: {
+                group_id: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    add_reading_v1_organisations__org_id__advisor_readings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_scenarios_v1_organisations__org_id__advisor_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["agent_memory__auth__portal_schemas__ScenarioOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    create_scenario_v1_organisations__org_id__advisor_scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["agent_memory__auth__portal_schemas__ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    delete_scenario_v1_organisations__org_id__advisor_scenarios__scenario_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    apply_scenario_v1_organisations__org_id__advisor_scenarios__scenario_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_snapshots_v1_organisations__org_id__advisor_snapshots_get: {
+        parameters: {
+            query?: {
+                group_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    save_snapshots_v1_organisations__org_id__advisor_snapshots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotsSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    advisor_whatif_v1_organisations__org_id__advisor_whatif_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    alerts_v1_organisations__org_id__alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    mute_v1_organisations__org_id__alerts_mute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snooze_v1_organisations__org_id__alerts_snooze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmute_v1_organisations__org_id__alerts_unmute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnmuteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertControlsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breakdown_v1_organisations__org_id__breakdown_get: {
+        parameters: {
+            query?: {
+                by?: string;
+                level?: number | null;
+                period?: string;
+                metric?: string;
+                bucket?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["agent_memory__auth__portal_schemas__BreakdownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    breakdown_export_v1_organisations__org_id__breakdown_export_csv_get: {
+        parameters: {
+            query?: {
+                by?: string;
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    connect_line_v1_organisations__org_id__connect_line_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_domains_v1_organisations__org_id__domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_domain_v1_organisations__org_id__domains_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_domain_v1_organisations__org_id__domains__domain_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_auto_join_v1_organisations__org_id__domains__domain_id__auto_join_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoJoinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_domain_v1_organisations__org_id__domains__domain_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_trail_v1_organisations__org_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_v1_organisations__org_id__home_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_invites_v1_organisations__org_id__invites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invite_v1_organisations__org_id__invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_invites_v1_organisations__org_id__invites_bulk_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkInviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    withdraw_invite_v1_organisations__org_id__invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_link_v1_organisations__org_id__invites__invite_id__link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    refresh_invite_v1_organisations__org_id__invites__invite_id__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    join_code_v1_organisations__org_id__join_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JoinCodeIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    keys_review_v1_organisations__org_id__keys_to_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysToReviewOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_organisation_v1_organisations__org_id__leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_managers_v1_organisations__org_id__managers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    add_manager_v1_organisations__org_id__managers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    change_manager_v1_organisations__org_id__managers__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    remove_manager_v1_organisations__org_id__managers__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    me_in_company_v1_organisations__org_id__me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouInCompany"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_job_role_v1_organisations__org_id__me_job_role_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRolePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouInCompany"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_my_project_v1_organisations__org_id__me_projects__project_id__team_count_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_team_v1_organisations__org_id__me_team_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_usage_v1_organisations__org_id__me_usage_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_members_v1_organisations__org_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_v1_organisations__org_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_v1_organisations__org_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRolePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    depart_member_v1_organisations__org_id__members__user_id__departure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_member_team_v1_organisations__org_id__members__user_id__team_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMemberPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_mix_v1_organisations__org_id__models_mix_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelMixOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    get_notice_v1_organisations__org_id__notice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyNoticeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledge_notice_v1_organisations__org_id__notice_ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeAck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyNoticeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notifications_v1_organisations__org_id__notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_notifications_v1_organisations__org_id__notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chat_v1_organisations__org_id__notifications_chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_chat_v1_organisations__org_id__notifications_chat_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatChannelPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_v1_organisations__org_id__notifications_chat_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_chat_v1_organisations__org_id__notifications_chat_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    onboarding_status_v1_organisations__org_id__onboarding_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    overview_v1_organisations__org_id__overview_get: {
+        parameters: {
+            query?: {
+                /** @description Period in days: 7, 14, 30 or 90 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_overview_v1_organisations__org_id__overview_export_csv_get: {
+        parameters: {
+            query?: {
+                /** @description Period in days: 7, 14, 30 or 90 */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_privacy_v1_organisations__org_id__privacy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    put_privacy_v1_organisations__org_id__privacy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    privacy_ack_status_v1_organisations__org_id__privacy_acknowledgement_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AckStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    set_project_team_v1_organisations__org_id__projects__project_id__team_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectTeamPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollups_v1_organisations__org_id__rollups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_savings_v1_organisations__org_id__savings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySavingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_teams_v1_organisations__org_id__teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_team_v1_organisations__org_id__teams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teams_usage_v1_organisations__org_id__teams_usage_get: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_team_v1_organisations__org_id__teams__team_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_team_v1_organisations__org_id__teams__team_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_team_limits_v1_organisations__org_id__teams__team_id__limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamLimitsPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_sizing_route_v1_organisations__org_id__teams__team_id__sizing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SizingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tree_v1_organisations__org_id__tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_create_v1_organisations__org_id__tree_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeBulkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_group_v1_organisations__org_id__tree_nodes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeNodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_group_v1_organisations__org_id__tree_nodes__group_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Move the groups inside it, and its people and projects, up one place first */
+                move_up?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_group_v1_organisations__org_id__tree_nodes__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeNodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    group_analytics_v1_organisations__org_id__tree_nodes__group_id__analytics_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupAnalyticsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    put_group_plan_v1_organisations__org_id__tree_nodes__group_id__plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPlanPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    status_v1_otlp_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtlpStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_logs_v1_otlp_v1_logs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_metrics_v1_otlp_v1_metrics_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permission_matrix_v1_permissions_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2815,7 +17096,170 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    plan_catalog_v1_plans_catalog_get: {
+        parameters: {
+            query?: {
+                /** @description Only needed when you are in more than one company */
+                org_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCatalogOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    put_plan_v1_plans_catalog_put: {
+        parameters: {
+            query?: {
+                org_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanCatalogPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    post_plan_v1_plans_catalog_post: {
+        parameters: {
+            query?: {
+                org_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanCatalogPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotBuilt"];
+                };
+            };
+        };
+    };
+    list_projects_v1_projects_get: {
+        parameters: {
+            query?: {
+                /** @description A company id; leave out for your personal projects */
+                workspace?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ProjectOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2884,6 +17328,38 @@ export interface operations {
             };
         };
     };
+    delete_project_endpoint_v1_projects__project_id__delete: {
+        parameters: {
+            query: {
+                /** @description The project id again, so a project is never deleted by accident */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_project_v1_projects__project_id__patch: {
         parameters: {
             query?: never;
@@ -2919,6 +17395,41 @@ export interface operations {
             };
         };
     };
+    delete_ai_task_v1_projects__project_id__jobs__job_name__delete: {
+        parameters: {
+            query: {
+                /** @description The AI task's name again, as typed by the person */
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                job_name: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_project_key_v1_projects__project_id__key_post: {
         parameters: {
             query?: never;
@@ -2937,6 +17448,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectKey"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_plan_v1_projects__project_id__plan_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_plan_notice_v1_projects__project_id__plan_notice_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_request_v1_projects__project_id__plan_request_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_pro_v1_projects__project_id__plan_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_plan_request_v1_projects__project_id__plan_request_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_run_text_v1_projects__project_id__runs__run_id__clear_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tool_inputs_v1_projects__project_id__tool_inputs_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolInputsDeleted"];
                 };
             };
             /** @description Validation Error */
@@ -3060,6 +17787,10 @@ export interface operations {
                 outcome?: string | null;
                 /** @description Only the runs this verdict rests on */
                 recommendation?: string | null;
+                /** @description 'tokens' (input + output) or 'cost' lists the heaviest calls first, production calls only; the cursor is then a plain offset */
+                sort?: "newest" | "tokens" | "cost";
+                /** @description Only calls from the last this many days */
+                days?: number | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -3117,6 +17848,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_runs_csv_v1_runs_export_csv_get: {
+        parameters: {
+            query?: {
+                /** @description The last N days */
+                days?: number;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                authorization?: string | null;
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -3200,6 +17967,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_task_summary_consent_v1_task_summary_consent_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskSummaryConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_v1_workspaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"][];
                 };
             };
         };

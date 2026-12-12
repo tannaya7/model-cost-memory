@@ -62,7 +62,7 @@ async def fail_unhandled(session: AsyncSession) -> int:
     result = await session.execute(
         text(
             "UPDATE outbox SET status = 'FAILED', updated_at = now(), "
-            "last_error = 'no worker handles op ' || op || ' (re-tests are queued in the retests table)' "
+            "last_error = 'no worker handles op ' || op || ' (trials are queued in the retests table)' "
             "WHERE status = 'PENDING' AND op <> ALL(:ops)"
         ),
         {"ops": list(HANDLED_OPS)},
@@ -90,6 +90,8 @@ async def run_janitor(sessions: async_sessionmaker[AsyncSession], settings: Sett
         purged = await purge_done(session, days=settings.outbox_done_retention_days)
         failed += await fail_unhandled(session)
         await flow.purge(session)  # the live view's trail; a day is plenty
+        from ..otlp_health import purge_pending
+        await purge_pending(session)  # health events whose run never came (10 minutes)
     if requeued or failed or purged:
         log.info("outbox janitor: %d requeued, %d failed, %d purged", requeued, failed, purged)
     async with sessions() as session:

@@ -1,0 +1,52 @@
+{
+  "name": "tokenheron",
+  "version": "0.0.1-beta.1",
+  "description": "Sends a copy of each AI call to a TokenHeron dashboard. Never throws, never waits for the network.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./auto": {
+      "types": "./src/auto.d.ts",
+      "default": "./src/auto.js"
+    },
+    "./edge": {
+      "types": "./src/edge.d.ts",
+      "default": "./src/edge.js"
+    },
+    "./register": {
+      "types": "./src/register.d.ts",
+      "default": "./src/register.js"
+    }
+  },
+  "bin": {
+    "tokenheron": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "keywords": [
+    "llm",
+    "ai",
+    "cost",
+    "tokens",
+    "observability",
+    "openai",
+    "anthropic",
+    "gemini",
+    "cloudflare-workers"
+  ],
+  "types": "./src/index.d.ts"
+}

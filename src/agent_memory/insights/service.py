@@ -10,9 +10,9 @@ each with its run count and 95% interval, so a band with five runs is not read a
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Job, Run
@@ -31,6 +31,9 @@ class JobSpend:
     unpriced_runs: int = 0  # runs with no known price: not in spend_usd
 
 
+UNNAMED_CALLS = "Unnamed calls"  # not a valid job name (it has a space), so it can never clash with a real task
+
+
 async def spend_by_job(
     session: AsyncSession, project_id: str, *, days: int = 30, now: datetime | None = None
 ) -> list[JobSpend]:
@@ -46,6 +49,12 @@ async def spend_by_job(
             .group_by(Job.name)
         )
     ).all()
+    # Calls held in groups nobody has named yet: real spend, but in no task's numbers, so shown as one bucket of their own.
+    held = (await session.execute(
+        select(func.count(Run.run_id), func.coalesce(func.sum(Run.cost_usd), 0), func.count(Run.run_id).filter(Run.cost_usd.is_(None)))
+        .where(Run.project_id == project_id, Run.job_id.is_(None), Run.run_kind == "PRODUCTION", Run.created_at >= since))).one()
+    if held[0]:
+        rows = [*rows, (UNNAMED_CALLS, held[0], held[1], held[2])]
     total = sum(float(spend) for _, _, spend, _ in rows)
     spends = [
         JobSpend(job=name, runs=runs, spend_usd=float(spend), share=float(spend) / total if total else 0.0,
@@ -53,6 +62,52 @@ async def spend_by_job(
         for name, runs, spend, unpriced in rows
     ]
     return sorted(spends, key=lambda s: (-s.spend_usd, s.job))
+
+
+@dataclass
+class DayPoint:
+    day: date
+    job: str
+    model: str
+    runs: int  # production runs that day
+    passed: int
+    failed: int  # UNKNOWN runs are in runs but in neither passed nor failed
+    spend_usd: float  # priced runs only
+    tokens_in: int = 0  # uncached input
+    tokens_out: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    unpriced_runs: int = 0  # runs with cost_usd NULL (no known price): not in spend_usd
+    failed_spend_usd: float = 0.0  # actual cost of the runs whose outcome is FAIL
+
+
+async def daily(session: AsyncSession, project_id: str, *, days: int = 60, job_id=None,
+                now: datetime | None = None) -> list[DayPoint]:
+    """Production runs, outcomes and spend per UTC day, job and model, oldest first: what the web app
+    draws as quality and spend over time."""
+    since = (now or datetime.now(UTC)) - timedelta(days=days)
+    day = func.date_trunc("day", func.timezone("UTC", Run.created_at)).label("day")
+    job_name = func.coalesce(Job.name, literal_column("'" + UNNAMED_CALLS + "'"))  # inline text, so GROUP BY matches the select
+    query = (
+        select(day, job_name, Run.model, func.count(Run.run_id),
+               func.count(Run.run_id).filter(Run.outcome == "PASS"),
+               func.count(Run.run_id).filter(Run.outcome == "FAIL"),
+               func.coalesce(func.sum(Run.cost_usd), 0),
+               func.coalesce(func.sum(Run.tokens_in), 0), func.coalesce(func.sum(Run.tokens_out), 0),
+               func.coalesce(func.sum(Run.cache_read_tokens), 0), func.coalesce(func.sum(Run.cache_write_tokens), 0),
+               func.count(Run.run_id).filter(Run.cost_usd.is_(None)),
+               func.coalesce(func.sum(Run.cost_usd).filter(Run.outcome == "FAIL"), 0))
+        .outerjoin(Job, Job.job_id == Run.job_id)
+        .where(Run.project_id == project_id, Run.run_kind == "PRODUCTION", Run.created_at >= since)
+        .group_by(day, job_name, Run.model)
+        .order_by(day, job_name, Run.model)
+    )
+    if job_id is not None:
+        query = query.where(Run.job_id == job_id)
+    return [DayPoint(day=d.date(), job=j, model=m, runs=n, passed=p, failed=f, spend_usd=float(s),
+                     tokens_in=int(ti), tokens_out=int(to), cache_read_tokens=int(cr), cache_write_tokens=int(cw),
+                     unpriced_runs=int(up), failed_spend_usd=float(fs))
+            for d, j, m, n, p, f, s, ti, to, cr, cw, up, fs in (await session.execute(query)).all()]
 
 
 @dataclass
@@ -69,6 +124,8 @@ class Breakdown:
 
 
 def _band(tokens_in: int) -> str:
+    """Band of the whole input size: uncached + cache reads + cache writes (F22), so a heavily cached
+    100k-token prompt is not 'under 8k'."""
     return next(name for name, low, high in BANDS if tokens_in >= low and (high is None or tokens_in < high))
 
 
@@ -91,7 +148,8 @@ async def job_insights(
     since = (now or datetime.now(UTC)) - timedelta(days=days)
     rows = (
         await session.execute(
-            select(Run.model, Run.model_version, Run.tokens_in, Run.prompt_version, Run.outcome, Run.cost_usd)
+            select(Run.model, Run.model_version, Run.tokens_in + Run.cache_read_tokens + Run.cache_write_tokens,
+                   Run.prompt_version, Run.outcome, Run.cost_usd)
             .where(Run.job_id == job.job_id, Run.outcome.in_(("PASS", "FAIL")), Run.invalid_at.is_(None),
                    Run.created_at >= since)
         )
@@ -101,7 +159,7 @@ async def job_insights(
     by_prompt: dict = {}
     for r in rows:
         model = family_key(r.model, r.model_version)
-        for groups, group in ((overall, "all"), (by_band, _band(r.tokens_in)),
+        for groups, group in ((overall, "all"), (by_band, _band(r[2])),
                               (by_prompt, r.prompt_version or "unversioned")):
             runs, passed, cost, priced = groups.get((model, group), (0, 0, 0.0, 0))
             known = r.cost_usd is not None

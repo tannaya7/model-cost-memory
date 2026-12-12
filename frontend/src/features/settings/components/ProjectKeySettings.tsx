@@ -100,7 +100,7 @@ export function ProjectKeySettings() {
           <div>
             <h2 className="text-base font-semibold">Project API Key</h2>
             <p className="mt-1 text-sm text-dim">
-              This key authenticates requests to the Model &amp; Cost Memory API (sent as the{" "}
+              This key authenticates requests to the TokenHeron API (sent as the{" "}
               <code className="rounded bg-skeleton px-1.5 py-0.5 font-mono text-xs text-ink">X-API-Key</code> header).
             </p>
           </div>
@@ -149,7 +149,7 @@ export function ProjectKeySettings() {
                 id="apiKeyInput"
                 type="text"
                 autoComplete="off"
-                placeholder="mcm_live_..."
+                placeholder="th_live_..."
                 value={inputKey}
                 onChange={(e) => setInputKey(e.target.value)}
                 className="w-full rounded-md border border-rule bg-surface px-3 py-2 text-sm text-ink placeholder:text-dim focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
