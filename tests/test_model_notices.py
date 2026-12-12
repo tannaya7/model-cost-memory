@@ -502,8 +502,11 @@ async def test_the_opt_in_also_covers_the_older_retirement_alerts_and_leaves_oth
 # ---- the endpoint and the setting ---------------------------------------------------------------------------------
 
 async def test_the_notices_endpoint_returns_what_a_person_needs_to_check_it(client, session):
-    # the endpoint judges freshness against the real clock, so the sources are read now (a fixed date would turn stale as days pass)
-    await sync_sources(session, now=datetime.now(UTC), fetch=fixtures_fetch())
+    # the endpoint judges freshness against the real clock, so the sources are read now (a fixed date would turn stale as days pass).
+    # For the same reason gpt-5's shutdown date is moved far ahead: with the real date of 11 Dec 2026 the wording flips from
+    # "to shut down" to "as shut down" the day after it passes, and this test would start failing for no reason.
+    far = PAGES[SOURCES[2].url].replace("Dec 11, 2026", "Dec 11, 2099")
+    await sync_sources(session, now=datetime.now(UTC), fetch=fixtures_fetch({SOURCES[2].url: far}))
     from agent_memory.projects import create_project
 
     project, key = await create_project(session, "viaapi")
@@ -518,7 +521,7 @@ async def test_the_notices_endpoint_returns_what_a_person_needs_to_check_it(clie
     [n] = [x for x in body["notices"] if x["model"] == "gpt-5"]
     assert n["provider_name"] == "OpenAI" and n["date_wording"] == "scheduled" and n["informational"] is True
     assert n["notice_url"].endswith("#upcoming-deprecations") and n["checked_at"] and n["served_by_known"] is True
-    assert "OpenAI lists gpt-5 to shut down on 11 Dec 2026." == n["text"]
+    assert "OpenAI lists gpt-5 to shut down on 11 Dec 2099." == n["text"]
     assert [s["source_id"] for s in body["sources"]] == ["anthropic", "google", "openai"]
     assert all(s["status"] == "OK" and s["stale"] is False for s in body["sources"])
     assert "information only" in body["note"].lower() and "never promised dates" in body["note"]
